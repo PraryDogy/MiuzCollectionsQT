@@ -27,7 +27,7 @@ from ._base_widgets import (ActiveButton, AllertWin, ConfirmWin, DarkGroupBox,
                             MfPathWidget, RowArrowWidget, TagWidget,
                             TitleWidget, TransparentLabel, TransparentWidget,
                             UListWidget, UListWidgetItem, UMainWindow, UMenu,
-                            UPushButton, UScrollVerticalArea, USep, USpinBox,
+                            UPushButton, ArrowActionWidget, USep, USpinBox,
                             UTableWidget)
 
 
@@ -490,40 +490,6 @@ class AboutWid(LightGroupBox):
 		h_lay.addWidget(lbl)
 
 		h_lay.addStretch()
-
-
-class ArrowActionWidget(LightHoverGroupBox):
-	"""Карточка с заголовком, описанием и стрелкой. Испускает clicked по клику в любом месте карточки."""
-	clicked = pyqtSignal()
-
-	def __init__(self, title: str, description: str, icon: Path, parent=None):
-		super().__init__(parent=parent)
-		self.setCursor(Qt.CursorShape.PointingHandCursor)
-		self.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Maximum)
-
-		# внешний горизонтальный layout: контент слева, стрелка справа
-		main_lay = QHBoxLayout(self)
-		main_lay.setContentsMargins(10, 5, 10, 5)
-		main_lay.setSpacing(10)
-
-		# левая часть: заголовок и описание
-		content = TransparentWidget()
-		content_lay = QVBoxLayout(content)
-		content_lay.setContentsMargins(0, 0, 0, 0)
-		content_lay.setSpacing(7)
-		content_lay.addWidget(TitleWidget(title, description, icon, sep=False))
-
-		# правая часть: стрелка, по центру по вертикали
-		self.start_btn = QSvgWidget(str(Static.GRAY_ICONS / "arrow_right.svg"))
-		self.start_btn.setFixedSize(15, 15)
-
-		main_lay.addWidget(content, 1)
-		main_lay.addWidget(self.start_btn, 0, Qt.AlignmentFlag.AlignVCenter)
-
-	def mouseReleaseEvent(self, event):
-		if event.button() == Qt.MouseButton.LeftButton and self.rect().contains(event.pos()):
-			self.clicked.emit()
-		super().mouseReleaseEvent(event)
 
 
 class ResetAllWidget(ArrowActionWidget):

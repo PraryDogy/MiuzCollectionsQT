@@ -15,10 +15,10 @@ from system.items import Mf
 from system.lang import Lng
 from system.runnable import URunnable, UThreadPool
 
-from ._base_widgets import (LightHoverGroupBox, TitleWidget,
+from ._base_widgets import (ArrowActionWidget, TitleWidget,
                             TransparentLabel, TransparentWidget, UMenu,
                             UPushButton)
-from .win_settings import ArrowActionWidget, NewMfWin
+from .win_settings import NewMfWin
 
 
 def restart_app():
