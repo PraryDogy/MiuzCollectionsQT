@@ -46,9 +46,9 @@ class Lng:
 	filters = ("Фильтры", "Filters")
 	catalog = ("Каталог", "Catalog")
 	folder = ("Каталог изображений", "Image catalog")
-	catalog_unavaiable = (
-		"Каталог недоступен",
-		"Catalog unavailable"
+	catalog_unavailable = (
+		"Каталог не найден",   # ru, индекс 0
+		"Catalog not found",   # en, индекс 1
 	)
 	open_default = ("Открыть по умолчанию", "Open by default")
 	open_in = ("Открыть в приложении", "Open in application")

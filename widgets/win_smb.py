@@ -7,8 +7,8 @@ from system.items import Mf, RootProbe, Servers
 from system.lang import Lng
 
 from ._base_widgets import (ActiveButton, MfPathWidget, QVBoxLayout,
-                            TitleTextWidget, TransparentWidget, LightGroupBox,
-                            UMainWindow, UPushButton)
+                            TitleWidget, TransparentWidget, LightGroupBox,
+                            UMainWindow, UPushButton, DarkGroupBox)
 from .win_servers import ServersWin
 
 
@@ -27,13 +27,22 @@ class WinSmb(UMainWindow):
 		self.set_always_on_top()
 		self.setWindowTitle(Lng.attention)
 
-		main_wrapper = LightGroupBox()
+		main_wrapper = DarkGroupBox()
 		self.central_layout.addWidget(main_wrapper)
 		wrapper_lay = QVBoxLayout(main_wrapper)
 		wrapper_lay.setContentsMargins(5, 10, 5, 10)
 		wrapper_lay.setSpacing(10)
 
-		wrapper_lay.addWidget(TitleTextWidget(mf.mf_alias, Static.COLOR_ICONS / "image_folder.svg"))
+		descr = f"{Lng.catalog_name}: {mf.mf_alias}"
+
+		title = TitleWidget(
+			title=Lng.catalog_unavailable,
+			descr=descr,
+			title_svg=Static.COLOR_ICONS / "yellow_warning.svg",
+			sep=False
+		)
+		title.set_margins(5, 0, 5, 0)
+		wrapper_lay.addWidget(title)
 
 		self.path_widget = MfPathWidget(mf)
 		wrapper_lay.addWidget(self.path_widget)
@@ -67,9 +76,9 @@ class WinSmb(UMainWindow):
 		self._timer.timeout.connect(self._tick)
 		self._timer.start(self.CHECK_MS)
 
-		self.setFixedWidth(450)
 		self.adjustSize()
-		self.setFixedHeight(self.height())
+		self.setFixedWidth(450)
+		self.set_fixed_height_wraps()
 
 	def _on_user_busy(self, busy: bool):
 		self._dialog_open = busy
