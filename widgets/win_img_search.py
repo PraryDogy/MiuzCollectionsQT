@@ -383,6 +383,8 @@ class WinImgSearch(UMainWindow):
 		self.title_widget.set_margins(5, 0, 5, 0)
 		self.content_layout.addWidget(self.title_widget)
 
+		self.content_layout.addSpacing(5)
+
 		self.image_stack = QStackedWidget()
 		self.drop_widget = WinImgSearchDropWidget()
 		self.preview_widget = WinImgSearchPreviewWidget()
