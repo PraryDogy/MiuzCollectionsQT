@@ -184,7 +184,12 @@ class Utils:
 			return np.array(img.convert("RGB"))
 
 	@staticmethod
+	def normalize_key(text: str) -> str:
+		"""Нижний регистр, только буквы и цифры."""
+		return "".join(ch for ch in text.lower() if ch.isalnum())
+
+	@staticmethod
 	def make_name_key(rel_img_path: str) -> str:
-		"""Имя файла без расширения: нижний регистр, только буквы и цифры."""
+		"""Имя файла без расширения, нормализованное для name_key."""
 		stem = os.path.splitext(os.path.basename(rel_img_path))[0]
-		return "".join(ch for ch in stem.lower() if ch.isalnum())
+		return Utils.normalize_key(stem)

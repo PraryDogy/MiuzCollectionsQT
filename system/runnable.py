@@ -264,12 +264,15 @@ class ThumbnailsLoader(URunnable):
 			stmt = stmt.where(sqlalchemy.or_(*filters))
 
 		if Dynamic.search_words_list:
-			search_conditions = [
-				Thumbs.rel_img_path.ilike(f"%{word}%")
-				for word in Dynamic.search_words_list
-			]
-
-			stmt = stmt.where(sqlalchemy.or_(*search_conditions))
+			search_conditions = []
+			for word in Dynamic.search_words_list:
+				key = Utils.normalize_key(word)
+				if key:
+					search_conditions.append(
+						Thumbs.name_key.like(f"%{Utils.escape_like(key)}%", escape="\\")
+					)
+			if search_conditions:
+				stmt = stmt.where(sqlalchemy.or_(*search_conditions))
 
 		if any((Dynamic.py_date_start, Dynamic.py_date_end)):
 			start, end = self.combine_dates(
