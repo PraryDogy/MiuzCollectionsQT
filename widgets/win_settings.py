@@ -849,9 +849,12 @@ class IgnoreListWin(UMainWindow):
 
 	def save_changes(self):
 		if self.has_unsaved:
-			self.ok_clicked.emit(list(self.draft_stop_list))
+			stop_list = list(self.draft_stop_list)
+			# сбрасываем флаги до эмита, чтобы окно не спрашивало о несохранённом
 			self.has_unsaved = False
 			self.warning_icon.hide()
+			self.ok_clicked.emit(stop_list)
+		self.hide()
 		self.deleteLater()
 
 	def _try_close(self):
@@ -887,31 +890,35 @@ class IgnoreListWin(UMainWindow):
 
 
 class MfStopListWidget(LightHoverGroupBox):
-	changed = pyqtSignal()
+	applied = pyqtSignal()   # список применён и записан, сканер нужно перезапустить
 
 	def __init__(self, mf: Mf):
 		super().__init__()
 		self.mf = mf
 		self.draft_stop_list = list(self.mf.mf_stop_list)
+		self.ignore_win = None
+		self.alert = None
 
 		self.setCursor(Qt.CursorShape.PointingHandCursor)
 		self.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Maximum)
 
-		# внешний горизонтальный layout: контент слева, кнопка справа
 		main_lay = QHBoxLayout(self)
 		main_lay.setContentsMargins(10, 5, 10, 5)
 		main_lay.setSpacing(10)
 
-		# левая часть: заголовок и описание
 		content = TransparentWidget()
 		content_lay = QVBoxLayout(content)
 		content_lay.setContentsMargins(0, 0, 0, 0)
 		content_lay.setSpacing(5)
 
-		title_label = TitleWidget(Lng.ignore_list, Lng.ignore_list_descr_short, Static.COLOR_ICONS / "stop.svg", sep=False)
+		title_label = TitleWidget(
+			Lng.ignore_list,
+			Lng.ignore_list_descr_short,
+			Static.COLOR_ICONS / "stop.svg",
+			sep=False
+		)
 		content_lay.addWidget(title_label)
 
-		# правая часть: кнопка открытия списка, по центру по вертикали
 		self.add_button = QSvgWidget(str(Static.GRAY_ICONS / "arrow_right.svg"))
 		self.add_button.setFixedSize(15, 15)
 
@@ -923,22 +930,30 @@ class MfStopListWidget(LightHoverGroupBox):
 			self.open_ignore_list_win()
 		super().mouseReleaseEvent(event)
 
-	def get_stop_list(self) -> list[str]:
-		return list(self.draft_stop_list)
-
 	def open_ignore_list_win(self):
 		self.ignore_win = IgnoreListWin(self.mf)
-		self.ignore_win.ok_clicked.connect(self.apply_draft)
+		self.ignore_win.ok_clicked.connect(self.apply_stop_list)
 		self.ignore_win.center_to_parent(self.window())
 		self.ignore_win.show()
 
-	def apply_draft(self, stop_list: list[str]):
-		if stop_list == self.draft_stop_list:
+	def apply_stop_list(self, stop_list: list[str]):
+		if stop_list == self.mf.mf_stop_list:
 			return
-		self.draft_stop_list = list(stop_list)
-		# сигнал уходит в MfSettings, затем в WinSettings, где помечается несохранённое состояние
-		self.changed.emit()
 
+		self.mf.mf_stop_list = list(stop_list)
+		self.draft_stop_list = list(stop_list)
+		Mf.write_json_data()
+
+		alert = AllertWin(Lng.wait_for_scan, "blue", "blue")
+		alert.ok_clicked.connect(alert.deleteLater)
+		alert.center_to_parent(self.window())
+		alert.show()
+		self.alert = alert  # держим ссылку, чтобы окно не удалилось
+
+		if self.ignore_win is not None:
+			self.ignore_win.hide()
+
+		self.applied.emit()
 
 
 class MfSettings(DarkGroupBox):
@@ -967,6 +982,7 @@ class MfSettings(DarkGroupBox):
 		main_lay.addWidget(self.path_widget)
 
 		self.mf_stop_list = MfStopListWidget(self.mf)
+		self.mf_stop_list.applied.connect(self.restart_scaner.emit)
 		main_lay.addWidget(self.mf_stop_list)
 
 		self.repair_widget = MfRepairWidget()
@@ -978,22 +994,13 @@ class MfSettings(DarkGroupBox):
 			self.remove_folder.remove_mf_clicked.connect(self.remove_mf)
 			main_lay.addWidget(self.remove_folder)
 
-		# снимок исходных значений, сравниваем с ним при каждом изменении
-		self._initial = self._snapshot()
-
+		self._initial_path = self.mf.mf_path
 		self.path_widget.changed.connect(self._on_fields_changed)
-		self.mf_stop_list.changed.connect(self._on_fields_changed)
 
 		self.ensurePolished()
 
-	def _snapshot(self) -> tuple:
-		return (
-			self.path_widget.draft_mf_path,
-			tuple(self.mf_stop_list.get_stop_list()),
-		)
-
 	def has_changes(self) -> bool:
-		return self._snapshot() != self._initial
+		return self.path_widget.draft_mf_path != self._initial_path
 
 	def _on_fields_changed(self):
 		self.changed.emit()
@@ -1007,30 +1014,23 @@ class MfSettings(DarkGroupBox):
 			return
 
 		new_path = self.path_widget.draft_mf_path
-		new_stop = self.mf_stop_list.get_stop_list()
 
 		if new_path != self.mf.mf_path:
 			self.confirm = ConfirmWin(Lng.make_sure_path, "blue", "yellow")
 			self.confirm.svg_widget.load(str(Static.COLOR_ICONS / "red_warning.svg"))
+			self.confirm.ok_clicked.connect(partial(self._apply_path, self.mf, new_path))
+			self.confirm.center_to_parent(self.window())
+			self.confirm.show()
 		else:
-			self.confirm = AllertWin(Lng.wait_for_scan, "blue", "blue")
+			self.saved.emit()
 
-		self.confirm.ok_clicked.connect(
-			partial(self._apply_changes, self.mf, new_path, new_stop)
-		)
-		self.confirm.center_to_parent(self.window())
-		self.confirm.show()
-
-	def _apply_changes(self, mf: Mf, new_path: str, new_stop: list[str]):
+	def _apply_path(self, mf: Mf, new_path: str):
 		# страница могла быть удалена, пока открыто подтверждение
 		if sip.isdeleted(self):
 			return
 
-		if new_path != mf.mf_path:
-			mf.old_mf_path = mf.mf_path
-
+		mf.old_mf_path = mf.mf_path
 		mf.mf_path = new_path
-		mf.mf_stop_list = new_stop
 		Mf.write_json_data()
 
 		self.restart_scaner.emit()
