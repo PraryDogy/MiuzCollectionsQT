@@ -1023,7 +1023,7 @@ class TitleWidget(TransparentWidget):
 
 		self.v_lay = QVBoxLayout(self)
 		self.v_lay.setContentsMargins(0, 0, 0, 0)
-		self.v_lay.setSpacing(2)
+		self.v_lay.setSpacing(5)
 
 		self.title_widget = TitleTextWidget(title, title_svg)
 		self.v_lay.addWidget(self.title_widget)

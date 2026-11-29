@@ -492,15 +492,16 @@ class AboutWid(LightGroupBox):
 		h_lay.addStretch()
 
 
-class ResetAllWidget(LightHoverGroupBox):
+class ArrowActionWidget(LightHoverGroupBox):
+	"""Карточка с заголовком, описанием и стрелкой. Испускает clicked по клику в любом месте карточки."""
 	clicked = pyqtSignal()
 
-	def __init__(self, title=None, parent=None):
-		super().__init__(title, parent)
+	def __init__(self, title: str, description: str, icon: Path, parent=None):
+		super().__init__(parent=parent)
 		self.setCursor(Qt.CursorShape.PointingHandCursor)
 		self.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Maximum)
 
-		# внешний горизонтальный layout: контент слева, кнопка справа
+		# внешний горизонтальный layout: контент слева, стрелка справа
 		main_lay = QHBoxLayout(self)
 		main_lay.setContentsMargins(10, 5, 10, 5)
 		main_lay.setSpacing(10)
@@ -510,20 +511,29 @@ class ResetAllWidget(LightHoverGroupBox):
 		content_lay = QVBoxLayout(content)
 		content_lay.setContentsMargins(0, 0, 0, 0)
 		content_lay.setSpacing(7)
+		content_lay.addWidget(TitleWidget(title, description, icon, sep=False))
 
-		title_widget = TitleWidget(
-			Lng.erase_data,
-			Lng.reset_all_description,
-			Static.COLOR_ICONS / "red_trash.svg", sep=False
-		)
-		content_lay.addWidget(title_widget)
-
-		# правая часть: кнопка запуска, по центру по вертикали
+		# правая часть: стрелка, по центру по вертикали
 		self.start_btn = QSvgWidget(str(Static.GRAY_ICONS / "arrow_right.svg"))
 		self.start_btn.setFixedSize(15, 15)
 
 		main_lay.addWidget(content, 1)
 		main_lay.addWidget(self.start_btn, 0, Qt.AlignmentFlag.AlignVCenter)
+
+	def mouseReleaseEvent(self, event):
+		if event.button() == Qt.MouseButton.LeftButton and self.rect().contains(event.pos()):
+			self.clicked.emit()
+		super().mouseReleaseEvent(event)
+
+
+class ResetAllWidget(ArrowActionWidget):
+	def __init__(self):
+		super().__init__(
+			Lng.erase_data,
+			Lng.reset_all_description,
+			Static.COLOR_ICONS / "red_trash.svg",
+		)
+		self.clicked.connect(self.erase_all_data)
 
 	def erase_all_data(self, *args):
 
@@ -536,11 +546,6 @@ class ResetAllWidget(LightHoverGroupBox):
 		self.confirm.ok_clicked.connect(fin)
 		self.confirm.center_to_parent(self.window())
 		self.confirm.show()
-
-	def mouseReleaseEvent(self, event):
-		if event.button() == Qt.MouseButton.LeftButton:
-			self.erase_all_data()
-		return super().mouseReleaseEvent(event)
 
 
 class GeneralSettings(DarkGroupBox):
@@ -584,7 +589,7 @@ class GeneralSettings(DarkGroupBox):
 		if new_lng != JsonData.lng_index:
 			self.confirm = ConfirmWin(Lng.app_will_restarted, "blue", "blue")
 			self.confirm.ok_clicked.connect(
-				lambda: self._save_with_restart(new_lng, new_scaner, new_theme)
+				partial(self._save_with_restart, new_lng, new_scaner, new_theme)
 			)
 			self.confirm.center_to_parent(self.window())
 			self.confirm.show()
@@ -604,12 +609,16 @@ class GeneralSettings(DarkGroupBox):
 		# 3. Тема или любая другая настройка: ничего не перезапускаем
 		self.saved.emit()
 
-	def _save_with_restart(self, lng_index: int, scaner: int, theme):
+	@staticmethod
+	def _save_with_restart(lng_index: int, scaner: int, theme):
 		JsonData.lng_index = lng_index
-		self._write_json(scaner, theme)
+		JsonData.scaner_minutes = scaner
+		JsonData.theme = theme
+		JsonData.write_json_data()
 		restart_app()
 
-	def _write_json(self, scaner: int, theme):
+	@staticmethod
+	def _write_json(scaner: int, theme):
 		JsonData.scaner_minutes = scaner
 		JsonData.theme = theme
 		JsonData.write_json_data()
@@ -619,7 +628,6 @@ class MfRepairGroup(LightHoverGroupBox):
 	# WIDTH = 330
 	def __init__(self, title, description):
 		super().__init__()
-		self.setFixedWidth(self.WIDTH)
 		self.setCursor(Qt.CursorShape.PointingHandCursor)
 		self.v_lay = QVBoxLayout(self)
 		self.v_lay.setContentsMargins(10, 10, 10, 10)
@@ -634,11 +642,10 @@ class MfRepairGroup(LightHoverGroupBox):
 		return super().mouseReleaseEvent(event)
 
 
-
 class MfRepairWin(UMainWindow):
 	simple_repair_clicked = pyqtSignal()
 	full_repair_clicked = pyqtSignal()
-	
+
 	def __init__(self):
 		super().__init__()
 		self.set_always_on_top()
@@ -690,79 +697,22 @@ class MfRepairWin(UMainWindow):
 		return super().keyPressEvent(a0)
 
 
-class MfRepairWidget(LightHoverGroupBox):
-	open_repair_win = pyqtSignal()
-
-	def __init__(self, title=None, parent=None):
-		super().__init__(title, parent)
-		self.setCursor(Qt.CursorShape.PointingHandCursor)
-		self.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Maximum)
-
-		# внешний горизонтальный layout: контент слева, кнопка справа
-		main_lay = QHBoxLayout(self)
-		main_lay.setContentsMargins(10, 5, 10, 5)
-		main_lay.setSpacing(10)
-
-		# левая часть: заголовок и описание
-		content = TransparentWidget()
-		content_lay = QVBoxLayout(content)
-		content_lay.setContentsMargins(0, 0, 0, 0)
-		content_lay.setSpacing(7)
-
-		title_widget = TitleWidget(
+class MfRepairWidget(ArrowActionWidget):
+	def __init__(self):
+		super().__init__(
 			Lng.repair_errors,
 			Lng.catalog_reindex_warning,
-			Static.COLOR_ICONS / "repair.svg", sep=False
+			Static.COLOR_ICONS / "repair.svg",
 		)
-		content_lay.addWidget(title_widget)
-
-		# правая часть: кнопка запуска, по центру по вертикали
-		self.start_btn = QSvgWidget(str(Static.GRAY_ICONS / "arrow_right.svg"))
-		self.start_btn.setFixedSize(15, 15)
-
-		main_lay.addWidget(content, 1)
-		main_lay.addWidget(self.start_btn, 0, Qt.AlignmentFlag.AlignVCenter)
-
-	def mouseReleaseEvent(self, event):
-		# if event.button() == Qt.MouseButton.LeftButton and self.rect().contains(event.pos()):
-		if event.button() == Qt.MouseButton.LeftButton:
-			self.open_repair_win.emit()
-		super().mouseReleaseEvent(event)
 
 
-class MfRemoveWidget(LightHoverGroupBox):
-	remove_mf_clicked = pyqtSignal()
-
-	def __init__(self, title=None, parent=None):
-		super().__init__(title, parent)
-		self.setCursor(Qt.CursorShape.PointingHandCursor)
-		self.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Maximum)
-
-		# внешний горизонтальный layout: контент слева, кнопка справа
-		main_lay = QHBoxLayout(self)
-		main_lay.setContentsMargins(10, 5, 10, 5)
-		main_lay.setSpacing(10)
-
-		# левая часть: заголовок и описание
-		content = TransparentWidget()
-		content_lay = QVBoxLayout(content)
-		content_lay.setContentsMargins(0, 0, 0, 0)
-		content_lay.setSpacing(7)
-
-		title_widget = TitleWidget(Lng.remove_folder, Lng.catalog_delete_warning, Static.COLOR_ICONS / "red_trash.svg", sep=False)
-		content_lay.addWidget(title_widget)
-
-		# правая часть: кнопка запуска, по центру по вертикали
-		self.start_btn = QSvgWidget(str(Static.GRAY_ICONS / "arrow_right.svg"))
-		self.start_btn.setFixedSize(15, 15)
-
-		main_lay.addWidget(content, 1)
-		main_lay.addWidget(self.start_btn, 0, Qt.AlignmentFlag.AlignVCenter)
-
-	def mouseReleaseEvent(self, event):
-		if event.button() == Qt.MouseButton.LeftButton and self.rect().contains(event.pos()):
-			self.remove_mf_clicked.emit()
-		super().mouseReleaseEvent(event)
+class MfRemoveWidget(ArrowActionWidget):
+	def __init__(self):
+		super().__init__(
+			Lng.remove_folder,
+			Lng.catalog_delete_warning,
+			Static.COLOR_ICONS / "red_trash.svg",
+		)
 
 
 class IgnoreListWin(UMainWindow):
@@ -1020,12 +970,12 @@ class MfSettings(DarkGroupBox):
 		main_lay.addWidget(self.mf_stop_list)
 
 		self.repair_widget = MfRepairWidget()
-		self.repair_widget.open_repair_win.connect(self.open_repair_win)
+		self.repair_widget.clicked.connect(self.open_repair_win)
 		main_lay.addWidget(self.repair_widget)
 
 		if len(Mf.items) > 1:
 			self.remove_folder = MfRemoveWidget()
-			self.remove_folder.remove_mf_clicked.connect(self.remove_mf)
+			self.remove_folder.clicked.connect(self.remove_mf)
 			main_lay.addWidget(self.remove_folder)
 
 		self._initial_path = self.mf.mf_path
@@ -1081,7 +1031,7 @@ class MfSettings(DarkGroupBox):
 			self.confirm.center_to_parent(self.window())
 			self.confirm.show()
 
-	def open_repair_win(self):
+	def open_repair_win(self, *args):
 		self.repair_win = MfRepairWin()
 		self.repair_win.simple_repair_clicked.connect(lambda: self.start_mf_cleaner("simple_repair"))
 		self.repair_win.full_repair_clicked.connect(lambda: self.start_mf_cleaner("full_repair"))

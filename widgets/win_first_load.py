@@ -1,3 +1,4 @@
+import json  # добавь в импорты
 import os
 import shutil
 import sys
@@ -14,10 +15,11 @@ from system.items import Mf
 from system.lang import Lng
 from system.runnable import URunnable, UThreadPool
 
-from ._base_widgets import (ConfirmWin, LightHoverGroupBox, TitleWidget,
-                            TransparentWidget, UMenu, UPushButton, TransparentLabel)
-from .win_settings import NewMfWin
-import json  # добавь в импорты
+from ._base_widgets import (LightHoverGroupBox, TitleWidget,
+                            TransparentLabel, TransparentWidget, UMenu,
+                            UPushButton)
+from .win_settings import ArrowActionWidget, NewMfWin
+
 
 def restart_app():
 	os.execl(sys.executable, sys.executable, *sys.argv)
@@ -49,46 +51,20 @@ class ZipTask(URunnable):
 		self.sigs.finished.emit()
 
 
-class MiuzGroup(LightHoverGroupBox):
+class MiuzGroup(ArrowActionWidget):
 	clicked = pyqtSignal()
 
 	def __init__(self):
-		super().__init__()
-		self.setCursor(Qt.CursorShape.PointingHandCursor)
-		self.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Maximum)
-
-		# внешний горизонтальный layout: контент слева, кнопка справа
-		main_lay = QHBoxLayout(self)
-		main_lay.setContentsMargins(10, 5, 10, 5)
-		main_lay.setSpacing(10)
-
-		# левая часть: заголовок и описание
-		content = TransparentWidget()
-		content_lay = QVBoxLayout(content)
-		content_lay.setContentsMargins(0, 0, 0, 0)
-		content_lay.setSpacing(7)
-
-		title_widget = TitleWidget(
+		super().__init__(
 			title="MIUZ Diamonds",
-			descr=Lng.miuz_diamonds_descr,
-			title_svg=Static.COLOR_ICONS / "miuz.svg",
-			sep=False
+			description=Lng.miuz_diamonds_descr,
+			icon=Static.COLOR_ICONS / "miuz.svg"
 		)
-		title_widget.v_lay.setSpacing(5)
-		content_lay.addWidget(title_widget)
-
-		# правая часть: кнопка запуска, по центру по вертикали
-		self.start_btn = QSvgWidget(str(Static.GRAY_ICONS / "arrow_right.svg"))
-		self.start_btn.setFixedSize(15, 15)
-
-		main_lay.addWidget(content, 1)
-		main_lay.addWidget(self.start_btn, 0, Qt.AlignmentFlag.AlignVCenter)
 
 	def mouseReleaseEvent(self, event):
 		if event.button() == Qt.MouseButton.LeftButton and self.rect().contains(event.pos()):
 			self.clicked.emit()
 		super().mouseReleaseEvent(event)
-
 
 
 class FirstLoadWin(NewMfWin):
