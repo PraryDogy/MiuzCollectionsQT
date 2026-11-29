@@ -115,9 +115,6 @@ class RebootableSettings(LightGroupBox):
 		main_layout.addWidget(USep())
 
 		self._create_scanner_widget(main_layout)
-		main_layout.addWidget(USep())
-
-		self._create_reset_widget(main_layout)
 
 	def _create_language_widget(self, layout):
 		widget = RowArrowWidget(Lng.language_max)
@@ -176,13 +173,6 @@ class RebootableSettings(LightGroupBox):
 		widget.replace_arrow_widget(self.spin)
 		layout.addWidget(widget)
 
-	def _create_reset_widget(self, layout):
-		widget = RowArrowWidget(Lng.erase_data)
-		widget.set_left_icon(Static.COLOR_ICONS / "eraser.svg")
-		widget.clicked.connect(self.erase_all_data)
-
-		layout.addWidget(widget)
-
 	def set_language(self, index):
 		if self.lng_index == index:
 			return
@@ -216,18 +206,6 @@ class RebootableSettings(LightGroupBox):
 
 		self.scanner_minutes = value
 		self.changed.emit()
-
-	def erase_all_data(self, *args):
-
-		def fin():
-			self.hide()
-			shutil.rmtree(Static.APP_DATA_DIR, ignore_errors=True)
-			restart_app()
-
-		self.confirm = ConfirmWin(Lng.erase_data_long, "red", "yellow")
-		self.confirm.ok_clicked.connect(fin)
-		self.confirm.center_to_parent(self.window())
-		self.confirm.show()
 
 
 class SizesWin(UMainWindow):
@@ -514,6 +492,57 @@ class AboutWid(LightGroupBox):
 		h_lay.addStretch()
 
 
+class ResetAllWidget(LightHoverGroupBox):
+	clicked = pyqtSignal()
+
+	def __init__(self, title=None, parent=None):
+		super().__init__(title, parent)
+		self.setCursor(Qt.CursorShape.PointingHandCursor)
+		self.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Maximum)
+
+		# внешний горизонтальный layout: контент слева, кнопка справа
+		main_lay = QHBoxLayout(self)
+		main_lay.setContentsMargins(10, 5, 10, 5)
+		main_lay.setSpacing(10)
+
+		# левая часть: заголовок и описание
+		content = TransparentWidget()
+		content_lay = QVBoxLayout(content)
+		content_lay.setContentsMargins(0, 0, 0, 0)
+		content_lay.setSpacing(7)
+
+		title_widget = TitleWidget(
+			Lng.erase_data,
+			Lng.reset_all_description,
+			Static.COLOR_ICONS / "red_trash.svg", sep=False
+		)
+		content_lay.addWidget(title_widget)
+
+		# правая часть: кнопка запуска, по центру по вертикали
+		self.start_btn = QSvgWidget(str(Static.GRAY_ICONS / "arrow_right.svg"))
+		self.start_btn.setFixedSize(15, 15)
+
+		main_lay.addWidget(content, 1)
+		main_lay.addWidget(self.start_btn, 0, Qt.AlignmentFlag.AlignVCenter)
+
+	def erase_all_data(self, *args):
+
+		def fin():
+			self.hide()
+			shutil.rmtree(Static.APP_DATA_DIR, ignore_errors=True)
+			restart_app()
+
+		self.confirm = ConfirmWin(Lng.erase_data, "red", "yellow")
+		self.confirm.ok_clicked.connect(fin)
+		self.confirm.center_to_parent(self.window())
+		self.confirm.show()
+
+	def mouseReleaseEvent(self, event):
+		if event.button() == Qt.MouseButton.LeftButton:
+			self.erase_all_data()
+		return super().mouseReleaseEvent(event)
+
+
 class GeneralSettings(DarkGroupBox):
 	changed = pyqtSignal()
 	restart_scaner = pyqtSignal()
@@ -533,6 +562,9 @@ class GeneralSettings(DarkGroupBox):
 		self.rebootable_settings = RebootableSettings()
 		self.rebootable_settings.changed.connect(self.changed.emit)
 		v_lay.addWidget(self.rebootable_settings)
+
+		self.reset_all_widget = ResetAllWidget()
+		v_lay.addWidget(self.reset_all_widget)
 
 		v_lay.addWidget(NonRebootableSettings())
 
@@ -656,7 +688,6 @@ class MfRepairWin(UMainWindow):
 		if a0.key() == Qt.Key.Key_Escape:
 			self.deleteLater()
 		return super().keyPressEvent(a0)
-
 
 
 class MfRepairWidget(LightHoverGroupBox):
@@ -1235,7 +1266,7 @@ class WinSettings(UMainWindow):
 	repair_done = pyqtSignal(str)
 	restart_scaner = pyqtSignal()
 	WIDTH = 700
-	HEIGHT = 600
+	HEIGHT = 650
 
 	def __init__(self):
 		super().__init__()

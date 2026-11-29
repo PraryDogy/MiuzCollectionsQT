@@ -724,6 +724,10 @@ class Lng:
 		"Все кешированные изображения будут проиндексированы заново. Используйте при серьёзных ошибках.",
 		"All cached images will be re-indexed. Use this if there are serious errors.",
 	)
+	reset_all_description = (
+		"Будут удалены все настройки приложения, а также все каталоги и кэшированные изображения. Изображения на диске не будут тронуты.",   # ru, индекс 0
+		"All app settings, all catalogs and cached images will be deleted. Images on disk will not be touched.",   # en, индекс 1
+	)
 	search_window = (
 		"Окно поиска",
 		"Search window"
