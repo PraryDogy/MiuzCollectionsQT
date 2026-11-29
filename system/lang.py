@@ -693,10 +693,6 @@ class Lng:
 		"Игнор лист обновлен. Пожалуйста, подождите, пока изображения будут проиндексированы.",
 		"Ignore list updated. Please wait while the images are indexed."
 	)
-	ignore_list = (
-		"Игнор лист",
-		"Ignore list"
-	)
 	catalog_path_descr = (
 		"Если каталог с изображениями был перемещен, переименован или диск с каталогом был отключен, нажмите, чтобы найти каталог.",
 		"The catalog was moved, renamed, or the drive containing it was disconnected. Click to locate the catalog."

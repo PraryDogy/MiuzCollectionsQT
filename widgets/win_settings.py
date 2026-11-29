@@ -1013,7 +1013,7 @@ class MfSettings(DarkGroupBox):
 			self.confirm = ConfirmWin(Lng.make_sure_path, "blue", "yellow")
 			self.confirm.svg_widget.load(str(Static.COLOR_ICONS / "red_warning.svg"))
 		else:
-			self.confirm = AllertWin(Lng.settings_saved, "blue", "blue")
+			self.confirm = AllertWin(Lng.wait_for_scan, "blue", "blue")
 
 		self.confirm.ok_clicked.connect(
 			partial(self._apply_changes, self.mf, new_path, new_stop)
