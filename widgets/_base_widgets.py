@@ -1132,10 +1132,10 @@ class ArrowActionWidget(LightHoverGroupBox):
 
 		# левая часть: заголовок и описание
 		content = TransparentWidget()
-		content_lay = QVBoxLayout(content)
-		content_lay.setContentsMargins(0, 0, 0, 0)
-		content_lay.setSpacing(7)
-		content_lay.addWidget(TitleWidget(title, description, icon, sep=False))
+		self.text_lay = QVBoxLayout(content)
+		self.text_lay.setContentsMargins(0, 0, 0, 0)
+		self.text_lay.setSpacing(7)
+		self.text_lay.addWidget(TitleWidget(title, description, icon, sep=False))
 
 		# правая часть: стрелка, по центру по вертикали
 		self.start_btn = QSvgWidget(str(Static.GRAY_ICONS / "arrow_right.svg"))
@@ -1540,57 +1540,22 @@ class ChoosePathWidget(TransparentFrame):
 		self.set_state("ok")
 
 
-class MfPathWidget(LightHoverGroupBox):
+class MfPathWidget(ArrowActionWidget):
 	changed = pyqtSignal()
 	user_busy = pyqtSignal(bool)   # True — открыт диалог выбора папки
 
 	def __init__(self, mf: Mf = None):
-		super().__init__()
-		self.setCursor(Qt.CursorShape.PointingHandCursor)
-		self.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Maximum)
+		super().__init__(
+			title=Lng.catalog_path,
+			description=Lng.catalog_path_descr,
+			icon=Static.COLOR_ICONS / "finder.svg"
+		)
 		self.setAcceptDrops(True)
 		self.mf = mf
 		self.draft_mf_path = mf.mf_path if mf else None
 
-		main_lay = QHBoxLayout(self)
-		main_lay.setContentsMargins(10, 5, 10, 5)
-		main_lay.setSpacing(10)
-
-		content = TransparentWidget()
-		content_lay = QVBoxLayout(content)
-		content_lay.setContentsMargins(0, 0, 0, 0)
-		content_lay.setSpacing(5)
-
-		self.title_widget = TitleWidget(
-			title=Lng.catalog_path,
-			descr=Lng.catalog_path_descr,
-			title_svg=Static.COLOR_ICONS / "finder.svg",
-			sep=False
-		)
-		content_lay.addWidget(self.title_widget)
-
-		# sep_wrapper =  TransparentWidget()
-		# sep_wrapper.setFixedHeight(3)
-		# content_lay.addWidget(sep_wrapper)
-		# sep_lay = QVBoxLayout(sep_wrapper)
-		# sep_lay.setContentsMargins(0, 0, 50, 0)
-		# sep_lay.setSpacing(0)
-		# sep_lay.addWidget(USep())
-
-		status_wrap = TransparentWidget()
-		content_lay.addWidget(status_wrap)
-		status_lay = QVBoxLayout(status_wrap)
-		status_lay.setContentsMargins(0, 0, 0, 0)
-		status_lay.setSpacing(0)
-
 		self.status = ChoosePathWidget()
-		status_lay.addWidget(self.status)
-
-		self.start_btn = QSvgWidget(str(Static.GRAY_ICONS / "arrow_right.svg"))
-		self.start_btn.setFixedSize(15, 15)
-
-		main_lay.addWidget(content)
-		main_lay.addWidget(self.start_btn)
+		self.text_lay.addWidget(self.status)
 
 		self.update_ui()
 
