@@ -564,6 +564,11 @@ class GeneralSettings(DarkGroupBox):
 
 		if scaner_changed:
 			self.restart_scaner.emit()
+
+			self.allert = AllertWin(Lng.settings_saved, "blue", "blue")
+			self.allert.center_to_parent(self.window())
+			self.allert.show()
+
 		# 3. Тема или любая другая настройка: ничего не перезапускаем
 		self.saved.emit()
 
