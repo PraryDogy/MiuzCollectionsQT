@@ -43,15 +43,21 @@ class ReplaceWin(UMainWindow):
 		icon.setFixedSize(65, 65)
 		self.central_layout.addWidget(icon, alignment=Qt.AlignmentFlag.AlignCenter)
 
+		self.central_layout.addSpacing(5)
+
 		message = TransparentLabel(Lng.file_exists)
 		message.setAlignment(Qt.AlignmentFlag.AlignCenter)
 		message.set_style("gray", "regular", "regular")
 		self.central_layout.addWidget(message)
 
+		self.central_layout.addSpacing(2)
+
 		self.filename_label = WrapLabel(self, self.filename)
 		self.filename_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
 		self.filename_label.set_style("regular", "regular", "bold")
 		self.central_layout.addWidget(self.filename_label)
+
+		self.central_layout.addSpacing(5)
 
 		self.actions_widget = TransparentWidget()
 		self.central_layout.addWidget(self.actions_widget)

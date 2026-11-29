@@ -656,6 +656,7 @@ class MfRepairWin(UMainWindow):
 		self.central_layout.addWidget(close_wrapper)
 
 		self.adjustSize()
+		self.set_fixed_height_wraps()
 
 	def keyPressEvent(self, a0):
 		if a0.key() == Qt.Key.Key_Escape:

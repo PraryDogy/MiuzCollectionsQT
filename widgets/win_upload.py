@@ -25,10 +25,14 @@ class UploadWin(UMainWindow):
 		self.descr.setAlignment(Qt.AlignmentFlag.AlignCenter)
 		self.central_layout.addWidget(self.descr)
 
+		self.central_layout.addSpacing(2)
+
 		self.dest_widget = WrapLabel(self, dest)
 		self.dest_widget.setAlignment(Qt.AlignmentFlag.AlignCenter)
 		self.dest_widget.set_style("regular", "regular", "bold")
 		self.central_layout.addWidget(self.dest_widget)
+
+		self.central_layout.addSpacing(5)
 
 		self.ok_btn = ActiveButton(Lng.upload)
 		self.ok_btn.clicked.connect(self.ok_clicked.emit)
