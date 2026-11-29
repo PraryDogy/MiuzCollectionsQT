@@ -775,3 +775,7 @@ class Lng:
 		"Загрузить настройки для MIUZ Diamonds",  # rus
 		"Load settings for MIUZ Diamonds",        # eng
 	)
+	settings_saved = (
+		"Настройки сохранены",   # ru
+		"Settings saved",        # en
+	)

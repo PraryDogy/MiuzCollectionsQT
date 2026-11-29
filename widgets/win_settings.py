@@ -2,8 +2,10 @@ import os
 import shutil
 import subprocess
 import sys
+from functools import partial
 from pathlib import Path
 
+from PyQt6 import sip
 from PyQt6.QtCore import QEvent, QSize, Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import QAction, QContextMenuEvent, QIcon, QImage, QPixmap
 from PyQt6.QtSvgWidgets import QSvgWidget
@@ -20,13 +22,13 @@ from system.runnable import (HashDirSize, HashDirSizeItem, MfCleaner,
 from system.themes import ThemeChanger
 from system.utils import Utils
 
-from ._base_widgets import (ActiveButton, AllertWin, ConfirmWin, LightHoverGroupBox,
-                            MfAliasWidget, MfPathWidget, RowArrowWidget,
-                            TagWidget, TitleWidget, TransparentLabel,
-                            TransparentWidget, LightGroupBox, UListWidget,
-                            UListWidgetItem, UMainWindow, UMenu, UPushButton,
-                            UScrollVerticalArea, USep, USpinBox, UTableWidget,
-                            DarkGroupBox)
+from ._base_widgets import (ActiveButton, AllertWin, ConfirmWin, DarkGroupBox,
+                            LightGroupBox, LightHoverGroupBox, MfAliasWidget,
+                            MfPathWidget, RowArrowWidget, TagWidget,
+                            TitleWidget, TransparentLabel, TransparentWidget,
+                            UListWidget, UListWidgetItem, UMainWindow, UMenu,
+                            UPushButton, UScrollVerticalArea, USep, USpinBox,
+                            UTableWidget)
 
 
 def restart_app():
@@ -938,10 +940,13 @@ class MfStopListWidget(LightHoverGroupBox):
 		self.changed.emit()
 
 
+
 class MfSettings(DarkGroupBox):
 	changed = pyqtSignal()
 	mf_removed = pyqtSignal()
 	repair_done = pyqtSignal(str)   # clean_type: "simple_repair" или "full_repair"
+	restart_scaner = pyqtSignal()   # папка изменена, сканер нужно перезапустить
+	saved = pyqtSignal()            # изменения записаны, WinSettings может закрыться
 
 	def __init__(self, mf: Mf):
 		super().__init__()
@@ -1001,26 +1006,37 @@ class MfSettings(DarkGroupBox):
 			self.allert.show()
 			return
 
-		def final():
-			if self.path_widget.draft_mf_path != self.mf.mf_path:
-				self.mf.old_mf_path = self.mf.mf_path
+		new_path = self.path_widget.draft_mf_path
+		new_stop = self.mf_stop_list.get_stop_list()
 
-			self.mf.mf_path = self.path_widget.draft_mf_path
-			self.mf.mf_stop_list = self.mf_stop_list.get_stop_list()
-			Mf.write_json_data()
-			restart_app()
-
-		if self.path_widget.draft_mf_path != self.mf.mf_path:
+		if new_path != self.mf.mf_path:
 			self.confirm = ConfirmWin(Lng.make_sure_path, "blue", "yellow")
 			self.confirm.svg_widget.load(str(Static.COLOR_ICONS / "red_warning.svg"))
 		else:
-			self.confirm = ConfirmWin(Lng.app_will_restarted, "blue", "blue")
+			self.confirm = AllertWin(Lng.settings_saved, "blue", "blue")
 
-		self.confirm.ok_clicked.connect(final)
+		self.confirm.ok_clicked.connect(
+			partial(self._apply_changes, self.mf, new_path, new_stop)
+		)
 		self.confirm.center_to_parent(self.window())
 		self.confirm.show()
 
-	def remove_mf(self, *args):	
+	def _apply_changes(self, mf: Mf, new_path: str, new_stop: list[str]):
+		# страница могла быть удалена, пока открыто подтверждение
+		if sip.isdeleted(self):
+			return
+
+		if new_path != mf.mf_path:
+			mf.old_mf_path = mf.mf_path
+
+		mf.mf_path = new_path
+		mf.mf_stop_list = new_stop
+		Mf.write_json_data()
+
+		self.restart_scaner.emit()
+		self.saved.emit()
+
+	def remove_mf(self, *args):
 		if len(Mf.items) == 1:
 			self.allert = AllertWin(Lng.at_least_one_folder_required, "blue", "yellow")
 			self.allert.center_to_parent(self.window())
@@ -1301,6 +1317,8 @@ class WinSettings(UMainWindow):
 			r_wid = MfSettings(mf)
 			r_wid.mf_removed.connect(self._on_mf_removed)
 			r_wid.repair_done.connect(self._on_repair_done)
+			r_wid.restart_scaner.connect(self.restart_scaner.emit)
+			r_wid.saved.connect(self._on_page_saved)
 
 		r_wid.changed.connect(self._on_page_changed)
 		self.current_page = r_wid
