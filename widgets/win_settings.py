@@ -517,11 +517,6 @@ class AboutWid(LightGroupBox):
 class GeneralSettings(DarkGroupBox):
 	changed = pyqtSignal()
 	restart_scaner = pyqtSignal()
-	saved = pyqtSignal()   # сообщает WinSettings, что можно закрываться
-
-class GeneralSettings(DarkGroupBox):
-	changed = pyqtSignal()
-	restart_scaner = pyqtSignal()
 	saved = pyqtSignal()
 
 	def __init__(self):
