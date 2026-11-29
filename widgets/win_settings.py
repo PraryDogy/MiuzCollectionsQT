@@ -784,14 +784,11 @@ class IgnoreListWin(UMainWindow):
 		btns_lay.setContentsMargins(0, 0, 0, 0)
 		btns_lay.setSpacing(5)
 
+		remove_btn = UPushButton(Lng.delete)
+		remove_btn.clicked.connect(self.btn_cmd)
+		btns_lay.addWidget(remove_btn)
+
 		btns_lay.addStretch()
-
-		self.warning_icon = QSvgWidget(str(Static.COLOR_ICONS / "yellow_warning.svg"))
-		self.warning_icon.setFixedSize(20, 20)
-		btns_lay.addWidget(self.warning_icon)
-		self.warning_icon.hide()
-
-		btns_lay.addSpacing(5)
 
 		close_btn = UPushButton(Lng.cancel)
 		close_btn.clicked.connect(self._try_close)
@@ -803,6 +800,15 @@ class IgnoreListWin(UMainWindow):
 
 		self.setFixedWidth(380)
 		self.set_fixed_height_wraps()
+
+	def btn_cmd(self):
+		item = self.v_list_widget.currentItem()
+		if item is None:
+			self.allert = AllertWin(Lng.select_item_to_remove, "blue", "blue")
+			self.allert.center_to_parent(self)
+			self.allert.show()
+			return
+		self.remove_from_stop_list(item.rel_path)
 
 	def _refresh_list(self):
 		"""Перерисовывает список по черновику; при пустом списке показывает заглушку поверх него."""
@@ -844,7 +850,6 @@ class IgnoreListWin(UMainWindow):
 			return
 		self.draft_stop_list.remove(path)
 		self.has_unsaved = True
-		self.warning_icon.show()
 		self._refresh_list()
 
 	def save_changes(self):
@@ -852,7 +857,6 @@ class IgnoreListWin(UMainWindow):
 			stop_list = list(self.draft_stop_list)
 			# сбрасываем флаги до эмита, чтобы окно не спрашивало о несохранённом
 			self.has_unsaved = False
-			self.warning_icon.hide()
 			self.ok_clicked.emit(stop_list)
 		self.hide()
 		self.deleteLater()
@@ -872,7 +876,6 @@ class IgnoreListWin(UMainWindow):
 
 	def _on_discard_confirmed(self):
 		self.has_unsaved = False
-		self.warning_icon.hide()
 		self.deleteLater()
 
 	def closeEvent(self, a0):

@@ -775,3 +775,7 @@ class Lng:
 		"Настройки сохранены",   # ru
 		"Settings saved",        # en
 	)
+	select_item_to_remove = (
+		"Выберите из списка, чтобы удалить",   # ru
+		"Select an item from the list to remove",   # en
+	)
