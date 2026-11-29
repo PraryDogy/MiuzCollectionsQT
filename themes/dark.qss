@@ -926,3 +926,12 @@ MfAliasWidget ULineEdit {
 MfAliasWidget UPushButton {
     background: #212e3b;
 }
+
+
+RebootableSettings UPushButton {
+    background: #212e3b;
+}
+
+RebootableSettings USpinBox {
+    background: #212e3b;
+}
