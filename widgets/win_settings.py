@@ -513,8 +513,14 @@ class AboutWid(LightGroupBox):
 
 
 class GeneralSettings(DarkGroupBox):
-	lang_changed = pyqtSignal()
 	changed = pyqtSignal()
+	restart_scaner = pyqtSignal()
+	saved = pyqtSignal()   # сообщает WinSettings, что можно закрываться
+
+class GeneralSettings(DarkGroupBox):
+	changed = pyqtSignal()
+	restart_scaner = pyqtSignal()
+	saved = pyqtSignal()
 
 	def __init__(self):
 		super().__init__()
@@ -529,7 +535,6 @@ class GeneralSettings(DarkGroupBox):
 
 		self.rebootable_settings = RebootableSettings()
 		self.rebootable_settings.changed.connect(self.changed.emit)
-		self.rebootable_settings.lang_changed.connect(self.lang_changed.emit)
 		v_lay.addWidget(self.rebootable_settings)
 
 		v_lay.addWidget(NonRebootableSettings())
@@ -541,20 +546,39 @@ class GeneralSettings(DarkGroupBox):
 
 		self.ensurePolished()
 
-		# self.adjustSize()
-
 	def save_changes(self):
-		def fin():
-			JsonData.scaner_minutes = self.rebootable_settings.scanner_minutes
-			JsonData.lng_index = self.rebootable_settings.lng_index
-			JsonData.theme = self.themes.selected_theme
-			JsonData.write_json_data()
-			restart_app()
+		new_lng = self.rebootable_settings.lng_index
+		new_scaner = self.rebootable_settings.scanner_minutes
+		new_theme = self.themes.selected_theme
 
-		self.confirm = ConfirmWin(Lng.app_will_restarted, "blue", "blue")
-		self.confirm.ok_clicked.connect(fin)
-		self.confirm.center_to_parent(self.window())
-		self.confirm.show()
+		# 1. Сменился язык: подтверждение, запись, перезапуск приложения
+		if new_lng != JsonData.lng_index:
+			self.confirm = ConfirmWin(Lng.app_will_restarted, "blue", "blue")
+			self.confirm.ok_clicked.connect(
+				lambda: self._save_with_restart(new_lng, new_scaner, new_theme)
+			)
+			self.confirm.center_to_parent(self.window())
+			self.confirm.show()
+			return
+
+		# 2. Язык не менялся: сохраняем всё сразу
+		scaner_changed = new_scaner != JsonData.scaner_minutes
+		self._write_json(new_scaner, new_theme)
+
+		if scaner_changed:
+			self.restart_scaner.emit()
+		# 3. Тема или любая другая настройка: ничего не перезапускаем
+		self.saved.emit()
+
+	def _save_with_restart(self, lng_index: int, scaner: int, theme):
+		JsonData.lng_index = lng_index
+		self._write_json(scaner, theme)
+		restart_app()
+
+	def _write_json(self, scaner: int, theme):
+		JsonData.scaner_minutes = scaner
+		JsonData.theme = theme
+		JsonData.write_json_data()
 
 
 class MfRepairGroup(LightHoverGroupBox):
@@ -1190,6 +1214,7 @@ class WinSettings(UMainWindow):
 	closed = pyqtSignal()
 	mf_removed = pyqtSignal()
 	repair_done = pyqtSignal(str)
+	restart_scaner = pyqtSignal()
 	WIDTH = 700
 	HEIGHT = 600
 
@@ -1266,10 +1291,12 @@ class WinSettings(UMainWindow):
 
 	def init_right_side(self):
 		item = self.left_menu.currentItem()
-		mf = item.data(Qt.ItemDataRole.UserRole)  # None для пункта "Общие"
+		mf = item.data(Qt.ItemDataRole.UserRole)
 
 		if mf is None:
 			r_wid = GeneralSettings()
+			r_wid.restart_scaner.connect(self.restart_scaner.emit)
+			r_wid.saved.connect(self._on_page_saved)
 		else:
 			r_wid = MfSettings(mf)
 			r_wid.mf_removed.connect(self._on_mf_removed)
@@ -1296,6 +1323,12 @@ class WinSettings(UMainWindow):
 	def _on_page_changed(self):
 		self.has_unsaved = True
 		self.save_widget.show_warning()
+
+	def _on_page_saved(self):
+		# сохранение уже записано, поэтому сбрасываем флаг до close(), иначе он снова спросит
+		self.has_unsaved = False
+		self.save_widget.hide_warning()
+		self.close()
 
 	def clear_right_side(self):
 		wids = (GeneralSettings, MfSettings)

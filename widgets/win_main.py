@@ -482,9 +482,10 @@ class WinMain(UMainWindow):
 	def open_settings_win(self):
 		self.bar_top.settings_btn.set_selected_style()
 		self.settings_win = WinSettings()
-		self.settings_win.closed.connect(self.bar_top.settings_btn.set_base_style)
+		# self.settings_win.closed.connect(self.bar_top.settings_btn.set_base_style)
 		self.settings_win.mf_removed.connect(self.on_mf_removed)
 		self.settings_win.repair_done.connect(self.on_repair_done)
+		self.settings_win.restart_scaner.connect(self.restart_scaner_task)
 		self.settings_win.center_to_parent(self.window())
 		self.settings_win.show()
 
