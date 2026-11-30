@@ -7,13 +7,14 @@ from PyQt6.QtWidgets import QHBoxLayout
 from cfg import Dynamic, Static
 from system.items import Mf
 from system.lang import Lng
+from system.utils import Utils
 
 from ._base_widgets import (SvgBg, TitleBar, TransparentFrame,
-							TransparentLabel, TransparentWidget, ULineEdit,
-							UMenu, UPushButton)
+                            TransparentLabel, TransparentWidget, ULineEdit,
+                            UMenu, UPushButton)
 from .win_servers import ServersWin
 from .win_text_search import WinTextSearch
-
+from system.themes import TreeTheme
 
 class SearchWidLineEdit(ULineEdit):
 	reload_thumbnails = pyqtSignal()
@@ -27,7 +28,9 @@ class SearchWidLineEdit(ULineEdit):
 		self.textChanged.connect(self.create_search)
 		self.cleared.connect(self.clear_search)
 
-		self.left_btn = QSvgWidget(str(Static.GRAY_ICONS / "text_edit.svg"))
+		icon = Utils.tinted_svg(Static.GRAY_ICONS / "text_edit.svg", TreeTheme.icon_color)
+		self.left_btn = QSvgWidget()
+		self.left_btn.load(icon)
 		self.left_btn.setParent(self)
 		self.left_btn.setCursor(Qt.CursorShape.PointingHandCursor)
 		self.left_btn.setFixedSize(13, 13)
