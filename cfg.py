@@ -109,6 +109,7 @@ class Dynamic:
     no_subfolders_tag_enabled: bool = False
     img_search_thumb_paths: set[str] = set()
     search_words_list: list[str] = []
+    theme_widgets: dict[str, object] = {}
 
 class JsonData:
     app_ver = Static.APP_VERSION

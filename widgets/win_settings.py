@@ -13,7 +13,7 @@ from PyQt6.QtWidgets import (QApplication, QHBoxLayout, QLineEdit, QSizePolicy,
                              QSpacerItem, QSplitter, QTableWidgetItem,
                              QVBoxLayout)
 
-from cfg import JsonData, Static, Themes
+from cfg import Dynamic, JsonData, Static, Themes
 from system.icon_cache import gray
 from system.items import Mf
 from system.lang import Lng
@@ -26,23 +26,21 @@ from system.utils import Utils
 from ._base_widgets import (ActiveButton, AllertWin, ArrowActionWidget,
                             ConfirmWin, DarkGroupBox, LightGroupBox,
                             LightHoverGroupBox, MfPathWidget,
-                            SaveChangesWidget, TitleWidget, TransparentLabel,
-                            TransparentWidget, UListWidget, UListWidgetItem,
-                            UMainWindow, UMenu, UPushButton, USep, USpinBox,
-                            UTableWidget, TransparentFrame)
+                            SaveChangesWidget, TitleWidget, TransparentFrame,
+                            TransparentLabel, TransparentWidget, UListWidget,
+                            UListWidgetItem, UMainWindow, UMenu, UPushButton,
+                            USep, USpinBox, UTableWidget)
 from .win_new_mf import NewMfWin
 
 
-DYNAMIC_SVG_WIDGETS = []
-
-
 def update_icons():
-	for widget, icon in DYNAMIC_SVG_WIDGETS:
+	for icon, widget in Dynamic.theme_widgets.items():
 		if isinstance(widget, QSvgWidget):
 			widget.load(gray(icon))
 		elif isinstance(widget, (UListWidgetItem, UPushButton)):
 			widget.setIcon(QIcon(str(gray(icon))))
 
+	print(len(list(Dynamic.theme_widgets)))
 
 
 def restart_app():
@@ -410,9 +408,7 @@ class ThemesWidget(LightGroupBox):
 		delattr(title_wid, "arrow_wid")
 		main_lay.addWidget(title_wid)
 
-		DYNAMIC_SVG_WIDGETS.append(
-			(title_wid.left_icon, "day_night.svg")
-		)
+		Dynamic.theme_widgets["day_night.svg"] = title_wid.left_icon
 
 		main_lay.addWidget(USep())
 		main_lay.addSpacing(5)
@@ -441,9 +437,7 @@ class ThemesWidget(LightGroupBox):
 			themes_layout.addWidget(btn)
 			self.theme_btns.append((theme_type, btn))
 
-			DYNAMIC_SVG_WIDGETS.append(
-				(btn.svg_widget, text)
-			)
+			Dynamic.theme_widgets[text] = btn.svg_widget
 
 		self._refresh_selection()
 
@@ -1077,7 +1071,7 @@ class WinSettings(UMainWindow):
 		self.new_catalog_btn.clicked.connect(self.open_new_catalog_win)
 		self.save_widget.add_left_button(self.new_catalog_btn)
 
-		DYNAMIC_SVG_WIDGETS.append((self.new_catalog_btn, "crest.svg"))
+		Dynamic.theme_widgets["crest.svg"] = self.new_catalog_btn
 
 		self.left_menu = UListWidget()
 		self.left_menu.clicked.connect(self.left_menu_click)
@@ -1092,7 +1086,7 @@ class WinSettings(UMainWindow):
 		main_settings_item.setData(Qt.ItemDataRole.UserRole, None)
 		self.left_menu.addItem(main_settings_item)
 
-		DYNAMIC_SVG_WIDGETS.append((main_settings_item, "settings 1.svg"))
+		Dynamic.theme_widgets["settings 1.svg"] = main_settings_item
 
 		for mf in Mf.items:
 			new_folder = UListWidgetItem(self.left_menu, text=mf.mf_alias)
