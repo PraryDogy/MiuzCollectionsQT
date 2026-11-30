@@ -1280,10 +1280,7 @@ class SvgBg(TransparentLabel):
 		self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
 		self.setProperty("style", "base")
 
-		svg_icon = Utils.tinted_svg(svg, ThemeChanger.tree_theme.icon_color)
-
-		self.svg_widget = QSvgWidget(self)
-		self.svg_widget.load(svg_icon)
+		self.svg_widget = QSvgWidget(str(svg), self)
 		self.svg_widget.setFixedSize(ww1, ww1)
 		self.svg_widget.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
 		self.svg_widget.move((ww0 - ww1) // 2, (ww0 - ww1) // 2)

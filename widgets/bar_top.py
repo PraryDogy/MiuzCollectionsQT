@@ -28,9 +28,7 @@ class SearchWidLineEdit(ULineEdit):
 		self.textChanged.connect(self.create_search)
 		self.cleared.connect(self.clear_search)
 
-		icon = Utils.tinted_svg(Static.GRAY_ICONS / "text_edit.svg", TreeTheme.icon_color)
-		self.left_btn = QSvgWidget()
-		self.left_btn.load(icon)
+		self.left_btn = QSvgWidget(str(Static.GRAY_ICONS / "text_edit.svg"))
 		self.left_btn.setParent(self)
 		self.left_btn.setCursor(Qt.CursorShape.PointingHandCursor)
 		self.left_btn.setFixedSize(13, 13)
