@@ -887,7 +887,7 @@ ServerList::item:selected:!active {
 }
 
 IgnoreListWin UListWidget {
-    background: #1d2834;
+    background: #121c25;
     border: 1px solid #2b3947;
     border-radius: 6px;
     color: #c9d1da;
@@ -949,4 +949,9 @@ ThemeBtn[selected="false"] {
 ThemeBtn[selected="true"] {
     background: #263446;
     border: 2px solid #0a6ce0;
+}
+
+WinTextSearch UTextEdit {
+    background: #19232d;
+    border: 1px solid #2b3947;
 }
