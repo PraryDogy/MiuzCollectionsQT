@@ -33,16 +33,6 @@ from ._base_widgets import (ActiveButton, AllertWin, ArrowActionWidget,
 from .win_new_mf import NewMfWin
 
 
-def update_icons():
-	for icon, widget in Dynamic.theme_widgets.items():
-		if isinstance(widget, QSvgWidget):
-			widget.load(gray(icon))
-		elif isinstance(widget, (UListWidgetItem, UPushButton)):
-			widget.setIcon(QIcon(str(gray(icon))))
-
-	print(len(list(Dynamic.theme_widgets)))
-
-
 def restart_app():
 	ProcessWorker.stop_all()
 	os.execl(sys.executable, sys.executable, *sys.argv)
@@ -408,8 +398,6 @@ class ThemesWidget(LightGroupBox):
 		delattr(title_wid, "arrow_wid")
 		main_lay.addWidget(title_wid)
 
-		Dynamic.theme_widgets["day_night.svg"] = title_wid.left_icon
-
 		main_lay.addWidget(USep())
 		main_lay.addSpacing(5)
 
@@ -437,8 +425,6 @@ class ThemesWidget(LightGroupBox):
 			themes_layout.addWidget(btn)
 			self.theme_btns.append((theme_type, btn))
 
-			Dynamic.theme_widgets[text] = btn.svg_widget
-
 		self._refresh_selection()
 
 	def _refresh_selection(self):
@@ -457,8 +443,6 @@ class ThemesWidget(LightGroupBox):
 		JsonData.theme = theme_type
 		JsonData.write_json_data()
 		ThemeChanger.init()
-
-		update_icons()
 
 
 class AboutWidLabel(TransparentLabel):
@@ -1071,8 +1055,6 @@ class WinSettings(UMainWindow):
 		self.new_catalog_btn.clicked.connect(self.open_new_catalog_win)
 		self.save_widget.add_left_button(self.new_catalog_btn)
 
-		Dynamic.theme_widgets["crest.svg"] = self.new_catalog_btn
-
 		self.left_menu = UListWidget()
 		self.left_menu.clicked.connect(self.left_menu_click)
 		self.splitter.addWidget(self.left_menu)
@@ -1085,8 +1067,6 @@ class WinSettings(UMainWindow):
 		main_settings_item.setIcon(QIcon(str(gray("settings 1.svg"))))
 		main_settings_item.setData(Qt.ItemDataRole.UserRole, None)
 		self.left_menu.addItem(main_settings_item)
-
-		Dynamic.theme_widgets["settings 1.svg"] = main_settings_item
 
 		for mf in Mf.items:
 			new_folder = UListWidgetItem(self.left_menu, text=mf.mf_alias)
