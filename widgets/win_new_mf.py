@@ -1,18 +1,3 @@
-import os
-import shutil
-import sys
-from pathlib import Path
-
-from PyQt6.QtCore import QSize, Qt, QTimer, pyqtSignal
-from PyQt6.QtGui import QAction, QIcon
-from PyQt6.QtSvgWidgets import QSvgWidget
-from PyQt6.QtWidgets import (QApplication, QHBoxLayout, QSizePolicy,
-                             QVBoxLayout)
-
-from cfg import JsonData, Static
-from system.items import Mf
-from system.lang import Lng
-from system.runnable import (UThreadPool)
 import json  # добавь в импорты
 import os
 import shutil
@@ -20,7 +5,7 @@ import sys
 from pathlib import Path
 from zipfile import ZipFile
 
-from PyQt6.QtCore import QObject, QSize, Qt, pyqtSignal
+from PyQt6.QtCore import QObject, QSize, Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import QAction, QIcon
 from PyQt6.QtSvgWidgets import QSvgWidget
 from PyQt6.QtWidgets import QApplication, QHBoxLayout, QSizePolicy, QVBoxLayout
@@ -30,13 +15,11 @@ from system.items import Mf
 from system.lang import Lng
 from system.runnable import URunnable, UThreadPool
 
-from ._base_widgets import (ArrowActionWidget, TitleWidget,
-                            TransparentLabel, TransparentWidget, UMenu,
+from ._base_widgets import (AllertWin, ArrowActionWidget, ConfirmWin,
+                            DarkGroupBox, LightGroupBox, MfPathWidget,
+                            SaveChangesWidget, TitleWidget, TransparentLabel,
+                            TransparentWidget, ULineEdit, UMainWindow, UMenu,
                             UPushButton)
-from ._base_widgets import (AllertWin, ArrowActionWidget,
-                            ConfirmWin, DarkGroupBox, LightGroupBox,
-                            MfPathWidget, TitleWidget, TransparentLabel,
-                            TransparentWidget, ULineEdit, SaveChangesWidget, UMainWindow, UMenu, UPushButton)
 
 
 def restart_app():
@@ -207,15 +190,16 @@ class NewMfWin(UMainWindow):
 		self.group_lay.addWidget(self.mf_path_widget)
 
 		# Футер с кнопками без «Новый каталог»
-		self.save_group = SaveChangesWidget()
-		self.save_group.save_clicked.connect(self.save_changes)
-		self.save_group.cancel_clicked.connect(self._try_close)
-		self.central_layout.addWidget(self.save_group)
+		self.save_changes_wid = SaveChangesWidget()
+		self.save_changes_wid.save_clicked.connect(self.save_changes)
+		self.save_changes_wid.cancel_clicked.connect(self._try_close)
+		self.save_changes_wid.attention_icon.text_widget.deleteLater()
+		self.central_layout.addWidget(self.save_changes_wid)
 
 		find_catalog = UPushButton(Lng.find_catalog)
 		find_catalog.setIcon(QIcon(str(Static.GRAY_ICONS / "magnifier.svg")))
 		find_catalog.clicked.connect(self.mf_path_widget.dialog_dir)
-		self.save_group.add_left_button(find_catalog)
+		self.save_changes_wid.add_left_button(find_catalog)
 
 		if mf_path:
 			self.mf_path_widget.set_path(mf_path)
@@ -240,7 +224,7 @@ class NewMfWin(UMainWindow):
 
 	def _on_changed(self):
 		self.has_unsaved = True
-		# self.save_group.show_warning()
+		self.save_changes_wid.show_warning()
 
 	def mf_path_widget_changed(self):
 		self._on_changed()
