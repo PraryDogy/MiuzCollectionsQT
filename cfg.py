@@ -31,7 +31,7 @@ class Static:
     SCRIPTS_REVEAL_FILES = SCRIPTS / "reveal_files.scpt"
 
     ICONS = Path("./icons")
-    MIUZ_ZIP = Path("./_miuz.zip")
+    MIUZ_ZIP = Path(".files/_miuz.zip")
 
     THEMES = Path("./themes")
     THEME_DARK_QSS = THEMES / "dark.qss"
