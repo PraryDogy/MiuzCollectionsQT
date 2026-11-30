@@ -16,8 +16,7 @@ from system.scaner import (BaseScaner, DirsReady, ForcedScaner, MfScanned,
                            PathCheckPassed, PathMismatch, ScanerWorker,
                            ScanProgress)
 
-from ._base_widgets import (AllertWin, ConfirmWin, TransparentLabel,
-                            DarkGroupBox, UMainWindow)
+from ._base_widgets import (AllertWin, ConfirmWin, DarkGroupBox, UMainWindow)
 from .bar_bottom import BarBottom
 from .bar_macos import BarMacos
 from .bar_top import BarTop

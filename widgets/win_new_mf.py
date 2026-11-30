@@ -1,26 +1,18 @@
 import os
 import shutil
-import subprocess
 import sys
-from functools import partial
 from pathlib import Path
 
-from PyQt6 import sip
-from PyQt6.QtCore import QEvent, QSize, Qt, QTimer, pyqtSignal
-from PyQt6.QtGui import QAction, QContextMenuEvent, QIcon, QImage, QPixmap
+from PyQt6.QtCore import QSize, Qt, QTimer, pyqtSignal
+from PyQt6.QtGui import QAction, QIcon
 from PyQt6.QtSvgWidgets import QSvgWidget
-from PyQt6.QtWidgets import (QApplication, QHBoxLayout, QLineEdit, QSizePolicy,
-                             QSpacerItem, QSplitter, QTableWidgetItem,
+from PyQt6.QtWidgets import (QApplication, QHBoxLayout, QSizePolicy,
                              QVBoxLayout)
 
-from cfg import JsonData, Static, Themes
+from cfg import JsonData, Static
 from system.items import Mf
 from system.lang import Lng
-from system.multiprocess import ProcessWorker
-from system.runnable import (HashDirSize, HashDirSizeItem, MfCleaner,
-                             UThreadPool)
-from system.themes import ThemeChanger
-from system.utils import Utils
+from system.runnable import (UThreadPool)
 import json  # добавь в импорты
 import os
 import shutil
@@ -41,13 +33,10 @@ from system.runnable import URunnable, UThreadPool
 from ._base_widgets import (ArrowActionWidget, TitleWidget,
                             TransparentLabel, TransparentWidget, UMenu,
                             UPushButton)
-from ._base_widgets import (ActiveButton, AllertWin, ArrowActionWidget,
+from ._base_widgets import (AllertWin, ArrowActionWidget,
                             ConfirmWin, DarkGroupBox, LightGroupBox,
-                            LightHoverGroupBox, MfPathWidget, RowArrowWidget,
-                            TagWidget, TitleWidget, TransparentLabel,
-                            TransparentWidget, ULineEdit, UListWidget,
-                            SaveChangesWidget, UMainWindow, UMenu, UPushButton,
-                            USep, USpinBox, UTableWidget)
+                            MfPathWidget, TitleWidget, TransparentLabel,
+                            TransparentWidget, ULineEdit, SaveChangesWidget, UMainWindow, UMenu, UPushButton)
 
 
 def restart_app():

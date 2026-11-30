@@ -8,8 +8,7 @@ from cfg import JsonData, Static
 from system.items import ReadableDateItem
 from system.lang import Lng
 
-from ._base_widgets import (ActiveButton, SvgBg, TitleWidget, TransparentLabel, TransparentWidget, LightGroupBox,
-                            UMainWindow, UMenu, UPushButton, USep, DarkGroupBox)
+from ._base_widgets import (ActiveButton, SvgBg, TitleWidget, TransparentLabel, TransparentWidget, UMainWindow, UMenu, UPushButton, USep, DarkGroupBox)
 
 
 class CalendarSvgNavi(TransparentWidget):

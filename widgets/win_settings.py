@@ -6,7 +6,7 @@ from functools import partial
 from pathlib import Path
 
 from PyQt6 import sip
-from PyQt6.QtCore import QEvent, QSize, Qt, QTimer, pyqtSignal
+from PyQt6.QtCore import QEvent, QSize, Qt, pyqtSignal
 from PyQt6.QtGui import QAction, QContextMenuEvent, QIcon, QImage, QPixmap
 from PyQt6.QtSvgWidgets import QSvgWidget
 from PyQt6.QtWidgets import (QApplication, QHBoxLayout, QLineEdit, QSizePolicy,
@@ -25,7 +25,7 @@ from system.utils import Utils
 from ._base_widgets import (ActiveButton, AllertWin, ArrowActionWidget,
                             ConfirmWin, DarkGroupBox, LightGroupBox,
                             LightHoverGroupBox, MfPathWidget, RowArrowWidget,
-                            TagWidget, TitleWidget, TransparentLabel,
+                            TitleWidget, TransparentLabel,
                             TransparentWidget, SaveChangesWidget, UListWidget,
                             UListWidgetItem, UMainWindow, UMenu, UPushButton,
                             USep, USpinBox, UTableWidget)

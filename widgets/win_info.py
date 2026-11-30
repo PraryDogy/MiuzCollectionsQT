@@ -16,7 +16,7 @@ from system.runnable import BlurImgBgTask, UThreadPool
 from system.utils import Utils
 
 from ._base_widgets import (ActiveButton, TransparentLabel, TransparentWidget,
-                            LightGroupBox, UMainWindow, UMenu, UPushButton, DarkGroupBox)
+                            UMainWindow, UMenu, UPushButton, DarkGroupBox)
 
 
 class CopyPathButton(UPushButton):

@@ -7,8 +7,7 @@ from system.items import Mf, RootProbe, Servers
 from system.lang import Lng
 
 from ._base_widgets import (ActiveButton, MfPathWidget, QVBoxLayout,
-                            TitleWidget, TransparentWidget, LightGroupBox,
-                            UMainWindow, UPushButton, DarkGroupBox)
+                            TitleWidget, TransparentWidget, UMainWindow, UPushButton, DarkGroupBox)
 from .win_servers import ServersWin
 
 

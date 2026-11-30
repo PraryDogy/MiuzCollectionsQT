@@ -8,7 +8,7 @@ from cfg import Dynamic, Static
 from system.lang import Lng
 
 from ._base_widgets import (ActiveButton, TitleWidget, TransparentWidget,
-                            LightGroupBox, UMainWindow, UPushButton, UTextEdit, DarkGroupBox)
+                            UMainWindow, UPushButton, UTextEdit, DarkGroupBox)
 
 
 class WinTextSearch(UMainWindow):

@@ -9,7 +9,7 @@ from system.lang import Lng
 
 from ._base_widgets import (ActiveButton, DarkGroupBox, ConfirmWin, FlowLayout,
                             TagWidget, TitleWidget, TransparentLabel,
-                            TransparentWidget, LightGroupBox, ULineEdit,
+                            TransparentWidget, ULineEdit,
                             UMainWindow, UMenu, UPushButton, WrapLabel)
 from .win_calendar import WinCalendar
 

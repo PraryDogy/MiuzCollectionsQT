@@ -9,7 +9,7 @@ from system.image_reader import ImageReader
 from system.lang import Lng
 from system.scaner import ScanProgress
 
-from ._base_widgets import (TagWidget, TransparentLabel, TransparentWidget,
+from ._base_widgets import (TransparentLabel, TransparentWidget,
                             USep, USlider)
 
 # =============================================================================

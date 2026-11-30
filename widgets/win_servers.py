@@ -13,8 +13,7 @@ from system.items import Servers
 from system.lang import Lng
 
 from ._base_widgets import (ActiveButton, ConfirmWin, TitleWidget,
-                            TransparentLabel, TransparentWidget, LightGroupBox,
-                            ULineEdit, UListWidget, UListWidgetItem,
+                            TransparentLabel, TransparentWidget, ULineEdit, UListWidget, UListWidgetItem,
                             UMainWindow, UMenu, UPushButton, DarkGroupBox)
 
 

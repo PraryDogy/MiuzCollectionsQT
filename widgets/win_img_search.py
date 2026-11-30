@@ -17,7 +17,7 @@ from system.runnable import BlurImgBgTask, ImageSearcher, UThreadPool
 
 from ._base_widgets import (ActiveButton, TitleWidget,
                             TransparentFrame, TransparentLabel,
-                            TransparentWidget, LightGroupBox, UMainWindow, UMenu,
+                            TransparentWidget, UMainWindow, UMenu,
                             UPushButton, USlider, DarkGroupBox)
 
 DROP_WIDGET_SIZE = (350, 300)
