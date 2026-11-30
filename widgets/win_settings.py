@@ -574,6 +574,7 @@ class GeneralSettings(DarkGroupBox):
 
 
 class MfRepairGroup(LightHoverGroupBox):
+
 	# WIDTH = 330
 	def __init__(self, title, description):
 		super().__init__()
@@ -638,7 +639,7 @@ class MfRepairWin(UMainWindow):
 
 		self.central_layout.addWidget(close_wrapper)
 
-		self.adjustSize()
+		self.setFixedWidth(300)
 		self.set_fixed_height_wraps()
 
 	def keyPressEvent(self, a0):
