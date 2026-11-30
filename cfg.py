@@ -55,6 +55,8 @@ class Static:
     GRAY_ICONS = ICONS / "gray"
     COLOR_ICONS = ICONS / "color"
 
+    FILES = RES / "files"
+
 
     # максимально возможный размер миниатюры в HASHDIR
     THUMB_MAX_SIZE = 350

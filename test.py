@@ -12,48 +12,9 @@ import zipfile
 from datetime import datetime
 from pathlib import Path
 
-from setuptools import setup
 
 from cfg import Static
 
-# ****************** DON'T CHANGE IT ******************
-
-
-def remove_trash():
-    trash = ("build", ".eggs", "dist")
-    for i in trash:
-        try:
-            shutil.rmtree(i)
-        except Exception as e:
-            continue
-
-
-def move_app_to_desktop(appname: str):
-    desktop = Path.home() / "Desktop"
-    dest = desktop / f"{appname}.app"
-    src = Path("dist") / f"{appname}.app"
-    try:
-        if dest.exists():
-            shutil.rmtree(dest)
-    except Exception as e:
-        print(e)
-    try:
-        shutil.move(src, dest)
-    except Exception as e:
-        print(e)
-    try:
-        subprocess.Popen(["open", "-R", dest])
-    except Exception as e:
-        print(e)
-
-def include_files(source_dir: Path):
-    data_files = []
-    for root, dirs, files in os.walk(source_dir):
-        if files:
-            clean_files = [os.path.join(root, f) for f in files if f != '.DS_Store']
-            if clean_files:
-                data_files.append((root, clean_files))
-    return data_files
 
 
 def pack_files() -> Path:

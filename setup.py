@@ -98,6 +98,7 @@ DATA_FILES = [
     *include_files(Static.ICONS),
     *include_files(Static.SCRIPTS),
     *include_files(Static.THEMES),
+    *include_files(Static.FILES),
     ]
 
 if Static.MIUZ_ZIP.exists():
