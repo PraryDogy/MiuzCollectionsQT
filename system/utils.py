@@ -1,4 +1,5 @@
 import os
+import re
 import subprocess
 import time
 from functools import wraps
@@ -7,7 +8,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 from PIL import Image
-from PyQt6.QtCore import Qt
+from PyQt6.QtCore import QByteArray, Qt
 from PyQt6.QtGui import QColorSpace, QImage
 from PyQt6.QtWidgets import QApplication
 
@@ -193,3 +194,16 @@ class Utils:
 		"""Имя файла без расширения, нормализованное для name_key."""
 		stem = os.path.splitext(os.path.basename(rel_img_path))[0]
 		return Utils.normalize_key(stem)
+
+	def tinted_svg(path: str | Path, color: str) -> QByteArray:
+		FIGMA_FILL_COLOR = "#AAAAAA"
+		_FIGMA_RE = re.compile(re.escape(FIGMA_FILL_COLOR), re.IGNORECASE)
+
+		text = Path(path).read_text(encoding="utf-8")
+
+		# заменяем цвет независимо от кавычек, регистра и того, это fill или stroke
+		text, count = _FIGMA_RE.subn(color, text)
+		if count == 0:
+			raise ValueError(f"В {path} не найден цвет {FIGMA_FILL_COLOR}")
+
+		return QByteArray(text.encode("utf-8"))

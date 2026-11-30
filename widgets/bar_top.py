@@ -1,5 +1,5 @@
 
-from PyQt6.QtCore import QSize, Qt, pyqtSignal
+from PyQt6.QtCore import QByteArray, QSize, Qt, pyqtSignal
 from PyQt6.QtGui import QAction, QIcon, QKeyEvent
 from PyQt6.QtSvgWidgets import QSvgWidget
 from PyQt6.QtWidgets import QHBoxLayout
@@ -9,8 +9,8 @@ from system.items import Mf
 from system.lang import Lng
 
 from ._base_widgets import (SvgBg, TitleBar, TransparentFrame,
-                            TransparentLabel, TransparentWidget, ULineEdit,
-                            UMenu, UPushButton)
+							TransparentLabel, TransparentWidget, ULineEdit,
+							UMenu, UPushButton)
 from .win_servers import ServersWin
 from .win_text_search import WinTextSearch
 
