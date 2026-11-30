@@ -24,11 +24,11 @@ from system.utils import Utils
 
 from ._base_widgets import (ActiveButton, AllertWin, ArrowActionWidget,
                             ConfirmWin, DarkGroupBox, LightGroupBox,
-                            LightHoverGroupBox, MfPathWidget, RowArrowWidget,
-                            TitleWidget, TransparentLabel,
-                            TransparentWidget, SaveChangesWidget, UListWidget,
-                            UListWidgetItem, UMainWindow, UMenu, UPushButton,
-                            USep, USpinBox, UTableWidget)
+                            LightHoverGroupBox, MfPathWidget,
+                            SaveChangesWidget, TitleWidget, TransparentLabel,
+                            TransparentWidget, UListWidget, UListWidgetItem,
+                            UMainWindow, UMenu, UPushButton, USep, USpinBox,
+                            UTableWidget)
 from .win_new_mf import NewMfWin
 
 
@@ -43,6 +43,59 @@ class CancelChangesWin(ConfirmWin):
 		super().__init__(text, "red", "yellow")
 		self.confirm_btn.setText(Lng.do_not_save)
 		self.cancel_btn.setText(Lng.keep_editing)
+
+
+class RowArrowWidget(TransparentWidget):
+	clicked = pyqtSignal()
+
+	def __init__(self, text: str, icon: Path | str, r_wid):
+		super().__init__()
+		self.setFixedHeight(26)
+		
+		# Один прямой горизонтальный слой
+		self.main_layout = QHBoxLayout(self)
+		self.main_layout.setContentsMargins(0, 0, 0, 0)
+		self.main_layout.setSpacing(10)
+		
+		# Иконка слева
+		self.left_icon = QSvgWidget(str(icon))
+		self.left_icon.setFixedSize(16, 16)
+		self.main_layout.addWidget(self.left_icon)
+		
+		# Текст
+		self.text_widget = TransparentLabel(text)
+		self.main_layout.addWidget(self.text_widget)
+
+		self.main_layout.addStretch()
+
+		if r_wid:
+			self.main_layout.addWidget(r_wid)
+		else:
+			# Стрелка справа
+			self.arrow_wid = QSvgWidget(str(Static.GRAY_ICONS / "arrow_right.svg"))
+			self.arrow_wid.setFixedSize(12, 12)
+			self.main_layout.addWidget(self.arrow_wid)
+
+	def set_left_icon(self, svg: Path):
+		self.left_icon.load(str(svg))
+		self.left_icon.show()
+
+	def replace_arrow_widget(self, widget: TransparentWidget):
+		self.arrow_wid.hide()
+		self.main_layout.addWidget(widget)
+
+	def hide_arrow(self):
+		self.arrow_wid.hide()
+
+	def mouseReleaseEvent(self, a0):
+		if a0.button() == Qt.MouseButton.LeftButton:
+			self.clicked.emit()
+		return super().mouseReleaseEvent(a0)
+
+	def enterEvent(self, event):
+		if self.arrow_wid.isVisible():
+			self.setCursor(Qt.CursorShape.PointingHandCursor)
+		return super().enterEvent(event)
 
 
 class RebootableSettings(LightGroupBox):
