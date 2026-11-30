@@ -14,7 +14,7 @@ from PyQt6.QtWidgets import (QApplication, QHBoxLayout, QLineEdit, QSizePolicy,
                              QVBoxLayout)
 
 from cfg import Dynamic, JsonData, Static, Themes
-from system.icon_cache import gray
+from system.icon_cache import gray, refresh, register
 from system.items import Mf
 from system.lang import Lng
 from system.multiprocess import ProcessWorker
@@ -77,6 +77,8 @@ class RowArrowWidget(TransparentWidget):
 			self.arrow_wid.setFixedSize(12, 12)
 			self.main_layout.addWidget(self.arrow_wid)
 			self.setFixedHeight(26)
+
+			register(self.arrow_wid, "arrow_right.svg")
 
 
 	def mouseReleaseEvent(self, a0):
@@ -398,6 +400,8 @@ class ThemesWidget(LightGroupBox):
 		delattr(title_wid, "arrow_wid")
 		main_lay.addWidget(title_wid)
 
+		register(title_wid.left_icon, "day_night.svg")
+
 		main_lay.addWidget(USep())
 		main_lay.addSpacing(5)
 
@@ -425,6 +429,8 @@ class ThemesWidget(LightGroupBox):
 			themes_layout.addWidget(btn)
 			self.theme_btns.append((theme_type, btn))
 
+			register(btn, text)
+
 		self._refresh_selection()
 
 	def _refresh_selection(self):
@@ -443,6 +449,8 @@ class ThemesWidget(LightGroupBox):
 		JsonData.theme = theme_type
 		JsonData.write_json_data()
 		ThemeChanger.init()
+
+		refresh()
 
 
 class AboutWidLabel(TransparentLabel):
@@ -1055,18 +1063,22 @@ class WinSettings(UMainWindow):
 		self.new_catalog_btn.clicked.connect(self.open_new_catalog_win)
 		self.save_widget.add_left_button(self.new_catalog_btn)
 
+		register(self.new_catalog_btn, "crest.svg")
+
 		self.left_menu = UListWidget()
 		self.left_menu.clicked.connect(self.left_menu_click)
 		self.splitter.addWidget(self.left_menu)
 
 		# Первая строка — общие настройки (data = None), остальные — папки (data = Mf)
-		main_settings_item = UListWidgetItem(
+		self.main_settings_item = UListWidgetItem(
 			parent=self.left_menu,
 			text=Lng.general
 		)
-		main_settings_item.setIcon(QIcon(str(gray("settings 1.svg"))))
-		main_settings_item.setData(Qt.ItemDataRole.UserRole, None)
-		self.left_menu.addItem(main_settings_item)
+		self.main_settings_item.setIcon(QIcon(str(gray("settings 1.svg"))))
+		self.main_settings_item.setData(Qt.ItemDataRole.UserRole, None)
+		self.left_menu.addItem(self.main_settings_item)
+
+		register(self.main_settings_item, "settings 1.svg")
 
 		for mf in Mf.items:
 			new_folder = UListWidgetItem(self.left_menu, text=mf.mf_alias)

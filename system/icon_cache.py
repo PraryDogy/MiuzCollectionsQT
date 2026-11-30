@@ -12,7 +12,13 @@ from __future__ import annotations
 import hashlib
 import os
 import re
+import weakref
 from pathlib import Path
+
+from PyQt6 import sip
+from PyQt6.QtGui import QIcon
+from PyQt6.QtSvgWidgets import QSvgWidget
+from PyQt6.QtWidgets import QAbstractButton, QListWidgetItem
 
 from cfg import Static
 
@@ -24,6 +30,30 @@ _QSS_URL_RE = re.compile(r"url\(\s*['\"]?(?:\./)?icons/gray/([^'\")\s]+)['\"]?\s
 
 _current_color = "#c9d1da"
 _warned: set[str] = set()
+_items: list[tuple[weakref.ref, str]] = []
+
+
+def register(widget, name: str):
+	"""Запоминает виджет и имя исходной серой иконки. Возвращает виджет."""
+	_items.append((weakref.ref(widget), name))
+	return widget
+
+
+def refresh():
+	"""Обновляет зарегистрированные иконки под текущий цвет и удаляет мёртвые записи."""
+	alive = []
+	for ref, name in _items:
+		w = ref()
+		if w is None or sip.isdeleted(w):
+			continue
+		alive.append((ref, name))
+		if isinstance(w, QSvgWidget):
+			w.load(gray(name))
+		elif isinstance(w, QAbstractButton):
+			w.setIcon(QIcon(gray(name)))
+		elif isinstance(w, QListWidgetItem):
+			w.setIcon(QIcon(gray(name)))
+	_items[:] = alive
 
 
 def set_current_color(color: str) -> None:
