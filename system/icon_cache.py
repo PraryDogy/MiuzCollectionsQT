@@ -73,7 +73,7 @@ def tinted_path(src: Path, color: str) -> Path:
 	if not _SRC_COLOR_RE.search(text):
 		if str(src) not in _warned:
 			_warned.add(str(src))
-			print(f"icon_cache: в {src} нет {SRC_COLOR}, используется исходник")
+			# print(f"icon_cache: в {src} нет {SRC_COLOR}, используется исходник")
 		return src
 
 	CACHE_DIR.mkdir(parents=True, exist_ok=True)
