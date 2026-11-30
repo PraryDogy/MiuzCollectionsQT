@@ -48,7 +48,7 @@ class CancelChangesWin(ConfirmWin):
 class RowArrowWidget(TransparentWidget):
 	clicked = pyqtSignal()
 
-	def __init__(self, text: str, icon: Path | str, r_wid):
+	def __init__(self, text: str, icon: Path | str, r_wid = None):
 		super().__init__()
 		self.setFixedHeight(26)
 		
@@ -76,16 +76,6 @@ class RowArrowWidget(TransparentWidget):
 			self.arrow_wid.setFixedSize(12, 12)
 			self.main_layout.addWidget(self.arrow_wid)
 
-	def set_left_icon(self, svg: Path):
-		self.left_icon.load(str(svg))
-		self.left_icon.show()
-
-	def replace_arrow_widget(self, widget: TransparentWidget):
-		self.arrow_wid.hide()
-		self.main_layout.addWidget(widget)
-
-	def hide_arrow(self):
-		self.arrow_wid.hide()
 
 	def mouseReleaseEvent(self, a0):
 		if a0.button() == Qt.MouseButton.LeftButton:
@@ -93,7 +83,7 @@ class RowArrowWidget(TransparentWidget):
 		return super().mouseReleaseEvent(a0)
 
 	def enterEvent(self, event):
-		if self.arrow_wid.isVisible():
+		if hasattr(self, "arrow_wid"):
 			self.setCursor(Qt.CursorShape.PointingHandCursor)
 		return super().enterEvent(event)
 
@@ -123,12 +113,15 @@ class RebootableSettings(LightGroupBox):
 		self._create_scanner_widget(main_layout)
 
 	def _create_language_widget(self, layout):
-		widget = RowArrowWidget(Lng.language_max)
-		widget.set_left_icon(Static.COLOR_ICONS / "language.svg")
-
 		self.lng_btn = UPushButton("")
 		self.lng_btn.setIconSize(QSize(17, 17))
 		self.lng_btn.setFixedWidth(50)
+
+		widget = RowArrowWidget(
+			text=Lng.language_max,
+			icon=Static.COLOR_ICONS / "language.svg",
+			r_wid=self.lng_btn
+		)
 
 		menu = UMenu(parent=self)
 		self.lang_actions = []
@@ -154,29 +147,27 @@ class RebootableSettings(LightGroupBox):
 				action.setChecked(True)
 
 		self.lng_btn.setMenu(menu)
-		widget.replace_arrow_widget(self.lng_btn)
 
 		layout.addWidget(widget)
 
 		self._update_language_icon()
 		self._update_language_checked()
-		widget.setFixedHeight(self.lng_btn.height() + 4)
 
 	def _create_scanner_widget(self, layout):
-		widget = RowArrowWidget(Lng.search_interval)
-		widget.set_left_icon(Static.COLOR_ICONS / "clock.svg")
-		widget.setFixedHeight(widget.height() + 1)
-
 		self.spin = USpinBox(self)
 		self.spin.setContextMenuPolicy(Qt.ContextMenuPolicy.NoContextMenu)
 		self.spin.setRange(self.SPIN_MIN, self.SPIN_MAX)
 		self.spin.findChild(QLineEdit).setTextMargins(3, 0, 3, 0)
 		self.spin.setSuffix(f" {Lng.minutes}")
 		self.spin.setValue(self.scanner_minutes)
-
 		self.spin.valueChanged.connect(self.change_scan_time)
 
-		widget.replace_arrow_widget(self.spin)
+		widget = RowArrowWidget(
+			text=Lng.search_interval,
+			icon=Static.COLOR_ICONS / "clock.svg",
+			r_wid=self.spin
+		)
+
 		layout.addWidget(widget)
 
 	def set_language(self, index):
@@ -305,15 +296,13 @@ class NonRebootableSettings(LightGroupBox):
 
 		self.size_items = {}
 
-		data_size_wid = RowArrowWidget(Lng.statistic)
-		data_size_wid.set_left_icon(Static.COLOR_ICONS / "hdd.svg")
+		data_size_wid = RowArrowWidget(Lng.statistic, Static.COLOR_ICONS / "hdd.svg")
 		data_size_wid.clicked.connect(self.show_sizes_win)
 		main_layout.addWidget(data_size_wid)
 
 		main_layout.addWidget(USep())
 
-		show_files_wid = RowArrowWidget(Lng.show_system_files)
-		show_files_wid.set_left_icon(Static.COLOR_ICONS / "finder.svg")
+		show_files_wid = RowArrowWidget(Lng.show_system_files, Static.COLOR_ICONS / "finder.svg")
 		show_files_wid.clicked.connect(self.show_files_cmd)
 		main_layout.addWidget(show_files_wid)
 
@@ -384,9 +373,7 @@ class ThemesWidget(LightGroupBox):
 		main_lay.setContentsMargins(10, 5, 5, 5)
 		main_lay.setSpacing(5)
 
-		title_wid = RowArrowWidget(Lng.theme)
-		title_wid.set_left_icon(Static.COLOR_ICONS / "theme.svg")
-		title_wid.hide_arrow()
+		title_wid = RowArrowWidget(Lng.theme, Static.COLOR_ICONS / "theme.svg")
 		main_lay.addWidget(title_wid)
 
 		main_lay.addWidget(USep())
