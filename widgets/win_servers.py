@@ -68,8 +68,6 @@ class ServerList(UListWidget):
 
 	def __init__(self, parent=None):
 		super().__init__()
-		self.evlosh_servers_path = Static.MIUZ_SERVERS_JSON
-
 		self.empty_overlay = EmptyOverlay(self.viewport(), Lng.list_empty)
 		self.model().rowsInserted.connect(self._update_empty_overlay)
 		self.model().rowsRemoved.connect(self._update_empty_overlay)
@@ -81,11 +79,6 @@ class ServerList(UListWidget):
 		self.confirm.ok_clicked.connect(lambda: self.remove_server.emit(server_item))
 		self.confirm.center_to_parent(self.window())
 		self.confirm.show()
-
-	def add_evlosh_servers(self):
-		with open(self.evlosh_servers_path) as file:
-			server_list = json.load(file)
-			self.evlosh_data_loaded.emit(server_list)
 
 	def mouseDoubleClickEvent(self, e):
 		list_item: ServerListItem = self.itemAt(e.pos())
@@ -128,16 +121,6 @@ class ServerList(UListWidget):
 				lambda: self.remove_cmd(list_item.server_item)
 			)
 			self.menu_.addAction(rem)
-
-			# Если файл evlosh существует, добавляем разделитель перед общей кнопкой
-			if self.evlosh_servers_path.exists():
-				self.menu_.addSeparator()
-
-		# Это действие показывается ВСЕГДА (и на айтеме, и на пустом месте), если есть файл
-		if self.evlosh_servers_path.exists():
-			evlosh_action = QAction("Добавить данные evlosh", self.menu_)
-			evlosh_action.triggered.connect(self.add_evlosh_servers)
-			self.menu_.addAction(evlosh_action)
 
 		# Отображаем меню, только если в нём есть хотя бы одно действие
 		if self.menu_.actions():

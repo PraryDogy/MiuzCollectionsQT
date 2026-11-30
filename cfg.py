@@ -42,8 +42,6 @@ class Static:
     SCRIPTS_REVEAL_FILES = SCRIPTS / "reveal_files.scpt"
 
     ICONS = RES / "icons"
-    MIUZ_ZIP = RES / "_miuz.zip"
-    MIUZ_SERVERS_JSON = RES / "_miuz_servers.json"
 
     THEMES = RES / "themes"
     THEME_DARK_QSS = THEMES / "dark.qss"
@@ -56,6 +54,7 @@ class Static:
     COLOR_ICONS = ICONS / "color"
 
     FILES = RES / "files"
+    MIUZ_ZIP = FILES / "miuz.zip"
 
 
     # максимально возможный размер миниатюры в HASHDIR
