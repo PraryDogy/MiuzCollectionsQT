@@ -223,8 +223,12 @@ class NewMfWin(UMainWindow):
 		self.mf_alias_widget.set_mf_name(name)
 
 	def _on_changed(self):
-		self.has_unsaved = True
-		self.save_changes_wid.show_warning()
+		if self.mf_alias_widget.line_edit.text() or self.mf_path_widget.draft_mf_path:
+			self.has_unsaved = True
+			self.save_changes_wid.show_warning()
+		else:
+			self.has_unsaved = False
+			self.save_changes_wid.hide_warning()
 
 	def mf_path_widget_changed(self):
 		self._on_changed()
