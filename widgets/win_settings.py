@@ -392,9 +392,9 @@ class ThemesWidget(LightGroupBox):
 		main_lay.setContentsMargins(10, 5, 10, 10)
 		main_lay.setSpacing(5)
 
-		title_wid = RowArrowWidget(Lng.theme, Static.COLOR_ICONS / "theme.svg")
+		title_wid = RowArrowWidget(Lng.theme, Static.GRAY_ICONS / "day_night.svg")
 		title_wid.arrow_wid.deleteLater()
-		title_wid.setCursor(Qt.CursorShape.ArrowCursor)
+		delattr(title_wid, "arrow_wid")
 		main_lay.addWidget(title_wid)
 
 		main_lay.addWidget(USep())

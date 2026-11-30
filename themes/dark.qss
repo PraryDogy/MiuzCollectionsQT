@@ -938,7 +938,7 @@ RebootableSettings USpinBox {
 
 ThemeBtn {
     color: #c9d1da;
-    border-radius: 12px;
+    border-radius: 16px;
 }
 
 ThemeBtn[selected="false"] {
