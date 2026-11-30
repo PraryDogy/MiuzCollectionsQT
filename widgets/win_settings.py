@@ -344,53 +344,19 @@ class NonRebootableSettings(LightGroupBox):
 			print(e)
 
 
-class ThemeBtn(TransparentWidget):
-	clicked = pyqtSignal()
-
-	def __init__(self, theme_name: str, svg_paths: list[Path]):
-		super().__init__()
-		self.theme_name = theme_name
-		self.svg_1, self.svg_2 = svg_paths
-
-		self.setFixedSize(70, 70)
-
-		layout_ = QVBoxLayout(self)
-		layout_.setContentsMargins(0, 0, 0, 0)
-		layout_.setSpacing(5)
-
-		self.svg_widget = QSvgWidget()
-		self.svg_widget.setFixedSize(40, 40)
-		layout_.addWidget(self.svg_widget, alignment=Qt.AlignmentFlag.AlignCenter)
-
-		self.title_label = TransparentLabel(self.theme_name)
-		layout_.addWidget(self.title_label, alignment=Qt.AlignmentFlag.AlignCenter)
-
-		self.clear_selection()
-
-	def select(self):
-		self.svg_widget.load(str(self.svg_2))
-
-	def clear_selection(self):
-		self.svg_widget.load(str(self.svg_1))
-
-	def mouseReleaseEvent(self, a0):
-		if a0.button() == Qt.MouseButton.LeftButton:
-			self.clicked.emit()
-		return super().mouseReleaseEvent(a0)
-
-	def enterEvent(self, event):
-		self.setCursor(Qt.CursorShape.PointingHandCursor)
-		return super().enterEvent(event)
-
-
 class ThemeBtn(TransparentFrame):
 	clicked = pyqtSignal()
 
 	def __init__(self, text: str, icon: Path | str):
 		super().__init__()
+		self.setCursor(Qt.CursorShape.PointingHandCursor)
+		self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+		self.setProperty("selected", False)
+
 		self.h_lay = QHBoxLayout(self)
-		self.h_lay.setContentsMargins(0, 0, 0, 0)
+		self.h_lay.setContentsMargins(10, 5, 10, 5)
 		self.h_lay.setSpacing(5)
+		self.h_lay.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
 		self.svg_widget = QSvgWidget(str(icon))
 		self.svg_widget.setFixedSize(20, 20)
@@ -399,25 +365,36 @@ class ThemeBtn(TransparentFrame):
 		self.text_widget = TransparentLabel(text)
 		self.h_lay.addWidget(self.text_widget)
 
-		self.setFixedWidth(130)
-
-	def clear_selection(self):
-		pass
-		# нормальное состояние кнопки qss
+		self.setFixedWidth(110)
 
 	def select(self):
-		pass
-		# выделенное состояние кнопки qss
+		self._set_state(True)
+
+	def clear_selection(self):
+		self._set_state(False)
+
+	def _set_state(self, selected: bool):
+		self.setProperty("selected", selected)
+		# без unpolish/polish QSS не применит новое состояние
+		self.style().unpolish(self)
+		self.style().polish(self)
+
+	def mouseReleaseEvent(self, a0):
+		if a0.button() == Qt.MouseButton.LeftButton:
+			self.clicked.emit()
+		super().mouseReleaseEvent(a0)
 
 
 class ThemesWidget(LightGroupBox):
 	def __init__(self):
 		super().__init__()
 		main_lay = QVBoxLayout(self)
-		main_lay.setContentsMargins(10, 5, 5, 5)
+		main_lay.setContentsMargins(10, 5, 10, 10)
 		main_lay.setSpacing(5)
 
 		title_wid = RowArrowWidget(Lng.theme, Static.COLOR_ICONS / "theme.svg")
+		title_wid.arrow_wid.deleteLater()
+		title_wid.setCursor(Qt.CursorShape.ArrowCursor)
 		main_lay.addWidget(title_wid)
 
 		main_lay.addWidget(USep())
@@ -430,37 +407,22 @@ class ThemesWidget(LightGroupBox):
 		themes_layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
 		main_lay.addWidget(themes_wid)
 
-		# themes_mappings = (
-		# 	(Themes.theme_auto, Lng.theme_auto,
-		# 		Static.COLOR_ICONS / "theme_auto_1.svg",
-		# 		Static.COLOR_ICONS / "theme_auto_2.svg"),
-		# 	(Themes.theme_light, Lng.theme_light,
-		# 		Static.COLOR_ICONS / "theme_light_1.svg",
-		# 		Static.COLOR_ICONS / "theme_light_2.svg"),
-		# 	(Themes.theme_dark, Lng.theme_dark,
-		# 		Static.COLOR_ICONS / "theme_dark_1.svg",
-		# 		Static.COLOR_ICONS / "theme_dark_2.svg"),
-		# )
+		themes_mappings = (
+			(Themes.theme_auto, Lng.theme_auto, Static.GRAY_ICONS / "day_night.svg"),
+			(Themes.theme_light, Lng.theme_light, Static.GRAY_ICONS / "day.svg"),
+			(Themes.theme_dark, Lng.theme_dark, Static.GRAY_ICONS / "night.svg"),
+		)
 
 		self.selected_theme = JsonData.theme
 		self.theme_btns = []
 
-		# for theme_type, theme_name, svg_1, svg_2 in themes_mappings:
-		# 	btn = ThemeBtn(theme_name, (svg_1, svg_2))
-		# 	btn.clicked.connect(
-		# 		lambda t=theme_type, b=btn: self.on_btn_clicked(t, b)
-		# 	)
-		# 	themes_layout.addWidget(btn)
-		# 	self.theme_btns.append((theme_type, btn))
-
-		self.theme_auto = ThemeBtn(Lng.theme_auto, Static.GRAY_ICONS / "day_night.svg")
-		themes_layout.addWidget(self.theme_auto)
-
-		self.theme_light = ThemeBtn(Lng.theme_light, Static.GRAY_ICONS / "day.svg")
-		themes_layout.addWidget(self.theme_light)
-
-		self.theme_dark = ThemeBtn(Lng.theme_dark, Static.GRAY_ICONS / "night.svg")
-		themes_layout.addWidget(self.theme_dark)
+		for theme_type, theme_name, icon in themes_mappings:
+			btn = ThemeBtn(theme_name, icon)
+			btn.clicked.connect(
+				partial(self.on_btn_clicked, theme_type, btn)
+			)
+			themes_layout.addWidget(btn)
+			self.theme_btns.append((theme_type, btn))
 
 		self._refresh_selection()
 

@@ -935,3 +935,18 @@ RebootableSettings UPushButton {
 RebootableSettings USpinBox {
     background: #212e3b;
 }
+
+ThemeBtn {
+    color: #c9d1da;
+    border-radius: 12px;
+}
+
+ThemeBtn[selected="false"] {
+    background: #1d2834;
+    border: 1px solid #26333f;
+}
+
+ThemeBtn[selected="true"] {
+    background: #263446;
+    border: 2px solid #0a6ce0;
+}
