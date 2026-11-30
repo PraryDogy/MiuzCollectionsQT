@@ -5,7 +5,7 @@ from PyQt6.QtSvgWidgets import QSvgWidget
 from PyQt6.QtWidgets import QHBoxLayout, QVBoxLayout, QSizePolicy
 
 from cfg import Dynamic, JsonData, Static
-from system.icon_cache import gray
+from system.icon_cache import gray, register
 from system.image_reader import ImageReader
 from system.lang import Lng
 from system.scaner import ScanProgress
