@@ -49,15 +49,12 @@ class SearchWidLineEdit(ULineEdit):
 		self.setMaximumWidth(self.ww * 2)
 
 		self.textChanged.connect(self.create_search)
-
-		# Кнопка Очистки (правая)
-		self.clear_btn = SearchWidClearSvg(self)
-		self.clear_btn.clicked_.connect(self.clear_search)
+		self.cleared.connect(self.clear_search)
 
 		# Кнопка текстового поиска (левая)
 		self.left_btn = SearchWidTextSearchSvg(self)
 		self.left_btn.clicked_.connect(self.open_win_text_search)
-		self.left_btn.show()  # Делаем кнопку видимой постоянно
+		self.left_btn.show()
 
 		self.update_buttons_position()
 
@@ -88,12 +85,6 @@ class SearchWidLineEdit(ULineEdit):
 
 	def update_buttons_position(self):
 		offset = 7
-		# Позиционируем правую кнопку (Clear) относительно правого края
-		clear_x = self.width() - self.clear_btn.width()
-		clear_y = (self.height() - self.clear_btn.height()) // 2
-		self.clear_btn.move(clear_x - offset, clear_y)
-
-		# Позиционируем левую кнопку относительно левого края
 		left_y = (self.height() - self.left_btn.height()) // 2
 		self.left_btn.move(offset, left_y)
 
@@ -101,12 +92,6 @@ class SearchWidLineEdit(ULineEdit):
 		Dynamic.search_words_list = [
 			word for item in new_text.split(",") if (word := item.strip())
 		]
-
-		if Dynamic.search_words_list:
-			self.clear_btn.show()
-		else:
-			self.clear_btn.hide()
-		# Поведение левой кнопки здесь больше не меняем, она всегда видима
 
 	def delayed_search(self):
 		self.reload_thumbnails.emit()

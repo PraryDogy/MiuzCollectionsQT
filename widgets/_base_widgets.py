@@ -331,8 +331,38 @@ class UMenu(TransparentMenu):
 
 
 class ULineEdit(TransparentLineEdit):
+	cleared = pyqtSignal()   # испускается после очистки кнопкой
+
 	def __init__(self):
 		super().__init__()
+
+		self.clear_btn = QSvgWidget(str(Static.GRAY_ICONS / "cancel_solid.svg"))
+		self.clear_btn.setParent(self)
+		self.clear_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+		self.clear_btn.setFixedSize(13, 13)
+		self.clear_btn.mouseReleaseEvent = lambda e: self.clear_text()
+		self.clear_btn.hide()
+
+		# отступ справа, чтобы текст не заходил под кнопку
+		self.setTextMargins(0, 0, self.clear_btn.width() + 7, 0)
+		self.textChanged.connect(self._update_clear_btn)
+
+	def _update_clear_btn(self, text: str):
+		self.clear_btn.setVisible(bool(text))
+
+	def clear_text(self):
+		self.clear()
+		self.cleared.emit()
+
+	def update_clear_btn_position(self):
+		offset = 7
+		x = self.width() - self.clear_btn.width() - offset
+		y = (self.height() - self.clear_btn.height()) // 2
+		self.clear_btn.move(x, y)
+
+	def resizeEvent(self, event):
+		super().resizeEvent(event)
+		self.update_clear_btn_position()
 
 	def cut_selection(self, *args):
 		text = self.selectedText()
