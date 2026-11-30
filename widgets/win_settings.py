@@ -305,7 +305,25 @@ class NonRebootableSettings(LightGroupBox):
 		show_files_wid.clicked.connect(self.show_files_cmd)
 		main_layout.addWidget(show_files_wid)
 
+		main_layout.addWidget(USep())
+
+		erase_data_wid = RowArrowWidget(Lng.erase_data, Static.COLOR_ICONS / "red_trash.svg")
+		erase_data_wid.clicked.connect(self.erase_all_data)
+		main_layout.addWidget(erase_data_wid)
+
 		self.get_sizes()
+
+	def erase_all_data(self, *args):
+
+		def fin():
+			self.hide()
+			shutil.rmtree(Static.APP_DATA_DIR, ignore_errors=True)
+			restart_app()
+
+		self.confirm = ConfirmWin(Lng.reset_all_description, "red", "yellow")
+		self.confirm.ok_clicked.connect(fin)
+		self.confirm.center_to_parent(self.window())
+		self.confirm.show()
 
 	def show_sizes_win(self, *args):
 		self.sizes_win = SizesWin(self.size_items)
@@ -484,28 +502,6 @@ class AboutWid(LightGroupBox):
 		h_lay.addStretch()
 
 
-class ResetAllWidget(ArrowActionWidget):
-	def __init__(self):
-		super().__init__(
-			Lng.erase_data,
-			Lng.reset_all_description,
-			Static.COLOR_ICONS / "red_trash.svg",
-		)
-		self.clicked.connect(self.erase_all_data)
-
-	def erase_all_data(self, *args):
-
-		def fin():
-			self.hide()
-			shutil.rmtree(Static.APP_DATA_DIR, ignore_errors=True)
-			restart_app()
-
-		self.confirm = ConfirmWin(Lng.erase_data, "red", "yellow")
-		self.confirm.ok_clicked.connect(fin)
-		self.confirm.center_to_parent(self.window())
-		self.confirm.show()
-
-
 class GeneralSettings(DarkGroupBox):
 	changed = pyqtSignal()
 	restart_scaner = pyqtSignal()
@@ -525,9 +521,6 @@ class GeneralSettings(DarkGroupBox):
 		self.rebootable_settings = RebootableSettings()
 		self.rebootable_settings.changed.connect(self.changed.emit)
 		v_lay.addWidget(self.rebootable_settings)
-
-		self.reset_all_widget = ResetAllWidget()
-		v_lay.addWidget(self.reset_all_widget)
 
 		v_lay.addWidget(NonRebootableSettings())
 
