@@ -1280,7 +1280,7 @@ class SvgBg(TransparentLabel):
 		self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
 		self.setProperty("style", "base")
 
-		svg_icon = Utils.tinted_svg(svg, "#0a6ce0")
+		svg_icon = Utils.tinted_svg(svg, ThemeChanger.tree_theme.icon_color)
 
 		self.svg_widget = QSvgWidget(self)
 		self.svg_widget.load(svg_icon)

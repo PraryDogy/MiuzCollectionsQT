@@ -5,16 +5,21 @@ from PyQt6.QtWidgets import QApplication, QTreeWidget
 from cfg import JsonData, Static, Themes
 
 
+# system/themes.py
 class TreeTheme:
-    """Параметры выделения строк дерева и списков.
+    """Параметры темы: выделение дерева и списков, цвета иконок.
 
-    Значения должны совпадать с UListWidget::item:selected в QSS.
+    Значения выделения должны совпадать с UListWidget::item:selected в QSS.
+    Цвета иконок используются при перекраске SVG в коде.
     """
     sel_color = "#000000"
     sel_text = "#ffffff"
     sel_radius = 8
     h_margin = 4
     v_margin = 1
+
+    # цвета иконок
+    icon_color = "#c9d1da"        # обычная иконка
 
     @classmethod
     def open_dark_qss(cls):
@@ -28,20 +33,23 @@ class TreeTheme:
 
 
 class DarkTreeTheme(TreeTheme):
-    sel_color = "#1d2833"   # UListWidget::item:selected в dark.qss
-    sel_text = "#ffffff"
-    sel_radius = 6          # border-radius у UListWidget::item:selected
+    sel_color = "#22303f"         # UListWidget::item:selected в dark.qss
+    sel_text = "#c9d1da"
+    sel_radius = 6
     h_margin = 4
     v_margin = 1
 
+    icon_color = "#c9d1da"
+
 
 class LightTreeTheme(TreeTheme):
-    sel_color = "#000000"   # TODO: взять из UListWidget::item:selected в light.qss
+    sel_color = "#000000"         # TODO: взять из UListWidget::item:selected в light.qss
     sel_text = "#1a2430"
     sel_radius = 8
     h_margin = 4
     v_margin = 1
 
+    icon_color = "#3a4753"        # TODO: подобрать под light.qss
 
 class ThemeChanger:
     tree_theme: type[TreeTheme] = DarkTreeTheme
