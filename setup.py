@@ -8,6 +8,7 @@ import os
 import shutil
 import subprocess
 import sys
+import zipfile
 from datetime import datetime
 from pathlib import Path
 
@@ -53,6 +54,30 @@ def include_files(source_dir: Path):
             if clean_files:
                 data_files.append((root, clean_files))
     return data_files
+
+
+def pack_files(root: Path = Static.APP_DATA_DIR, dest: Path | None = None) -> Path:
+    """Упаковывает содержимое root в zip, сохраняя структуру папок.
+
+    root: откуда брать файлы
+    dest: куда положить zip, по умолчанию dist/<имя папки>.zip
+    """
+    if not root.is_dir():
+        raise FileNotFoundError(f"Нет папки для упаковки: {root}")
+
+    dest = dest or Path("dist") / f"{root.name}.zip"
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    if dest.exists():
+        dest.unlink()
+
+    with zipfile.ZipFile(dest, "w", zipfile.ZIP_DEFLATED) as zf:
+        for path in sorted(root.rglob("*")):
+            rel = path.relative_to(root)
+            if path.is_file() and path.name != ".DS_Store":
+                zf.write(path, rel.as_posix())
+
+    return dest
+
 
 
 # ****************** YOUR DATA ******************
