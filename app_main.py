@@ -96,7 +96,7 @@ class App(QApplication):
 
     def validate(self):
         if os.path.exists(Static.MIUZ_ZIP):
-            print("miuz.zip ЕСТЬ")
+            print("===== miuz.zip ЕСТЬ =====")
 
         # валидация путей
         Static.APP_DATA_DIR.mkdir(parents=True, exist_ok=True)
