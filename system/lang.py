@@ -38,7 +38,10 @@ class Lng:
 	remove_file_title = ("Безвозвратное удаление", "Permanent deletion")
 	remove_file_question = ("Вы действительно хотите безвозвратно удалить этот файл?", "Are you sure you want to permanently delete this file?")
 	remove_files_question = ("Вы действительно хотите безвозвратно удалить выбранные файлы?", "Are you sure you want to permanently delete these files?")
-	theme = ("Тема", "Theme")
+	theme = (
+		"Тема оформления",   # ru
+		"Appearance",        # en
+	)
 	theme_dark = ("Тёмная", "Dark")
 	theme_light = ("Светлая", "Light")
 	theme_auto = ("Авто", "Auto")

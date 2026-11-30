@@ -28,7 +28,7 @@ from ._base_widgets import (ActiveButton, AllertWin, ArrowActionWidget,
                             SaveChangesWidget, TitleWidget, TransparentLabel,
                             TransparentWidget, UListWidget, UListWidgetItem,
                             UMainWindow, UMenu, UPushButton, USep, USpinBox,
-                            UTableWidget)
+                            UTableWidget, TransparentFrame)
 from .win_new_mf import NewMfWin
 
 
@@ -383,6 +383,33 @@ class ThemeBtn(TransparentWidget):
 		return super().enterEvent(event)
 
 
+class ThemeBtn(TransparentFrame):
+	clicked = pyqtSignal()
+
+	def __init__(self, text: str, icon: Path | str):
+		super().__init__()
+		self.h_lay = QHBoxLayout(self)
+		self.h_lay.setContentsMargins(0, 0, 0, 0)
+		self.h_lay.setSpacing(5)
+
+		self.svg_widget = QSvgWidget(str(icon))
+		self.svg_widget.setFixedSize(20, 20)
+		self.h_lay.addWidget(self.svg_widget)
+
+		self.text_widget = TransparentLabel(text)
+		self.h_lay.addWidget(self.text_widget)
+
+		self.setFixedWidth(130)
+
+	def clear_selection(self):
+		pass
+		# нормальное состояние кнопки qss
+
+	def select(self):
+		pass
+		# выделенное состояние кнопки qss
+
+
 class ThemesWidget(LightGroupBox):
 	def __init__(self):
 		super().__init__()
@@ -399,32 +426,41 @@ class ThemesWidget(LightGroupBox):
 		themes_wid = TransparentWidget()
 		themes_layout = QHBoxLayout(themes_wid)
 		themes_layout.setContentsMargins(0, 0, 0, 0)
-		themes_layout.setSpacing(5)
-		themes_layout.setAlignment(Qt.AlignmentFlag.AlignLeft)
+		themes_layout.setSpacing(20)
+		themes_layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
 		main_lay.addWidget(themes_wid)
 
-		themes_mappings = (
-			(Themes.theme_auto, Lng.theme_auto,
-				Static.COLOR_ICONS / "theme_auto_1.svg",
-				Static.COLOR_ICONS / "theme_auto_2.svg"),
-			(Themes.theme_light, Lng.theme_light,
-				Static.COLOR_ICONS / "theme_light_1.svg",
-				Static.COLOR_ICONS / "theme_light_2.svg"),
-			(Themes.theme_dark, Lng.theme_dark,
-				Static.COLOR_ICONS / "theme_dark_1.svg",
-				Static.COLOR_ICONS / "theme_dark_2.svg"),
-		)
+		# themes_mappings = (
+		# 	(Themes.theme_auto, Lng.theme_auto,
+		# 		Static.COLOR_ICONS / "theme_auto_1.svg",
+		# 		Static.COLOR_ICONS / "theme_auto_2.svg"),
+		# 	(Themes.theme_light, Lng.theme_light,
+		# 		Static.COLOR_ICONS / "theme_light_1.svg",
+		# 		Static.COLOR_ICONS / "theme_light_2.svg"),
+		# 	(Themes.theme_dark, Lng.theme_dark,
+		# 		Static.COLOR_ICONS / "theme_dark_1.svg",
+		# 		Static.COLOR_ICONS / "theme_dark_2.svg"),
+		# )
 
 		self.selected_theme = JsonData.theme
 		self.theme_btns = []
 
-		for theme_type, theme_name, svg_1, svg_2 in themes_mappings:
-			btn = ThemeBtn(theme_name, (svg_1, svg_2))
-			btn.clicked.connect(
-				lambda t=theme_type, b=btn: self.on_btn_clicked(t, b)
-			)
-			themes_layout.addWidget(btn)
-			self.theme_btns.append((theme_type, btn))
+		# for theme_type, theme_name, svg_1, svg_2 in themes_mappings:
+		# 	btn = ThemeBtn(theme_name, (svg_1, svg_2))
+		# 	btn.clicked.connect(
+		# 		lambda t=theme_type, b=btn: self.on_btn_clicked(t, b)
+		# 	)
+		# 	themes_layout.addWidget(btn)
+		# 	self.theme_btns.append((theme_type, btn))
+
+		self.theme_auto = ThemeBtn(Lng.theme_auto, Static.GRAY_ICONS / "day_night.svg")
+		themes_layout.addWidget(self.theme_auto)
+
+		self.theme_light = ThemeBtn(Lng.theme_light, Static.GRAY_ICONS / "day.svg")
+		themes_layout.addWidget(self.theme_light)
+
+		self.theme_dark = ThemeBtn(Lng.theme_dark, Static.GRAY_ICONS / "night.svg")
+		themes_layout.addWidget(self.theme_dark)
 
 		self._refresh_selection()
 
