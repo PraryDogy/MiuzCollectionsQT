@@ -14,7 +14,7 @@ from system.lang import Lng
 from system.runnable import UThreadPool
 from system.themes import ThemeChanger
 from widgets._base_widgets import UMainWindow
-from widgets.win_first_load import FirstLoadWin
+from widgets.win_new_mf import FirstLoadWin
 from widgets.win_img_search import WinImgSearch
 from widgets.win_main import WinMain
 
