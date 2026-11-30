@@ -1457,7 +1457,7 @@ class MfPathWidget(ArrowActionWidget):
 
 	def __init__(self, mf: Mf = None):
 		super().__init__(
-			title=Lng.catalog_path,
+			title=Lng.catalog_folder,
 			description=Lng.catalog_path_descr,
 			icon=Static.COLOR_ICONS / "finder.svg"
 		)

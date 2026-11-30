@@ -68,7 +68,10 @@ class Lng:
 		"Для продолжения работы необходимо указать путь к каталогу.",
 		"Specify a catalog path to continue.",
 	)
-	catalog_path = ("Путь к каталогу", "Catalog path")
+	catalog_folder = (
+		"Папка каталога",
+		"Catalog folder"
+	)
 	general = ("Основные", "General")
 	at_least_one_folder_required = (
 		"Нужен хотя бы один каталог с изображениями",
@@ -219,8 +222,8 @@ class Lng:
 		"digits, and spaces.",
 	)
 	folder_name_full = (
-		"Уникальное имя длиной от {minim} до {maxim} символов.",
-		"A unique name, {minim}–{maxim} characters long.",
+		"Уникальное имя от {minim} до {maxim} символов.",
+		"A unique name, {minim}–{maxim} characters.",
 	)
 	update_thumb = (
 		"Обновить изображение",
@@ -373,12 +376,12 @@ class Lng:
 		"MIUZ Diamonds"
 	)
 	choose_period = ("Выбрать период", "Choose period")
-	find_catalog = ("Найти каталог", "Find catalog")
+	find_catalog = ("Выбрать папку", "Choose folder")
 	choose_folder = ("Выбрать папку", "Choose folder")
 	chosen_folder = ("Выбранная папка", "Chosen folder")
-	no_catalog_path = ("Каталог не найден", "Catalog not found")
-	ok_catalog_path = ("Каталог найден", "Found catalog")
-	auto_name = ("Подобрать", "Suggest")
+	no_catalog_path = ("Папка не выбрана", "Folder not selected")
+	ok_catalog_path = ("Папка выбрана", "Folder selected")
+	auto_name = ("Подобрать свободное имя", "Suggest a free name")
 	period = ("Период", "Period")
 	selected_dates = ("Выбранные даты", "Selected dates")
 	all_time = ("За все время", "All time")
@@ -737,8 +740,8 @@ class Lng:
 		"Choose another image"
 	)
 	press_choose_catalog = (
-		"Нажмите, чтобы выбрать каталог",
-		"Click to choose a catalog"
+		"Нажмите, чтобы выбрать папку",   # ru
+		"Click to choose a folder", 
 	)
 	new_mf_confirm = (
 		"Проверьте данные каталога. Имя нельзя будет изменить после сохранения. "

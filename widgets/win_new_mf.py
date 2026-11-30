@@ -225,10 +225,10 @@ class NewMfWin(UMainWindow):
 	def _on_changed(self):
 		if self.mf_alias_widget.line_edit.text() or self.mf_path_widget.draft_mf_path:
 			self.has_unsaved = True
-			self.save_changes_wid.show_warning()
+			# self.save_changes_wid.show_warning()
 		else:
 			self.has_unsaved = False
-			self.save_changes_wid.hide_warning()
+			# self.save_changes_wid.hide_warning()
 
 	def mf_path_widget_changed(self):
 		self._on_changed()
