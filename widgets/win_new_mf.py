@@ -41,15 +41,13 @@ from system.runnable import URunnable, UThreadPool
 from ._base_widgets import (ArrowActionWidget, TitleWidget,
                             TransparentLabel, TransparentWidget, UMenu,
                             UPushButton)
-from .win_new_mf import NewMfWin
 from ._base_widgets import (ActiveButton, AllertWin, ArrowActionWidget,
                             ConfirmWin, DarkGroupBox, LightGroupBox,
                             LightHoverGroupBox, MfPathWidget, RowArrowWidget,
                             TagWidget, TitleWidget, TransparentLabel,
                             TransparentWidget, ULineEdit, UListWidget,
-                            UListWidgetItem, UMainWindow, UMenu, UPushButton,
+                            SaveChangesWidget, UMainWindow, UMenu, UPushButton,
                             USep, USpinBox, UTableWidget)
-from .win_new_mf import NewMfWin
 
 
 def restart_app():
@@ -220,7 +218,7 @@ class NewMfWin(UMainWindow):
 		self.group_lay.addWidget(self.mf_path_widget)
 
 		# Футер с кнопками без «Новый каталог»
-		self.save_group = SaveRowWidget()
+		self.save_group = SaveChangesWidget()
 		self.save_group.save_clicked.connect(self.save_changes)
 		self.save_group.cancel_clicked.connect(self._try_close)
 		self.central_layout.addWidget(self.save_group)
@@ -295,7 +293,13 @@ class NewMfWin(UMainWindow):
 		self.close()
 
 	def _ask_discard(self):
-		self.confirm = CancelChangesWin(Lng.unsaved_changes_confirm)
+		self.confirm = ConfirmWin(
+			text=Lng.unsaved_changes_confirm,
+			confirm_btn="red",
+			icon="yellow"
+			)
+		self.confirm.confirm_btn.setText(Lng.do_not_save)
+		self.confirm.cancel_btn.setText(Lng.keep_editing)
 		self.confirm.ok_clicked.connect(self._on_discard_confirmed)
 		self.discard_win = self.confirm  # держим ссылку, чтобы окно не удалилось
 		self.confirm.center_to_parent(self)

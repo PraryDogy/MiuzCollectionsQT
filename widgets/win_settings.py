@@ -26,7 +26,7 @@ from ._base_widgets import (ActiveButton, AllertWin, ArrowActionWidget,
                             ConfirmWin, DarkGroupBox, LightGroupBox,
                             LightHoverGroupBox, MfPathWidget, RowArrowWidget,
                             TagWidget, TitleWidget, TransparentLabel,
-                            TransparentWidget, ULineEdit, UListWidget,
+                            TransparentWidget, SaveChangesWidget, UListWidget,
                             UListWidgetItem, UMainWindow, UMenu, UPushButton,
                             USep, USpinBox, UTableWidget)
 from .win_new_mf import NewMfWin
@@ -43,54 +43,6 @@ class CancelChangesWin(ConfirmWin):
 		super().__init__(text, "red", "yellow")
 		self.confirm_btn.setText(Lng.do_not_save)
 		self.cancel_btn.setText(Lng.keep_editing)
-
-
-class SaveRowWidget(TransparentWidget):
-	save_clicked = pyqtSignal()
-	cancel_clicked = pyqtSignal()
-	new_catalog_clicked = pyqtSignal()
-
-	def __init__(self):
-		super().__init__()
-		self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
-
-		self.h_lay = QHBoxLayout(self)
-		self.h_lay.setContentsMargins(0, 0, 0, 0)
-		self.h_lay.setSpacing(5)
-
-		self.h_lay.addStretch()
-
-		self.attention_icon = TagWidget(Lng.unsaved_changes, Static.GRAY_ICONS / "attention.svg", max_text_width=210)
-		self.attention_icon.set_qss_style(self.attention_icon.qss_yellow)
-		self.h_lay.addWidget(self.attention_icon)
-
-		self.h_lay.addSpacing(5)
-
-		self.cancel_button = UPushButton(Lng.cancel)
-		self.cancel_button.clicked.connect(self.cancel_clicked.emit)
-		self.h_lay.addWidget(self.cancel_button)
-
-		self.save_button = ActiveButton(Lng.save_changes_text)
-		self.save_button.clicked.connect(self.save_clicked.emit)
-		self.h_lay.addWidget(self.save_button)
-
-		self.hide_warning()
-
-	def show_warning(self):
-		self.attention_icon.show()
-
-	def hide_warning(self):
-		self.attention_icon.hide()
-
-	def add_left_button(self, widget: UPushButton):
-		self.h_lay.insertWidget(0, widget)
-		# self.h_lay.insertStretch(1)
-
-
-class LangTimeWidget(LightGroupBox):
-	def __init__(self, title=None, parent=None):
-		super().__init__(title, parent)
-
 
 
 class RebootableSettings(LightGroupBox):
@@ -1059,7 +1011,7 @@ class WinSettings(UMainWindow):
 
 		self.central_layout.addSpacing(10)
 		# Единственная кнопка сохранения: футер окна
-		self.save_widget = SaveRowWidget()
+		self.save_widget = SaveChangesWidget()
 		self.save_widget.save_clicked.connect(self.save_settings_cmd)
 		self.save_widget.cancel_clicked.connect(self.close)
 		self.central_layout.addWidget(self.save_widget)

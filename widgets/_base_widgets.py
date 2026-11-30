@@ -1512,3 +1512,44 @@ class MfPathWidget(ArrowActionWidget):
 		if a0.mimeData().hasUrls():
 			a0.accept()
 		return super().dragEnterEvent(a0)
+
+
+class SaveChangesWidget(TransparentWidget):
+	save_clicked = pyqtSignal()
+	cancel_clicked = pyqtSignal()
+	new_catalog_clicked = pyqtSignal()
+
+	def __init__(self):
+		super().__init__()
+		self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+
+		self.h_lay = QHBoxLayout(self)
+		self.h_lay.setContentsMargins(0, 0, 0, 0)
+		self.h_lay.setSpacing(5)
+
+		self.h_lay.addStretch()
+
+		self.attention_icon = TagWidget(Lng.unsaved_changes, Static.GRAY_ICONS / "attention.svg", max_text_width=210)
+		self.attention_icon.set_qss_style(self.attention_icon.qss_yellow)
+		self.h_lay.addWidget(self.attention_icon)
+
+		self.h_lay.addSpacing(5)
+
+		self.cancel_button = UPushButton(Lng.cancel)
+		self.cancel_button.clicked.connect(self.cancel_clicked.emit)
+		self.h_lay.addWidget(self.cancel_button)
+
+		self.save_button = ActiveButton(Lng.save_changes_text)
+		self.save_button.clicked.connect(self.save_clicked.emit)
+		self.h_lay.addWidget(self.save_button)
+
+		self.hide_warning()
+
+	def show_warning(self):
+		self.attention_icon.show()
+
+	def hide_warning(self):
+		self.attention_icon.hide()
+
+	def add_left_button(self, widget: UPushButton):
+		self.h_lay.insertWidget(0, widget)
