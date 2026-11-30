@@ -33,6 +33,18 @@ from ._base_widgets import (ActiveButton, AllertWin, ArrowActionWidget,
 from .win_new_mf import NewMfWin
 
 
+DYNAMIC_SVG_WIDGETS = []
+
+
+def update_icons():
+	for widget, icon in DYNAMIC_SVG_WIDGETS:
+		if isinstance(widget, QSvgWidget):
+			widget.load(gray(icon))
+		elif isinstance(widget, (UListWidgetItem, UPushButton)):
+			widget.setIcon(QIcon(str(gray(icon))))
+
+
+
 def restart_app():
 	ProcessWorker.stop_all()
 	os.execl(sys.executable, sys.executable, *sys.argv)
@@ -398,6 +410,10 @@ class ThemesWidget(LightGroupBox):
 		delattr(title_wid, "arrow_wid")
 		main_lay.addWidget(title_wid)
 
+		DYNAMIC_SVG_WIDGETS.append(
+			(title_wid.left_icon, "day_night.svg")
+		)
+
 		main_lay.addWidget(USep())
 		main_lay.addSpacing(5)
 
@@ -409,21 +425,25 @@ class ThemesWidget(LightGroupBox):
 		main_lay.addWidget(themes_wid)
 
 		themes_mappings = (
-			(Themes.theme_auto, Lng.theme_auto, gray("day_night.svg")),
-			(Themes.theme_light, Lng.theme_light, gray("day.svg")),
-			(Themes.theme_dark, Lng.theme_dark, gray("night.svg")),
+			(Themes.theme_auto, Lng.theme_auto, gray("day_night.svg"), "day_night.svg"),
+			(Themes.theme_light, Lng.theme_light, gray("day.svg"), "day.svg"),
+			(Themes.theme_dark, Lng.theme_dark, gray("night.svg"), "night.svg"),
 		)
 
 		self.selected_theme = JsonData.theme
 		self.theme_btns = []
 
-		for theme_type, theme_name, icon in themes_mappings:
+		for theme_type, theme_name, icon, text in themes_mappings:
 			btn = ThemeBtn(theme_name, icon)
 			btn.clicked.connect(
 				partial(self.on_btn_clicked, theme_type, btn)
 			)
 			themes_layout.addWidget(btn)
 			self.theme_btns.append((theme_type, btn))
+
+			DYNAMIC_SVG_WIDGETS.append(
+				(btn.svg_widget, text)
+			)
 
 		self._refresh_selection()
 
@@ -443,6 +463,8 @@ class ThemesWidget(LightGroupBox):
 		JsonData.theme = theme_type
 		JsonData.write_json_data()
 		ThemeChanger.init()
+
+		update_icons()
 
 
 class AboutWidLabel(TransparentLabel):
@@ -1055,6 +1077,8 @@ class WinSettings(UMainWindow):
 		self.new_catalog_btn.clicked.connect(self.open_new_catalog_win)
 		self.save_widget.add_left_button(self.new_catalog_btn)
 
+		DYNAMIC_SVG_WIDGETS.append((self.new_catalog_btn, "crest.svg"))
+
 		self.left_menu = UListWidget()
 		self.left_menu.clicked.connect(self.left_menu_click)
 		self.splitter.addWidget(self.left_menu)
@@ -1067,6 +1091,8 @@ class WinSettings(UMainWindow):
 		main_settings_item.setIcon(QIcon(str(gray("settings 1.svg"))))
 		main_settings_item.setData(Qt.ItemDataRole.UserRole, None)
 		self.left_menu.addItem(main_settings_item)
+
+		DYNAMIC_SVG_WIDGETS.append((main_settings_item, "settings 1.svg"))
 
 		for mf in Mf.items:
 			new_folder = UListWidgetItem(self.left_menu, text=mf.mf_alias)
