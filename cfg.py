@@ -5,11 +5,28 @@ from datetime import datetime
 from pathlib import Path
 
 
+import os
+import sys
+from pathlib import Path
+
+
 def _resources_root() -> Path:
-    """Папка ресурсов: Contents/Resources в собранном .app, иначе папка проекта."""
-    if getattr(sys, "frozen", False):
-        return Path(sys.executable).resolve().parent.parent / "Resources"
-    return Path(__file__).resolve().parent
+    """Папка ресурсов.
+
+    В собранном .app модули лежат в Contents/Resources/lib/python311.zip,
+    поэтому ищем папку Resources среди родителей файла модуля.
+    При запуске из исходников возвращаем папку проекта.
+    """
+    here = Path(os.path.abspath(__file__))
+    for parent in here.parents:
+        if parent.name == "Resources" and parent.parent.name == "Contents":
+            return parent
+
+    exe = Path(os.path.abspath(sys.executable))
+    if exe.parent.name == "MacOS" and exe.parent.parent.name == "Contents":
+        return exe.parent.parent / "Resources"
+
+    return here.parent
 
 
 RES = _resources_root()
