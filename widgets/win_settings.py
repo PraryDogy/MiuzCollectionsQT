@@ -721,7 +721,7 @@ class IgnoreListWin(UMainWindow):
 
 		btns_lay.addStretch()
 
-		close_btn = UPushButton(Lng.cancel)
+		close_btn = UPushButton(Lng.close)
 		close_btn.clicked.connect(self._try_close)
 		btns_lay.addWidget(close_btn)
 

@@ -1495,7 +1495,7 @@ class SaveChangesWidget(TransparentWidget):
 
 		self.h_lay.addSpacing(5)
 
-		self.cancel_button = UPushButton(Lng.cancel)
+		self.cancel_button = UPushButton(Lng.close)
 		self.cancel_button.clicked.connect(self.cancel_clicked.emit)
 		self.h_lay.addWidget(self.cancel_button)
 
