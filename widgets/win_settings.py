@@ -50,7 +50,6 @@ class RowArrowWidget(TransparentWidget):
 
 	def __init__(self, text: str, icon: Path | str, r_wid = None):
 		super().__init__()
-		self.setFixedHeight(26)
 		
 		# Один прямой горизонтальный слой
 		self.main_layout = QHBoxLayout(self)
@@ -70,11 +69,13 @@ class RowArrowWidget(TransparentWidget):
 
 		if r_wid:
 			self.main_layout.addWidget(r_wid)
+			self.setFixedHeight(30)
 		else:
 			# Стрелка справа
 			self.arrow_wid = QSvgWidget(str(Static.GRAY_ICONS / "arrow_right.svg"))
 			self.arrow_wid.setFixedSize(12, 12)
 			self.main_layout.addWidget(self.arrow_wid)
+			self.setFixedHeight(26)
 
 
 	def mouseReleaseEvent(self, a0):
@@ -104,7 +105,7 @@ class RebootableSettings(LightGroupBox):
 		self.eng_flag_icon = QIcon(str(Static.COLOR_ICONS / "eng_flag.svg"))
 
 		main_layout = QVBoxLayout(self)
-		main_layout.setContentsMargins(10, 2, 5, 5)
+		main_layout.setContentsMargins(8, 5, 8, 5)
 		main_layout.setSpacing(5)
 
 		self._create_language_widget(main_layout)
@@ -122,7 +123,6 @@ class RebootableSettings(LightGroupBox):
 			icon=Static.COLOR_ICONS / "language.svg",
 			r_wid=self.lng_btn
 		)
-
 		menu = UMenu(parent=self)
 		self.lang_actions = []
 
@@ -167,7 +167,6 @@ class RebootableSettings(LightGroupBox):
 			icon=Static.COLOR_ICONS / "clock.svg",
 			r_wid=self.spin
 		)
-
 		layout.addWidget(widget)
 
 	def set_language(self, index):
@@ -291,7 +290,7 @@ class NonRebootableSettings(LightGroupBox):
 	def __init__(self):
 		super().__init__()
 		main_layout = QVBoxLayout(self)
-		main_layout.setContentsMargins(10, 5, 5, 5)
+		main_layout.setContentsMargins(8, 5, 8, 5)
 		main_layout.setSpacing(5)
 
 		self.size_items = {}
