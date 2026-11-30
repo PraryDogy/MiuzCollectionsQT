@@ -932,5 +932,5 @@ ThemeBtn[selected="false"] {
 
 ThemeBtn[selected="true"] {
     background: #e9eef5;
-    border: 1px solid #1a7cf0;
+    border: 2px solid #1a7cf0;
 }
