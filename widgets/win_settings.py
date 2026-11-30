@@ -1132,7 +1132,7 @@ class WinSettings(UMainWindow):
 		# сохранение уже записано, поэтому сбрасываем флаг до close(), иначе он снова спросит
 		self.has_unsaved = False
 		self.save_widget.hide_warning()
-		self.close()
+		# self.close()
 
 	def clear_right_side(self):
 		wids = (GeneralSettings, MfSettings)
