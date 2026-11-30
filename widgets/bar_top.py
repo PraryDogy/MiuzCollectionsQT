@@ -5,7 +5,7 @@ from PyQt6.QtSvgWidgets import QSvgWidget
 from PyQt6.QtWidgets import QHBoxLayout
 
 from cfg import Dynamic, Static
-from system.icon_cache import gray
+from system.icon_cache import gray, register
 from system.items import Mf
 from system.lang import Lng
 from system.utils import Utils
@@ -35,6 +35,8 @@ class SearchWidLineEdit(ULineEdit):
 		self.left_btn.setFixedSize(13, 13)
 		self.left_btn.mouseReleaseEvent = lambda e: self.open_win_text_search()
 		self.left_btn.show()
+
+		register(self.left_btn, "text_edit.svg")
 
 		self.update_buttons_position()
 
@@ -188,6 +190,8 @@ class BarTop(TransparentFrame):
 		self.img_search_btn.clicked_.connect(self.open_img_search_win.emit)
 		self.h_layout.addWidget(self.img_search_btn)
 
+		register(self.img_search_btn.svg_widget, "camera.svg")
+
 		self.h_layout.addSpacing(5)
 
 		# --- Виджет поиска ---
@@ -206,12 +210,16 @@ class BarTop(TransparentFrame):
 		self.connect_btn.clicked_.connect(self.open_server_window)
 		self.h_layout.addWidget(self.connect_btn)
 
+		register(self.connect_btn.svg_widget, "connections.svg")
+
 		self.h_layout.addSpacing(5)
 
 		# --- Кнопка настроек ---
 		self.settings_btn = SvgBg(gray("settings.svg"), 28, 14)
 		self.settings_btn.clicked_.connect(self.open_settings_win.emit)
 		self.h_layout.addWidget(self.settings_btn)
+
+		register(self.settings_btn.svg_widget, "settings.svg")
 
 		self.setFixedHeight(30)
 		for i in (self.img_search_btn, self.connect_btn, self.settings_btn):

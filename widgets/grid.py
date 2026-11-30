@@ -17,7 +17,7 @@ from system.lang import Lng
 from system.runnable import (AppsScanner, SmoothSignals, SmoothThumbsTask,
                           ThumbnailsLoader, UThreadPool)
 from system.utils import Utils
-
+from system.icon_cache import register
 from ._base_widgets import (FlowLayout, TransparentFrame,
                             TransparentLabel, TransparentWidget, UMenu,
                             UPushButton, UScrollVerticalArea, USep, TagWidget)
@@ -331,6 +331,8 @@ class UpBtn(TransparentWidget):
 		self.svg_widget.setFixedSize(20, 20)
 		self.svg_widget.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
 
+		register(self.svg_widget, "arrow_up.svg")
+
 		# 3. Наслоение через сетку
 		layout = QGridLayout(self)
 		layout.setContentsMargins(0, 0, 0, 0)
@@ -361,6 +363,7 @@ class GridModeWidget(UPushButton):
 		super().__init__(self.MODES[current])
 
 		self.setIcon(QIcon(str(gray("view_mode.svg"))))
+		register(self, "view_mode.svg")
 
 		self.menu_ = UMenu(parent=self)
 		self.setMenu(self.menu_)
@@ -408,6 +411,8 @@ class GridSortWidget(TransparentWidget):
 		self.button.setIcon(self.sort_icon)
 		self.h_lay.addWidget(self.button)
 
+		register(self.button, "sort.svg")
+
 		self.button_menu = UMenu(parent=self)
 		self.button.setMenu(self.button_menu)
 
@@ -454,6 +459,7 @@ class GridFiltersWidget(TransparentWidget):
 		self.button.clicked.connect(self.open_filters_win.emit)
 		self.button.setIcon(self.sort_icon)
 		self.h_lay.addWidget(self.button)
+		register(self.button, "filters.svg")
 
 
 class GridControlsWidget(TransparentWidget):
