@@ -2,7 +2,7 @@ import functools
 import os
 import subprocess
 
-from PyQt6.QtCore import Qt, QTimer
+from PyQt6.QtCore import QEvent, Qt, QTimer
 from PyQt6.QtGui import QCloseEvent, QGuiApplication, QKeyEvent
 from PyQt6.QtWidgets import QSizePolicy, QSplitter, QVBoxLayout
 
@@ -14,9 +14,10 @@ from system.multiprocess import FilesRemover, ProcessWorker, UpdateThumb
 from system.runnable import SetFav, ThumbScale, UThreadPool, Utils
 from system.scaner import (BaseScaner, DirsReady, ForcedScaner, MfScanned,
                            PathCheckPassed, PathMismatch, ScanerWorker,
-                           ScanProgress)
+                           ScanProgress, ThumbsAdded)
 
-from ._base_widgets import (AllertWin, ConfirmWin, DarkGroupBox, UMainWindow)
+from ._base_widgets import (AllertWin, ConfirmWin, DarkGroupBox, TagWidget,
+                            UMainWindow)
 from .bar_bottom import BarBottom
 from .bar_macos import BarMacos
 from .bar_top import BarTop
@@ -38,7 +39,7 @@ from .win_upload import UploadWin
 # =============================================================================
 
 SUPPORTED_EXT_LOWER = tuple(ext.lower() for ext in ImageReader.ext_all)
-
+REFRESH_STEP = 10   # сколько новых фото ждём перед показом кнопки
 
 def destination_dir(mf_current_path: str, current_dir: str) -> str:
 	"""Каталог, куда вставляются файлы из буфера."""
@@ -184,12 +185,20 @@ class WinMain(UMainWindow):
 		)
 		self.splitter.addWidget(self.left_menu)
 
-		# Правый виджет
 		right_wid = DarkGroupBox()
+		self.right_wid = right_wid
 		self.splitter.addWidget(right_wid)
 		self.right_layout = QVBoxLayout(right_wid)
 		self.right_layout.setContentsMargins(0, 0, 0, 0)
 		self.right_layout.setSpacing(0)
+
+		self.new_thumbs = 0
+		self.refresh_tag = TagWidget(Lng.update_grid)
+		self.refresh_tag.set_qss_style(self.refresh_tag.qss_green)
+		self.refresh_tag.setParent(right_wid)
+		self.refresh_tag.clicked.connect(self.on_refresh_tag)
+		self.refresh_tag.hide()
+		right_wid.installEventFilter(self)
 
 		self.grid = Grid()
 		self.load_st_grid()
@@ -225,6 +234,33 @@ class WinMain(UMainWindow):
 			return fn(self, *args)
 		return wrapper
 
+	def eventFilter(self, obj, event):
+		if obj is self.right_wid and event.type() == QEvent.Type.Resize:
+			self._place_refresh_tag()
+		return super().eventFilter(obj, event)
+
+	def _place_refresh_tag(self):
+		tag = self.refresh_tag
+		tag.adjustSize()
+		x = (self.right_wid.width() - tag.width()) // 2
+		tag.move(x, 10)
+		tag.raise_()
+
+	def on_thumbs_added(self, data: ThumbsAdded):
+		if Mf.current_mf is None or Mf.current_mf.mf_alias != data.mf_alias:
+			return
+		self.new_thumbs += data.count
+		if self.new_thumbs >= REFRESH_STEP:
+			self.refresh_tag.show()
+			self._place_refresh_tag()
+
+	def hide_refresh_tag(self):
+		self.new_thumbs = 0
+		self.refresh_tag.hide()
+
+	def on_refresh_tag(self):
+		self.hide_refresh_tag()
+		self.load_st_grid()
 
 	def stop_list_changed_cmd(self):
 		"""Стоп-лист изменился в любую сторону: сканер пересчитает папки и миниатюры."""
@@ -533,6 +569,7 @@ class WinMain(UMainWindow):
 					lambda: self.grid.ensureWidgetVisible(widget)
 				)
 
+		self.hide_refresh_tag()
 		self.bar_top.search_wid.update_placeholder()
 		Dynamic.loaded_thumbs = 0
 		self.grid.deleteLater()
@@ -701,6 +738,8 @@ class WinMain(UMainWindow):
 				self.on_mf_scanned(data)
 			elif isinstance(data, ScanProgress):
 				progress.show_status(data)
+			elif isinstance(data, ThumbsAdded):
+				self.on_thumbs_added(data)
 
 		if not alive:
 			self.scaner_task.terminate_join()
@@ -719,6 +758,7 @@ class WinMain(UMainWindow):
 			self.scaner_poll_timer.start(ms)
 
 	def on_mf_scanned(self, data: MfScanned):
+		return
 		"""Каталог записал изменения в БД: обновляем сетку, если он текущий."""
 		if Mf.current_mf is None or Mf.current_mf.mf_alias != data.mf_alias:
 			return

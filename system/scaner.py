@@ -94,6 +94,12 @@ class PathCheckPassed:
     match_percent: int
 
 
+@dataclass(frozen=True)
+class ThumbsAdded:
+	mf_alias: str
+	count: int
+
+
 class ScanIncomplete(Exception):
     """Сбор данных прерван: корень недоступен, результат неполный и не должен использоваться."""
 
@@ -669,6 +675,11 @@ class MfScan:
                 .where(Thumbs.mf_alias == self.mf.mf_alias)
             )
             conn.execute(sqlalchemy.insert(Thumbs.table).values(rows))
+            self.env.queue.put(ThumbsAdded(mf_alias=self.mf.mf_alias, count=len(rows)))
+
+            # print(f"добавлено {len(rows)}")
+            # from time import sleep
+            # sleep(3)
 
     # ---------- папки в БД ----------
 
