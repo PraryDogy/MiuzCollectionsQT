@@ -115,7 +115,7 @@ class WinFiltersTitleWidget(TitleWidget):
 		self.reset_button = UPushButton(Lng.reset)
 		self.reset_button.clicked.connect(self.reset_clicked.emit)
 		self.add_title_button(self.reset_button)
-		self.set_margins(5, 0, 5, 0)
+		self.set_margins(0, 0, 0, 0)
 
 
 class CalendarTag(TagWidget):
