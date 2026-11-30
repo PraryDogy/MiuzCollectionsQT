@@ -5,10 +5,11 @@ from pathlib import Path
 
 from cfg import Static
 
-DB_TABLE = "properties"
 
 
 def _clean_db_copy(src_db: Path, tmp_dir: Path) -> Path:
+    DB_TABLE = "properties"
+
     """Копия БД с очищенной таблицей properties. Оригинал не меняется."""
     copy_db = tmp_dir / src_db.name
 
@@ -57,6 +58,3 @@ def pack_files() -> Path:
                     zf.write(path, rel)
 
     return dest
-
-
-dest = pack_files()
