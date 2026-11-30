@@ -4,6 +4,13 @@
     python setup.py py2app
 """
 
+import sqlite3
+import tempfile
+import zipfile
+from pathlib import Path
+
+from cfg import Static
+
 import os
 import shutil
 import subprocess
@@ -55,13 +62,6 @@ def include_files(source_dir: Path):
                 data_files.append((root, clean_files))
     return data_files
 
-
-import sqlite3
-import tempfile
-import zipfile
-from pathlib import Path
-
-from cfg import Static
 
 
 
