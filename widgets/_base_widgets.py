@@ -1237,12 +1237,12 @@ class MfAliasWidget(LightGroupBox):
 
 		title = TitleWidget(
 			Lng.catalog_name,
-			Lng.folder_name_full.format(minim=self.MINIM, maxim=self.MAXIM),
+			# Lng.folder_name_full.format(minim=self.MINIM, maxim=self.MAXIM),
 			title_svg=Static.COLOR_ICONS / "info.svg",
-			sep=True
+			sep=False
 		)
-		title.v_lay.setSpacing(5)
-		title.set_margins(5, 0, 5, 0)
+		# title.v_lay.setSpacing(5)
+		title.set_margins(0, 0, 0, 0)
 		v_layout.addWidget(title)
 
 
@@ -1251,8 +1251,11 @@ class MfAliasWidget(LightGroupBox):
 		autoname_button.clicked.connect(self.auto_name_clicked.emit)
 		title.add_title_button(autoname_button)
 
+		v_layout.addSpacing(2)
+
 		self.line_edit = ULineEdit()
-		self.line_edit.setPlaceholderText(Lng.alias_immutable)
+		self.line_edit.setPlaceholderText(Lng.folder_name_full.format(minim=self.MINIM, maxim=self.MAXIM))
+		# self.line_edit.setPlaceholderText(Lng.alias_immutable)
 		self.line_edit.textChanged.connect(self._on_text_changed)
 		v_layout.addWidget(self.line_edit)
 
@@ -1263,7 +1266,7 @@ class MfAliasWidget(LightGroupBox):
 
 		checker_wrapper = TransparentWidget()
 		checker_lay = QHBoxLayout(checker_wrapper)
-		checker_lay.setContentsMargins(5, 0, 5, 0)
+		checker_lay.setContentsMargins(0, 0, 0, 0)
 		checker_lay.setSpacing(5)
 
 		self.checker_svg = QSvgWidget()

@@ -59,7 +59,7 @@ class Lng:
 	save = ("Сохранить", "Save")
 	save_changes_text = ("Сохранить изменения", "Save changes")
 	new_catalog = ("Новый каталог", "New catalog")
-	catalog_name = ("Имя каталога", "Catalog name")
+	catalog_name = ("Имя", "Catalog")
 	enter_alias_warning = (
 		"Пожалуйста, введите имя. Это поле не может быть пустым.",
 		"Please enter a name. This field cannot be left blank."
@@ -209,7 +209,7 @@ class Lng:
 	error = ("Ошибка", "Error")
 	next_search = ("Поиск новых изображений через", "Search new images in")
 	string_limit = (
-		"Длина имени должна составлять от {minim} до {maxim} символов",
+		"Длина имени должна составлять от {minim} до {maxim} символов.",
 		"The name must be between {minim} and {maxim} characters long.",
 	)
 	valid_message = (
@@ -219,8 +219,8 @@ class Lng:
 		"digits, and spaces.",
 	)
 	folder_name_full = (
-		"Уникальное имя длиной от {minim} до {maxim} символов",
-		"A unique name, {minim}–{maxim} characters long",
+		"Уникальное имя длиной от {minim} до {maxim} символов.",
+		"A unique name, {minim}–{maxim} characters long.",
 	)
 	update_thumb = (
 		"Обновить изображение",
@@ -378,7 +378,7 @@ class Lng:
 	chosen_folder = ("Выбранная папка", "Chosen folder")
 	no_catalog_path = ("Каталог не найден", "Catalog not found")
 	ok_catalog_path = ("Каталог найден", "Found catalog")
-	auto_name = ("Подобрать имя", "Suggest name")
+	auto_name = ("Подобрать", "Suggest")
 	period = ("Период", "Period")
 	selected_dates = ("Выбранные даты", "Selected dates")
 	all_time = ("За все время", "All time")
@@ -666,7 +666,7 @@ class Lng:
 		"Do not save",  # en
 	)
 	alias_ok = (
-		"Имя свободно",
+		"Имя свободно. Нельзя изменить после сохранения.",
 		"Name is free"
 	)
 	alias_taken = (
