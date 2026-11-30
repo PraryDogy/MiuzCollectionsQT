@@ -6,6 +6,7 @@ from PyQt6.QtSvgWidgets import QSvgWidget
 from PyQt6.QtWidgets import QHBoxLayout, QProgressBar, QVBoxLayout
 
 from cfg import Static
+from system.icon_cache import gray
 from system.items import Mf
 from system.lang import Lng
 from system.multiprocess import CopyTask, CopyTaskItem, CopyTaskWorker
@@ -221,7 +222,7 @@ class WinCopyFiles(UMainWindow):
 		self.progressbar.setMaximum(100)
 		progressbar_lay.addWidget(self.progressbar)
 
-		self.cancel_btn = QSvgWidget(str(Static.GRAY_ICONS / "cancel_solid.svg"))
+		self.cancel_btn = QSvgWidget(str(gray("cancel_solid.svg")))
 		self.cancel_btn.setFixedSize(13, 13)
 		self.cancel_btn.setCursor(Qt.CursorShape.PointingHandCursor)
 		self.cancel_btn.mouseReleaseEvent = lambda e: self.close()

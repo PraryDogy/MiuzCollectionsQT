@@ -14,6 +14,7 @@ from PyQt6.QtWidgets import (QApplication, QHBoxLayout, QLineEdit, QSizePolicy,
                              QVBoxLayout)
 
 from cfg import JsonData, Static, Themes
+from system.icon_cache import gray
 from system.items import Mf
 from system.lang import Lng
 from system.multiprocess import ProcessWorker
@@ -72,7 +73,7 @@ class RowArrowWidget(TransparentWidget):
 			self.setFixedHeight(30)
 		else:
 			# Стрелка справа
-			self.arrow_wid = QSvgWidget(str(Static.GRAY_ICONS / "arrow_right.svg"))
+			self.arrow_wid = QSvgWidget(str(gray("arrow_right.svg")))
 			self.arrow_wid.setFixedSize(12, 12)
 			self.main_layout.addWidget(self.arrow_wid)
 			self.setFixedHeight(26)
@@ -392,7 +393,7 @@ class ThemesWidget(LightGroupBox):
 		main_lay.setContentsMargins(10, 5, 10, 10)
 		main_lay.setSpacing(5)
 
-		title_wid = RowArrowWidget(Lng.theme, Static.GRAY_ICONS / "day_night.svg")
+		title_wid = RowArrowWidget(Lng.theme, gray("day_night.svg"))
 		title_wid.arrow_wid.deleteLater()
 		delattr(title_wid, "arrow_wid")
 		main_lay.addWidget(title_wid)
@@ -408,9 +409,9 @@ class ThemesWidget(LightGroupBox):
 		main_lay.addWidget(themes_wid)
 
 		themes_mappings = (
-			(Themes.theme_auto, Lng.theme_auto, Static.GRAY_ICONS / "day_night.svg"),
-			(Themes.theme_light, Lng.theme_light, Static.GRAY_ICONS / "day.svg"),
-			(Themes.theme_dark, Lng.theme_dark, Static.GRAY_ICONS / "night.svg"),
+			(Themes.theme_auto, Lng.theme_auto, gray("day_night.svg")),
+			(Themes.theme_light, Lng.theme_light, gray("day.svg")),
+			(Themes.theme_dark, Lng.theme_dark, gray("night.svg")),
 		)
 
 		self.selected_theme = JsonData.theme
@@ -854,7 +855,7 @@ class MfStopListWidget(LightHoverGroupBox):
 		)
 		content_lay.addWidget(title_label)
 
-		self.add_button = QSvgWidget(str(Static.GRAY_ICONS / "arrow_right.svg"))
+		self.add_button = QSvgWidget(str(gray("arrow_right.svg")))
 		self.add_button.setFixedSize(15, 15)
 
 		main_lay.addWidget(content)
@@ -1049,7 +1050,7 @@ class WinSettings(UMainWindow):
 
 
 		self.new_catalog_btn = UPushButton(Lng.new_catalog)
-		self.new_catalog_btn.setIcon(QIcon(str(Static.GRAY_ICONS / "crest.svg")))
+		self.new_catalog_btn.setIcon(QIcon(str(gray("crest.svg"))))
 		self.new_catalog_btn.setIconSize(QSize(10, 10))
 		self.new_catalog_btn.clicked.connect(self.open_new_catalog_win)
 		self.save_widget.add_left_button(self.new_catalog_btn)
@@ -1063,7 +1064,7 @@ class WinSettings(UMainWindow):
 			parent=self.left_menu,
 			text=Lng.general
 		)
-		main_settings_item.setIcon(QIcon(str(Static.GRAY_ICONS / "settings 1.svg")))
+		main_settings_item.setIcon(QIcon(str(gray("settings 1.svg"))))
 		main_settings_item.setData(Qt.ItemDataRole.UserRole, None)
 		self.left_menu.addItem(main_settings_item)
 

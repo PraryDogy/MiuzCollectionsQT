@@ -9,6 +9,7 @@ from PyQt6.QtWidgets import (QApplication, QGridLayout, QHBoxLayout,
                              QSpacerItem, QVBoxLayout)
 
 from cfg import JsonData, Static
+from system.icon_cache import gray
 from system.items import DataItem, Mf, ReadableDateItem
 from system.lang import Lng
 from system.multiprocess import OneFileInfo, ProcessWorker
@@ -25,7 +26,7 @@ class CopyPathButton(UPushButton):
 
 	def __init__(self):
 		super().__init__(Lng.copy_dirpath)
-		self.copy_qicon = QIcon(str(Static.GRAY_ICONS / "copy.svg"))
+		self.copy_qicon = QIcon(str(gray("copy.svg")))
 		self.green_qicon = QIcon(str(Static.COLOR_ICONS / "green_checkmark.svg"))
 		self.is_locked = False
 		self.setIcon(self.copy_qicon)

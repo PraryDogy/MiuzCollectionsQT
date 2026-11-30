@@ -3,6 +3,7 @@ from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import QApplication, QTreeWidget
 
 from cfg import JsonData, Static, Themes
+from system import icon_cache
 
 
 # system/themes.py
@@ -18,8 +19,8 @@ class TreeTheme:
     h_margin = 4
     v_margin = 1
 
-    # цвета иконок
-    icon_color = "#c9d1da"        # обычная иконка
+    # цвет всех серых иконок темы, одна заливка без состояний
+    icon_color = "#c9d1da"
 
     @classmethod
     def open_dark_qss(cls):
@@ -43,13 +44,14 @@ class DarkTreeTheme(TreeTheme):
 
 
 class LightTreeTheme(TreeTheme):
-    sel_color = "#000000"         # TODO: взять из UListWidget::item:selected в light.qss
-    sel_text = "#1a2430"
-    sel_radius = 8
+    sel_color = "#e3ebf4"         # UListWidget::item:selected в light.qss
+    sel_text = "#1f2933"
+    sel_radius = 6
     h_margin = 4
     v_margin = 1
 
-    icon_color = "#3a4753"        # TODO: подобрать под light.qss
+    icon_color = "#1c3352"
+
 
 class ThemeChanger:
     tree_theme: type[TreeTheme] = DarkTreeTheme
@@ -91,8 +93,10 @@ class ThemeChanger:
         app: QApplication = QApplication.instance()
 
         with open(qss_path, "r", encoding="utf-8") as f:
-            app.setStyleSheet(f.read())
+            qss = icon_cache.resolve_qss(f.read(), tree_theme.icon_color)
+        app.setStyleSheet(qss)
 
+        icon_cache.set_current_color(tree_theme.icon_color)
         cls.tree_theme = tree_theme
         cls._repaint_trees()
 

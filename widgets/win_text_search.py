@@ -5,6 +5,7 @@ from PyQt6.QtGui import QIcon, QTextCursor
 from PyQt6.QtWidgets import QHBoxLayout, QVBoxLayout
 
 from cfg import Dynamic, Static
+from system.icon_cache import gray
 from system.lang import Lng
 
 from ._base_widgets import (ActiveButton, TitleWidget, TransparentWidget,
@@ -22,8 +23,8 @@ class WinTextSearch(UMainWindow):
 		self.setFixedSize(380, 330)
 		self.setWindowTitle(Lng.search_window)
 
-		self.magnifier_icon = QIcon(str(Static.GRAY_ICONS / "magnifier.svg"))
-		self.wand_icon = QIcon(str(Static.GRAY_ICONS / "wand.svg"))
+		self.magnifier_icon = QIcon(str(gray("magnifier.svg")))
+		self.wand_icon = QIcon(str(gray("wand.svg")))
 
 		group_container = DarkGroupBox()
 		self.central_layout.addWidget(group_container)

@@ -5,6 +5,7 @@ from PyQt6.QtSvgWidgets import QSvgWidget
 from PyQt6.QtWidgets import QHBoxLayout, QVBoxLayout, QSizePolicy
 
 from cfg import Dynamic, JsonData, Static
+from system.icon_cache import gray
 from system.image_reader import ImageReader
 from system.lang import Lng
 from system.scaner import ScanProgress
@@ -105,7 +106,7 @@ class PathBar(TransparentWidget):
 		last_item = path_items.get(len(root))
 		if dir.endswith(ImageReader.ext_all):
 			last_item.img_wid.load(
-				str(Static.GRAY_ICONS / "image_icon.svg")
+				str(gray("image_icon.svg"))
 			)
 
 		text_ = last_item.text_wid.text()
@@ -296,14 +297,14 @@ class BarBottom(TransparentWidget):
 		progress_layout.setContentsMargins(0, 0, 0, 0)
 		progress_layout.setSpacing(0)
 
-		self.progress_svg = QSvgWidget(str(Static.GRAY_ICONS / "arrow_terminal.svg"))
+		self.progress_svg = QSvgWidget(str(gray("arrow_terminal.svg")))
 		self.progress_svg.setFixedSize(12, 12)
 		progress_layout.addWidget(self.progress_svg)
 		progress_layout.addSpacing(5)
 
 		self.progress_widget = ProgressWidget()
 		self.progress_widget.set_arrow_terminal.connect(
-			lambda: self.progress_svg.load(str(Static.GRAY_ICONS / "arrow_terminal.svg"))
+			lambda: self.progress_svg.load(str(gray("arrow_terminal.svg")))
 		)
 		self.progress_widget.set_warning.connect(
 			lambda: self.progress_svg.load(str(Static.COLOR_ICONS / "yellow_warning.svg"))

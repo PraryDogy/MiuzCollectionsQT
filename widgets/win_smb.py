@@ -3,6 +3,7 @@ from PyQt6.QtGui import QIcon
 from PyQt6.QtWidgets import QHBoxLayout
 
 from cfg import Static
+from system.icon_cache import gray
 from system.items import Mf, RootProbe, Servers
 from system.lang import Lng
 
@@ -54,7 +55,7 @@ class WinSmb(UMainWindow):
 
 		if Servers.items:
 			self.servers_btn = UPushButton(Lng.connections)
-			self.servers_btn.setIcon(QIcon(str(Static.GRAY_ICONS / "connections.svg")))
+			self.servers_btn.setIcon(QIcon(str(gray("connections.svg"))))
 			self.servers_btn.clicked.connect(self.open_servers)
 			btns_lay.addWidget(self.servers_btn)
 

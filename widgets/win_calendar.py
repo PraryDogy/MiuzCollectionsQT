@@ -5,6 +5,7 @@ from PyQt6.QtGui import QAction, QMouseEvent
 from PyQt6.QtWidgets import QHBoxLayout, QSizePolicy, QVBoxLayout
 
 from cfg import JsonData, Static
+from system.icon_cache import gray
 from system.items import ReadableDateItem
 from system.lang import Lng
 
@@ -151,7 +152,7 @@ class WinCalendar(UMainWindow):
 		self.nav_layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
 		self.btn_prev = CalendarSvgNavi(
-			Static.GRAY_ICONS / "arrow_left.svg",
+			gray("arrow_left.svg"),
 			Qt.AlignmentFlag.AlignLeft
 		)
 		self.btn_prev.clicked.connect(self.prev_month)
@@ -172,7 +173,7 @@ class WinCalendar(UMainWindow):
 		# self.nav_layout.addStretch()
 
 		self.btn_next = CalendarSvgNavi(
-			Static.GRAY_ICONS / "arrow_right.svg",
+			gray("arrow_right.svg"),
 			Qt.AlignmentFlag.AlignRight
 		)
 		self.btn_next.clicked.connect(self.next_month)

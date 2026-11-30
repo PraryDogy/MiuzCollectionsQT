@@ -9,6 +9,7 @@ from PyQt6.QtSvgWidgets import QSvgWidget
 from PyQt6.QtWidgets import QHBoxLayout, QVBoxLayout
 
 from cfg import Static
+from system.icon_cache import gray
 from system.items import Servers
 from system.lang import Lng
 
@@ -54,7 +55,7 @@ class ServerListItem(UListWidgetItem):
 
 class EyeSvg(QSvgWidget):
 	def __init__(self):
-		super().__init__(str(Static.GRAY_ICONS / "eye_off.svg"))
+		super().__init__(str(gray("eye_off.svg")))
 		self.setFixedSize(16, 16)
 		self.setCursor(Qt.CursorShape.PointingHandCursor)
 	
@@ -67,7 +68,7 @@ class ServerList(UListWidget):
 
 	def __init__(self, parent=None):
 		super().__init__()
-		self.evlosh_servers_path = Path("./_miuz_servers.json")
+		self.evlosh_servers_path = Static.MIUZ_SERVERS_JSON
 
 		self.empty_overlay = EmptyOverlay(self.viewport(), Lng.list_empty)
 		self.model().rowsInserted.connect(self._update_empty_overlay)
@@ -167,10 +168,10 @@ class PassLineEdit(ULineEdit):
 	def show_hide_pass(self, *args):
 		if self.echoMode() == ULineEdit.EchoMode.Password:
 			self.setEchoMode(ULineEdit.EchoMode.Normal)
-			self.eye_svg.load(str(Static.GRAY_ICONS / "eye_on.svg"))
+			self.eye_svg.load(str(gray("eye_on.svg")))
 		else:
 			self.setEchoMode(ULineEdit.EchoMode.Password)
-			self.eye_svg.load(str(Static.GRAY_ICONS / "eye_off.svg"))
+			self.eye_svg.load(str(gray("eye_off.svg")))
 
 
 class ServerLabel(TransparentLabel):
@@ -321,7 +322,7 @@ class ServersWin(UMainWindow):
 		self.central_layout.addLayout(btn_layout)
 
 		self.add_btn = UPushButton(Lng.add)
-		self.add_btn.setIcon(QIcon(str(Static.GRAY_ICONS / "crest.svg")))
+		self.add_btn.setIcon(QIcon(str(gray("crest.svg"))))
 		self.add_btn.setIconSize(QSize(10, 10))
 		self.add_btn.clicked.connect(self.show_login_win)
 		btn_layout.addWidget(self.add_btn)

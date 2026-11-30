@@ -1,7 +1,18 @@
 import json
 import os
+import sys
 from datetime import datetime
 from pathlib import Path
+
+
+def _resources_root() -> Path:
+    """Папка ресурсов: Contents/Resources в собранном .app, иначе папка проекта."""
+    if getattr(sys, "frozen", False):
+        return Path(sys.executable).resolve().parent.parent / "Resources"
+    return Path(__file__).resolve().parent
+
+
+RES = _resources_root()
 
 
 class Themes:
@@ -27,13 +38,14 @@ class Static:
     SERVERS_JSON = APP_DATA_DIR / "servers.json"
 
     # 3. Ресурсы самого приложения (относительные пути)
-    SCRIPTS = Path("./scripts")
+    SCRIPTS = RES / "scripts"
     SCRIPTS_REVEAL_FILES = SCRIPTS / "reveal_files.scpt"
 
-    ICONS = Path("./icons")
-    MIUZ_ZIP = Path(".files/_miuz.zip")
+    ICONS = RES / "icons"
+    MIUZ_ZIP = RES / "_miuz.zip"
+    MIUZ_SERVERS_JSON = RES / "_miuz_servers.json"
 
-    THEMES = Path("./themes")
+    THEMES = RES / "themes"
     THEME_DARK_QSS = THEMES / "dark.qss"
     THEME_LIGHT_QSS = THEMES / "light.qss"
 

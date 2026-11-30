@@ -13,6 +13,7 @@ from PyQt6.QtWidgets import (QApplication, QGraphicsOpacityEffect,
 from typing_extensions import Literal
 
 from cfg import Static
+from system.icon_cache import gray
 from system.items import DataItem, ImageArrayItem, Mf, RootProbe
 from system.lang import Lng
 from system.multiprocess import ProcessWorker, ImageArrayItemLoader
@@ -151,7 +152,7 @@ class ZoomWidget(ImgViewSvg):
 
 	def __init__(self):
 		super().__init__()
-		self.load(str(Static.GRAY_ICONS / "zoom_buttons.svg"))
+		self.load(str(gray("zoom_buttons.svg")))
 		self.setCursor(Qt.CursorShape.PointingHandCursor)
 		self.zone_width = self.width() / 4
 		self.start_pos = None
@@ -198,13 +199,13 @@ class ZoomWidget(ImgViewSvg):
 class PrevButton(ImgViewSvg):
 	def __init__(self) -> None:
 		super().__init__()
-		self.load(str(Static.GRAY_ICONS / "arrow_left_solid.svg"))
+		self.load(str(gray("arrow_left_solid.svg")))
 
 
 class NextButton(ImgViewSvg):
 	def __init__(self) -> None:
 		super().__init__()
-		self.load(str(Static.GRAY_ICONS / "arrow_right_solid.svg"))
+		self.load(str(gray("arrow_right_solid.svg")))
 
 
 class WinImageView(UMainWindow):

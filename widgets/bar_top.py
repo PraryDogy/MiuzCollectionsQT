@@ -5,6 +5,7 @@ from PyQt6.QtSvgWidgets import QSvgWidget
 from PyQt6.QtWidgets import QHBoxLayout
 
 from cfg import Dynamic, Static
+from system.icon_cache import gray
 from system.items import Mf
 from system.lang import Lng
 from system.utils import Utils
@@ -28,7 +29,7 @@ class SearchWidLineEdit(ULineEdit):
 		self.textChanged.connect(self.create_search)
 		self.cleared.connect(self.clear_search)
 
-		self.left_btn = QSvgWidget(str(Static.GRAY_ICONS / "text_edit.svg"))
+		self.left_btn = QSvgWidget(str(gray("text_edit.svg")))
 		self.left_btn.setParent(self)
 		self.left_btn.setCursor(Qt.CursorShape.PointingHandCursor)
 		self.left_btn.setFixedSize(13, 13)
@@ -183,7 +184,7 @@ class BarTop(TransparentFrame):
 		self.h_layout.addStretch()
 
 		# --- Кнопка поиска по картинке ---
-		self.img_search_btn = SvgBg(Static.GRAY_ICONS / "camera.svg", 28, 14)
+		self.img_search_btn = SvgBg(gray("camera.svg"), 28, 14)
 		self.img_search_btn.clicked_.connect(self.open_img_search_win.emit)
 		self.h_layout.addWidget(self.img_search_btn)
 
@@ -201,14 +202,14 @@ class BarTop(TransparentFrame):
 		self.h_layout.addStretch(0)
 
 		# --- Кнопка подключения к серверам ---
-		self.connect_btn = SvgBg(Static.GRAY_ICONS / "connections.svg", 28, 14)
+		self.connect_btn = SvgBg(gray("connections.svg"), 28, 14)
 		self.connect_btn.clicked_.connect(self.open_server_window)
 		self.h_layout.addWidget(self.connect_btn)
 
 		self.h_layout.addSpacing(5)
 
 		# --- Кнопка настроек ---
-		self.settings_btn = SvgBg(Static.GRAY_ICONS / "settings.svg", 28, 14)
+		self.settings_btn = SvgBg(gray("settings.svg"), 28, 14)
 		self.settings_btn.clicked_.connect(self.open_settings_win.emit)
 		self.h_layout.addWidget(self.settings_btn)
 

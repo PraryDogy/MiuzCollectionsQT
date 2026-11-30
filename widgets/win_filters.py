@@ -4,6 +4,7 @@ from PyQt6.QtGui import QAction
 from PyQt6.QtWidgets import QHBoxLayout, QSizePolicy, QVBoxLayout
 
 from cfg import Dynamic, JsonData, Static
+from system.icon_cache import gray
 from system.items import Filters, ReadableDateItem
 from system.lang import Lng
 
@@ -327,7 +328,7 @@ class PendingTagsState:
 
 class FavTag(TagWidget):
 	def __init__(self, pending: PendingTagsState):
-		super().__init__(Lng.favorites, Static.GRAY_ICONS / "star.svg")
+		super().__init__(Lng.favorites, gray("star.svg"))
 		self.pending = pending
 		self.clicked.connect(self.toggle_fav)
 		if pending.favs_tag_enabled:
@@ -340,7 +341,7 @@ class FavTag(TagWidget):
 
 class SubfoldersTag(TagWidget):
 	def __init__(self, pending: PendingTagsState):
-		super().__init__(Lng.without_subfolders, Static.GRAY_ICONS / "folder.svg")
+		super().__init__(Lng.without_subfolders, gray("folder.svg"))
 		self.pending = pending
 		self.clicked.connect(self.toggle_subfolders)
 		if pending.no_subfolders_tag_enabled:
@@ -355,7 +356,7 @@ class SubfoldersTag(TagWidget):
 
 class WordTag(TagWidget):
 	def __init__(self, text: str, pending: PendingTagsState):
-		super().__init__(text, Static.GRAY_ICONS / "tags.svg", Static.GRAY_ICONS / "trash.svg")
+		super().__init__(text, gray("tags.svg"), gray("trash.svg"))
 		self.pending = pending
 		self.word = text
 		self.clicked.connect(self.toggle_word_tag)
@@ -373,7 +374,7 @@ class WordTag(TagWidget):
 
 class AddTag(TagWidget):
 	def __init__(self):
-		super().__init__(Lng.new_tag, Static.GRAY_ICONS / "crest.svg")
+		super().__init__(Lng.new_tag, gray("crest.svg"))
 		self.set_qss_style(self.qss_transparent)
 		self.left_svg_widget.setFixedSize(10, 10)
 

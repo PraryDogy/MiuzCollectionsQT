@@ -17,6 +17,7 @@ from PyQt6.QtWidgets import (QCheckBox, QFileDialog, QFrame,
 							 QTreeWidgetItem, QVBoxLayout, QWidget)
 
 from cfg import Static
+from system.icon_cache import gray
 from system.items import Mf, RootProbe
 from system.lang import Lng
 from system.themes import ThemeChanger
@@ -336,7 +337,7 @@ class ULineEdit(TransparentLineEdit):
 	def __init__(self):
 		super().__init__()
 
-		self.clear_btn = QSvgWidget(str(Static.GRAY_ICONS / "cancel_solid.svg"))
+		self.clear_btn = QSvgWidget(str(gray("cancel_solid.svg")))
 		self.clear_btn.setParent(self)
 		self.clear_btn.setCursor(Qt.CursorShape.PointingHandCursor)
 		self.clear_btn.setFixedSize(13, 13)
@@ -1165,7 +1166,7 @@ class ArrowActionWidget(LightHoverGroupBox):
 		self.text_lay.addWidget(TitleWidget(title, description, icon, sep=False))
 
 		# правая часть: стрелка, по центру по вертикали
-		self.start_btn = QSvgWidget(str(Static.GRAY_ICONS / "arrow_right.svg"))
+		self.start_btn = QSvgWidget(str(gray("arrow_right.svg")))
 		self.start_btn.setFixedSize(15, 15)
 
 		main_lay.addWidget(content, 1)
@@ -1489,7 +1490,7 @@ class SaveChangesWidget(TransparentWidget):
 
 		self.h_lay.addStretch()
 
-		self.attention_icon = TagWidget(Lng.unsaved_changes, Static.GRAY_ICONS / "attention.svg", max_text_width=210)
+		self.attention_icon = TagWidget(Lng.unsaved_changes, gray("attention.svg"), max_text_width=210)
 		self.attention_icon.set_qss_style(self.attention_icon.qss_yellow)
 		self.h_lay.addWidget(self.attention_icon)
 

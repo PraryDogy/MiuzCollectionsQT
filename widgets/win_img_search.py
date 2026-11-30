@@ -9,6 +9,7 @@ from PyQt6.QtWidgets import (QFileDialog, QHBoxLayout, QStackedWidget,
                              QVBoxLayout)
 
 from cfg import Dynamic, Static
+from system.icon_cache import gray
 from system.image_reader import ImageReader
 from system.items import ImageArrayItem, Mf
 from system.lang import Lng
@@ -34,7 +35,7 @@ class ProgressWin(UMainWindow):
 		self.setWindowTitle(Lng.image_search)
 		self.show_titlebar_sep()
 
-		self.stop_icon = QIcon(str(Static.GRAY_ICONS / "square.svg"))
+		self.stop_icon = QIcon(str(gray("square.svg")))
 
 		self.text_container = TransparentWidget()
 		self.central_layout.addWidget(self.text_container)
@@ -356,7 +357,7 @@ class WinImgSearch(UMainWindow):
 		self.shm = None
 		self.progress_win = None
 		self.read_img_poll_ms = 300
-		self.magnifier_icon = QIcon(str(Static.GRAY_ICONS / "magnifier.svg"))
+		self.magnifier_icon = QIcon(str(gray("magnifier.svg")))
 
 		self.found_image_timer = QTimer(self)
 		self.found_image_timer.setSingleShot(True)

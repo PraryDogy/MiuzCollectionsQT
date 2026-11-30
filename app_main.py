@@ -8,11 +8,12 @@ from PyQt6.QtWidgets import (QApplication, QDialog, QPushButton, QTextEdit,
                              QVBoxLayout)
 
 from cfg import JsonData, Static
+from system import icon_cache
 from system.database import Dbase
 from system.items import Filters, Mf, Servers
 from system.lang import Lng
 from system.runnable import UThreadPool
-from system.themes import ThemeChanger
+from system.themes import DarkTreeTheme, LightTreeTheme, ThemeChanger
 from widgets._base_widgets import UMainWindow
 from widgets.win_new_mf import FirstLoadWin
 from widgets.win_img_search import WinImgSearch
@@ -98,6 +99,12 @@ class App(QApplication):
         Static.APP_DATA_DIR.mkdir(parents=True, exist_ok=True)
         Static.HASHDIR.mkdir(parents=True, exist_ok=True)
         Static.DB_FILE.touch(exist_ok=True)
+
+        # перекрашенные иконки до ThemeChanger.init, чтобы QSS увидел готовые файлы
+        icon_cache.init(
+            default_color=DarkTreeTheme.icon_color,
+            theme_colors={DarkTreeTheme.icon_color, LightTreeTheme.icon_color},
+        )
 
         # конфиг
         if not Static.CFG_JSON.exists():

@@ -11,6 +11,7 @@ from PyQt6.QtSvgWidgets import QSvgWidget
 from PyQt6.QtWidgets import QApplication, QHBoxLayout, QSizePolicy, QVBoxLayout
 
 from cfg import JsonData, Static
+from system.icon_cache import gray
 from system.items import Mf
 from system.lang import Lng
 from system.runnable import URunnable, UThreadPool
@@ -57,7 +58,7 @@ class MfAliasWidget(LightGroupBox):
 
 
 		autoname_button = UPushButton(Lng.auto_name)
-		autoname_button.setIcon(QIcon(str(Static.GRAY_ICONS / "wand.svg")))
+		autoname_button.setIcon(QIcon(str(gray("wand.svg"))))
 		autoname_button.clicked.connect(self.auto_name_clicked.emit)
 		title.add_title_button(autoname_button)
 
@@ -197,7 +198,7 @@ class NewMfWin(UMainWindow):
 		self.central_layout.addWidget(self.save_changes_wid)
 
 		find_catalog = UPushButton(Lng.find_catalog)
-		find_catalog.setIcon(QIcon(str(Static.GRAY_ICONS / "magnifier.svg")))
+		find_catalog.setIcon(QIcon(str(gray("magnifier.svg"))))
 		find_catalog.clicked.connect(self.mf_path_widget.dialog_dir)
 		self.save_changes_wid.add_left_button(find_catalog)
 
