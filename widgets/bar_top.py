@@ -8,35 +8,11 @@ from cfg import Dynamic, Static
 from system.items import Mf
 from system.lang import Lng
 
-from ._base_widgets import (TitleBar, TransparentFrame, TransparentLabel,
-                            TransparentWidget, ULineEdit, UMenu, UPushButton,
-                            SvgBg)
+from ._base_widgets import (SvgBg, TitleBar, TransparentFrame,
+                            TransparentLabel, TransparentWidget, ULineEdit,
+                            UMenu, UPushButton)
 from .win_servers import ServersWin
 from .win_text_search import WinTextSearch
-
-
-class SearchWidBaseSvg(QSvgWidget):
-	clicked_ = pyqtSignal()
-	icon_path = None
-
-	def __init__(self, parent):
-		super().__init__(str(self.icon_path), parent)
-		self.setFixedSize(13, 13)
-		self.setCursor(Qt.CursorShape.PointingHandCursor)
-		self.hide()
-
-	def mouseReleaseEvent(self, a0):
-		if a0.button() == Qt.MouseButton.LeftButton:
-			self.clicked_.emit()
-		return super().mouseReleaseEvent(a0)
-
-
-class SearchWidClearSvg(SearchWidBaseSvg):
-	icon_path = Static.GRAY_ICONS / "cancel_solid.svg"
-
-
-class SearchWidTextSearchSvg(SearchWidBaseSvg):
-	icon_path = Static.GRAY_ICONS / "text_edit.svg" 
 
 
 class SearchWidLineEdit(ULineEdit):
@@ -51,9 +27,11 @@ class SearchWidLineEdit(ULineEdit):
 		self.textChanged.connect(self.create_search)
 		self.cleared.connect(self.clear_search)
 
-		# Кнопка текстового поиска (левая)
-		self.left_btn = SearchWidTextSearchSvg(self)
-		self.left_btn.clicked_.connect(self.open_win_text_search)
+		self.left_btn = QSvgWidget(str(Static.GRAY_ICONS / "text_edit.svg"))
+		self.left_btn.setParent(self)
+		self.left_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+		self.left_btn.setFixedSize(13, 13)
+		self.left_btn.mouseReleaseEvent = lambda e: self.open_win_text_search()
 		self.left_btn.show()
 
 		self.update_buttons_position()
