@@ -11,7 +11,7 @@ from PyQt6.QtGui import QAction, QContextMenuEvent, QIcon, QImage, QPixmap
 from PyQt6.QtSvgWidgets import QSvgWidget
 from PyQt6.QtWidgets import (QApplication, QHBoxLayout, QLineEdit, QSizePolicy,
                              QSpacerItem, QSplitter, QTableWidgetItem,
-                             QVBoxLayout)
+                             QVBoxLayout, QGridLayout)
 
 from cfg import Dynamic, JsonData, Static, Themes
 from system.icon_cache import gray, refresh, register
@@ -37,6 +37,13 @@ def restart_app():
 	ProcessWorker.stop_all()
 	os.execl(sys.executable, sys.executable, *sys.argv)
 	QApplication.exit(0)
+
+
+def show_files_cmd(*args):
+	try:
+		subprocess.Popen(["open", Static.APP_DATA_DIR])
+	except Exception as e:
+		print(e)
 
 
 class CancelChangesWin(ConfirmWin):
@@ -212,76 +219,85 @@ class SizesWin(UMainWindow):
 		super().__init__(parent)
 		self.set_always_on_top()
 		self.set_close_only()
-		self.setWindowTitle(Lng.data_size)
+		self.setWindowTitle(Static.APP_NAME)
 		self.resize(500, 330)
 		self.central_layout.setSpacing(10)
 
 		total_size = Utils.get_f_size(sum(
 			item.size for item in size_items
 		))
-		first_row = TransparentLabel(f"{Lng.data_size}: {total_size}")
-		self.central_layout.addWidget(first_row)
 
-		total = sum(item.total_images for item in size_items)
-		sec_row = TransparentLabel(f"{Lng.images}: {total}")
-		self.central_layout.addWidget(sec_row)
+		bg = DarkGroupBox()
+		self.central_layout.addWidget(bg)
+		bg_lay = QVBoxLayout(bg)
+		bg_lay.setSpacing(5)
+		bg_lay.setContentsMargins(5, 5, 5, 5)
+
+		title = TitleWidget(
+			title=Lng.data_storage_title,
+			descr=Lng.data_storage_descr,
+			sep=True
+		)
+		bg_lay.addWidget(title)
+		title.set_margins(5, 0, 5, 0)
+
+		descr = TransparentLabel(f"{Lng.data_size}: {total_size}")
+		descr.setContentsMargins(5, 0, 5, 0)
+		bg_lay.addWidget(descr)
+
+		bg_lay.addSpacing(5)
+
+		grid_widget = LightGroupBox()
+		grid = QGridLayout(grid_widget)
+		grid.setContentsMargins(5, 5, 5, 5)
+		grid.setHorizontalSpacing(12)
+		grid.setVerticalSpacing(6)
 
 		headers = [
 			Lng.folder,
 			Lng.file_size,
 			Lng.images
 		]
-		self.table = UTableWidget()
-		self.table.horizontalHeader().setHighlightSections(False)
-		self.table.setSortingEnabled(True)
-		self.table.setColumnCount(len(headers))
-		self.table.setHorizontalHeaderLabels(headers)
-		self.table.setRowCount(len(size_items))
-		self.table.verticalHeader().hide()
-		self.table.horizontalHeader().setDefaultAlignment(Qt.AlignmentFlag.AlignVCenter)
-		self.table.setSelectionBehavior(UTableWidget.SelectionBehavior.SelectRows)
-		self.table.horizontalScrollBar().setDisabled(True)
-		self.table.horizontalScrollBar().hide()
 
-		name_width = self.width() // 2
-		other_width = self.width() // 4
-		self.table.setColumnWidth(0, name_width)
-		self.table.setColumnWidth(1, other_width)
-		self.table.setColumnWidth(2, other_width)
+		for col, text in enumerate(headers):
+			label = TransparentLabel(text)
+			label.setStyleSheet("font-weight: bold;")
+			grid.addWidget(label, 0, col)
 
-		self.central_layout.addWidget(self.table)
+		grid.setColumnStretch(0, 1)
 
-		self.populate_table(size_items)
-		self.setFocus()
-
-	def populate_table(self, size_items: list[HashDirSizeItem]):
-		item_flags = Qt.ItemFlag.ItemIsSelectable | Qt.ItemFlag.ItemIsEnabled
-		v_center = Qt.AlignmentFlag.AlignVCenter
-
-		for row, item in enumerate(size_items):
-			folder_item = QTableWidgetItem(item.mf.mf_alias)
-			folder_item.setFlags(
-				Qt.ItemFlag.ItemIsSelectable|Qt.ItemFlag.ItemIsEnabled
-			)
-			folder_item.setTextAlignment(
-				Qt.AlignmentFlag.AlignLeft | v_center
+		for row, item in enumerate(size_items, 1):
+			values = (
+				item.mf.mf_alias,
+				Utils.get_f_size(item.size),
+				str(item.total_images)
 			)
 
-			size_item = QTableWidgetItem(Utils.get_f_size(item.size))
-			size_item.setFlags(item_flags)
-			size_item.setTextAlignment(
-				Qt.AlignmentFlag.AlignLeft | v_center
-			)
+			for col, value in enumerate(values):
+				label = TransparentLabel(value)
+				grid.addWidget(label, row, col)
 
-			total_item = QTableWidgetItem(str(item.total_images))
-			total_item.setFlags(item_flags)
-			total_item.setTextAlignment(
-				Qt.AlignmentFlag.AlignLeft | v_center
-			)
+		bg_lay.addWidget(grid_widget)
 
-			self.table.setItem(row, 0, folder_item)
-			self.table.setItem(row, 1, size_item)
-			self.table.setItem(row, 2, total_item)
+		btn_wid = TransparentWidget()
+		self.central_layout.addWidget(btn_wid)
+		btn_lay = QHBoxLayout(btn_wid)
+		btn_lay.setContentsMargins(0, 0, 0, 0)
+		btn_lay.setSpacing(5)
+
+		btn_lay.addStretch()
+
+		show_btn = UPushButton(Lng.reveal_in_finder)
+		show_btn.clicked.connect(show_files_cmd)
+		btn_lay.addWidget(show_btn)
+
+		close_btn = ActiveButton(Lng.close)
+		close_btn.clicked.connect(self.deleteLater)
+		btn_lay.addWidget(close_btn)
+
+
+		self.setFixedWidth(490)
+		self.set_fixed_height_wraps()
 
 	def keyPressEvent(self, a0):
 		if a0.key() == Qt.Key.Key_Escape:
@@ -305,7 +321,7 @@ class NonRebootableSettings(LightGroupBox):
 		main_layout.addWidget(USep())
 
 		show_files_wid = RowArrowWidget(Lng.show_system_files, Static.COLOR_ICONS / "finder.svg")
-		show_files_wid.clicked.connect(self.show_files_cmd)
+		show_files_wid.clicked.connect(show_files_cmd)
 		main_layout.addWidget(show_files_wid)
 
 		main_layout.addWidget(USep())
@@ -339,12 +355,6 @@ class NonRebootableSettings(LightGroupBox):
 		self.hashdir_size = HashDirSize()
 		self.hashdir_size.sigs.finished_.connect(on_finish)
 		UThreadPool.start(self.hashdir_size)
-
-	def show_files_cmd(self, *args):
-		try:
-			subprocess.Popen(["open", Static.APP_DATA_DIR])
-		except Exception as e:
-			print(e)
 
 
 class ThemeBtn(TransparentFrame):

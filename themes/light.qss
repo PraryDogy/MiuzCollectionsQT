@@ -796,52 +796,6 @@ CalendarBigDate {
 }
 
 
-/* =====================================================================
-   ТАБЛИЦЫ
-   ===================================================================== */
-
-UTableWidget {
-    background: #ffffff;
-    border: 1px solid #d5dde6;
-    border-radius: 8px;
-    color: #1f2933;
-    gridline-color: #e3e9ef;
-    padding: 2px 2px 2px 2px;
-    selection-background-color: #e3ebf4;
-    selection-color: #1f2933;
-}
-
-UTableWidget QTableCornerButton::section {
-    background: #f1f4f7;
-    border: none;
-    border-bottom: 1px solid #d5dde6;
-    border-right: 1px solid #d5dde6;
-}
-
-UTableWidget QHeaderView::section {
-    background: #f1f4f7;
-    color: #5b6775;
-    border: none;
-    border-bottom: 1px solid #d5dde6;
-    padding: 5px 8px 5px 8px;
-    font-size: 11px;
-    font-weight: normal;
-}
-
-UTableWidget::item {
-    background: transparent;
-    border: none;
-    color: #1f2933;
-    padding: 4px 8px 4px 8px;
-}
-
-UTableWidget::item:selected,
-UTableWidget::item:selected:!active {
-    background: #e3ebf4;
-    color: #1f2933;
-}
-
-
 ServerList {
     background: #ffffff;
     border: 1px solid #c8d2dd;

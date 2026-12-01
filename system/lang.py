@@ -154,7 +154,7 @@ class Lng:
 	show_digits = ("Показать нумерацию", "Show numbering")
 	expand_all = ("Развернуть всё", "Expand All")
 	collapse_all = ("Свернуть всё", "Collapse All")
-	data_size = ("Размер данных", "Data size")
+	data_size = ("Общий объем данных", "Total data size")
 	calculating = ("Вычисление", "Calculating")
 	repair_errors = (
 		"Исправить ошибки",
@@ -797,4 +797,12 @@ class Lng:
 	catalog_removed = (
 		"Каталог \"{mf_alias}\" удалён.",   # ru
 		"Catalog \"{mf_alias}\" removed.",  # en
+	)
+	data_storage_title = (
+		"Использование дискового пространства",
+		"Disk Space Usage"
+	)
+	data_storage_descr = (
+		"Размер каталогов с индексированными изображениями.",
+		"Size of directories containing indexed images."
 	)
