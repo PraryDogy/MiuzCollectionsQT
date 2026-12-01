@@ -249,6 +249,9 @@ class SizesWin(UMainWindow):
 		bg_lay.addSpacing(5)
 
 		grid_widget = LightGroupBox()
+		grid_widget.setSizePolicy(
+			QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding,
+		)
 		grid = QGridLayout(grid_widget)
 		grid.setContentsMargins(5, 5, 5, 5)
 		grid.setHorizontalSpacing(12)
@@ -298,7 +301,8 @@ class SizesWin(UMainWindow):
 
 		self.setFixedWidth(410)
 		self.set_fixed_height_wraps()
-		self.adjustSize()
+		if len(size_items) <= 2:
+			self.setFixedHeight(300)
 
 	def keyPressEvent(self, a0):
 		if a0.key() == Qt.Key.Key_Escape:
