@@ -1039,7 +1039,7 @@ class WinSettings(UMainWindow):
 	restart_scaner = pyqtSignal()
 	mf_created = pyqtSignal(object)   # главному окну: каталог создан
 	WIDTH = 700
-	HEIGHT = 650
+	HEIGHT = 570
 
 	def __init__(self):
 		super().__init__()
