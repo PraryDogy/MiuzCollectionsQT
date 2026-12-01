@@ -504,7 +504,9 @@ class WinMain(UMainWindow):
 
 	def open_new_mf_win(self):
 		self.new_mf_win = NewMfWin()
-		self.new_mf_win.created.connect(self.on_mf_created)
+		self.new_mf_win.created.connect(
+			lambda mf: self.on_mf_created(mf, show_alert=True)
+		)
 		self.new_mf_win.center_to_parent(self)
 		self.new_mf_win.show()
 
@@ -514,7 +516,9 @@ class WinMain(UMainWindow):
 		self.settings_win.mf_removed.connect(self.on_mf_removed)
 		self.settings_win.repair_done.connect(self.on_repair_done)
 		self.settings_win.restart_scaner.connect(self.restart_scaner_task)
-		self.settings_win.mf_created.connect(self.on_mf_created)
+		self.settings_win.mf_created.connect(
+			lambda mf: self.on_mf_created(mf, show_alert=False)
+		)
 		self.settings_win.center_to_parent(self.window())
 		self.settings_win.show()
 
@@ -525,13 +529,21 @@ class WinMain(UMainWindow):
 		self.on_mf_clicked(Mf.current_mf)
 		self.restart_scaner_task()
 
-	def on_mf_created(self, mf: Mf):
+	def on_mf_created(self, mf: Mf, show_alert: bool = True):
 		"""Каталог создан: переключаемся на него, обновляем меню и запускаем сканер."""
 		self.bar_top.reload_catalog_menu()
 		self.on_mf_clicked(mf)
 		self.restart_scaner_task()
-
 		self.bar_top.catalog_widget.catalog_btn_text(mf.mf_alias)
+
+		if show_alert:
+			self.allert = AllertWin(
+				text=Lng.mf_created.format(mf_alias=mf.mf_alias),
+				confirm_btn="blue",
+				icon="blue",
+			)
+			self.allert.center_to_parent(self)
+			self.allert.show()
 
 	def on_repair_done(self, clean_type: str):
 		self.close_all_windows_except_main()
