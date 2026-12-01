@@ -700,8 +700,8 @@ class Lng:
 		"Ignore list updated. Please wait while the images are indexed."
 	)
 	mf_created = (
-		"Каталог создан. Пожалуйста, подождите, пока изображения будут проиндексированы.",
-		"Catalog created. Please wait while the images are indexed."
+		"Каталог \"{mf_alias}\" создан. Пожалуйста, подождите, пока изображения будут проиндексированы.",
+		"Catalog \"{mf_alias}\" created. Please wait while the images are indexed."
 	)
 	catalog_path_descr = (
 		"Если каталог с изображениями был перемещен, переименован или диск с каталогом был отключен, нажмите, чтобы найти каталог.",
@@ -795,6 +795,6 @@ class Lng:
 	)
 
 	catalog_removed = (
-		"Каталог удалён.",   # ru
-		"Catalog removed.",  # en
+		"Каталог \"{mf_alias}\" удалён.",   # ru
+		"Catalog \"{mf_alias}\" removed.",  # en
 	)

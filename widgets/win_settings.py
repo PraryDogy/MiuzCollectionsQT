@@ -1114,13 +1114,17 @@ class WinSettings(UMainWindow):
 		self.left_menu.setCurrentRow(row)
 		self._switch_page(row)
 
-		self.allert = AllertWin(Lng.mf_created, "blue", "blue")
+		self.allert = AllertWin(
+			Lng.mf_created.format(mf_alias=mf.mf_alias),
+			"blue",
+			"blue"
+		)
 		self.allert.center_to_parent(self)
 		self.allert.show()
 
 		self.mf_created.emit(mf)
 
-	def _on_mf_removed(self):
+	def _on_mf_removed(self, mf: Mf):
 		# удаление уже записано в БД и JSON, несохранённых правок от него не осталось
 		self.has_unsaved = False
 		self.save_widget.hide_warning()
@@ -1130,7 +1134,11 @@ class WinSettings(UMainWindow):
 		self.left_menu.setCurrentRow(row)
 		self._switch_page(row)
 
-		self.allert = AllertWin(Lng.catalog_removed, "blue", "blue")
+		self.allert = AllertWin(
+			Lng.catalog_removed.format(mf_alias=mf.mf_alias),
+			"blue",
+			"blue"
+		)
 		self.allert.center_to_parent(self)
 		self.allert.show()
 
@@ -1146,7 +1154,7 @@ class WinSettings(UMainWindow):
 			r_wid.saved.connect(self._on_page_saved)
 		else:
 			r_wid = MfSettings(mf)
-			r_wid.mf_removed.connect(self._on_mf_removed)
+			r_wid.mf_removed.connect(lambda: self._on_mf_removed(mf))
 			r_wid.repair_done.connect(self._on_repair_done)
 			r_wid.restart_scaner.connect(self.restart_scaner.emit)
 			r_wid.saved.connect(self._on_page_saved)
