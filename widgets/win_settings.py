@@ -917,7 +917,7 @@ class MfSettings(DarkGroupBox):
 		main_lay.setSpacing(10)
 		self.main_lay = main_lay
 
-		title = f"{Lng.settings} {self.mf.mf_alias}"
+		title = f"{Lng.settings} \"{self.mf.mf_alias}\""
 		self.title_label = TitleWidget(title=title, sep=False)
 		self.title_label.set_margins(2, 0, 2, 0)
 		self.main_lay.addWidget(self.title_label)
