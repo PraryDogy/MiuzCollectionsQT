@@ -107,7 +107,7 @@ class WinCalendar(UMainWindow):
 	svg_circle_size = (27, 27)
 
 	# Теперь принимаем date, который может быть невалидным или None
-	def __init__(self, date=None):
+	def __init__(self, date: QDate=None):
 		super().__init__()
 		self.readable_date = ReadableDateItem(JsonData.lng_index)
 		self.date_now = QDate.currentDate()
