@@ -955,3 +955,8 @@ UpBtn {
     border: 1px solid #2b3947;
     border-radius: 18px;
 }
+
+RefreshTag TransparentLabel{
+    font-size: 20px;
+    font-weight: bold;
+}

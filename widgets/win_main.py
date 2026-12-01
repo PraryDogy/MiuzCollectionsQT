@@ -115,6 +115,15 @@ class ForcedDirsRegistry:
 # =============================================================================
 
 
+class RefreshTag(TagWidget):
+	def __init__(self):
+		super().__init__(text=Lng.update_grid)
+		self.set_qss_style(self.qss_green)
+		self.setMinimumHeight(0)
+		self.setMaximumHeight(500)  # QWIDGETSIZE_MAX
+		self.layout().setContentsMargins(10, 5, 10, 5)
+
+
 class WinMain(UMainWindow):
 	hh = 800
 	ww = 0
@@ -193,8 +202,7 @@ class WinMain(UMainWindow):
 		self.right_layout.setSpacing(0)
 
 		self.new_thumbs = 0
-		self.refresh_tag = TagWidget(Lng.update_grid)
-		self.refresh_tag.set_qss_style(self.refresh_tag.qss_green)
+		self.refresh_tag = RefreshTag()
 		self.refresh_tag.setParent(right_wid)
 		self.refresh_tag.clicked.connect(self.on_refresh_tag)
 		self.refresh_tag.hide()
