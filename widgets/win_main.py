@@ -617,7 +617,6 @@ class WinMain(UMainWindow):
 			self._pending_selection = None
 
 		def finished():
-			print("load st grid finished")
 			self.grid.setFocus()
 			if self._pending_selection is not None:
 				urls, scroll = self._pending_selection, self._pending_scroll
