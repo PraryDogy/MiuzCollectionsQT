@@ -96,14 +96,16 @@ class PathCheckPassed:
 
 @dataclass(frozen=True)
 class ThumbsAdded:
-	mf_alias: str
-	count: int
+    mf_alias: str
+    count: int
+    dirs: frozenset[str]   # rel_path папок, где появились файлы
 
 
 @dataclass(frozen=True)
 class ThumbsRemoved:
-	mf_alias: str
-	count: int
+    mf_alias: str
+    count: int
+    dirs: frozenset[str]   # rel_path папок, откуда удалены файлы
 
 
 class ScanIncomplete(Exception):
@@ -595,7 +597,13 @@ class MfScan:
             if chunk:
                 deleted = self._delete_thumb_records(chunk)
                 if deleted:
-                    self.env.queue.put(ThumbsRemoved(mf_alias=self.mf.mf_alias, count=deleted))
+                    dirs = frozenset(
+                        os.path.dirname(self.mf.create_rel_path(i.abs_img_path))
+                        for i in chunk
+                    )
+                    self.env.queue.put(
+                        ThumbsRemoved(mf_alias=self.mf.mf_alias, count=deleted, dirs=dirs)
+                    )
 
     def _add_thumbs(self, new: list[ImgItem]) -> None:
         for i in range(0, len(new), BATCH_SIZE):
@@ -663,13 +671,12 @@ class MfScan:
                 Thumbs.birth.name: 0,
                 Thumbs.mod.name: img.mod,
                 Thumbs.root.name: os.path.dirname(rel_img_path),
-                Thumbs.name_key.name:Utils.make_name_key(rel_img_path),
+                Thumbs.name_key.name: Utils.make_name_key(rel_img_path),
                 Thumbs.fav.name: 0,
                 Thumbs.mf_alias.name: self.mf.mf_alias,
             })
 
         with self.engine.begin() as conn:
-            # удаляем по тем же путям миниатюр, что и вставляем
             rel_thumb_paths = [r[Thumbs.rel_thumb_path.name] for r in rows]
             thumb_ids = (
                 sqlalchemy.select(Thumbs.id)
@@ -686,11 +693,11 @@ class MfScan:
                 .where(Thumbs.mf_alias == self.mf.mf_alias)
             )
             conn.execute(sqlalchemy.insert(Thumbs.table).values(rows))
-            self.env.queue.put(ThumbsAdded(mf_alias=self.mf.mf_alias, count=len(rows)))
 
-            # print(f"добавлено {len(rows)}")
-            # from time import sleep
-            # sleep(3)
+        dirs = frozenset(os.path.dirname(r[Thumbs.rel_img_path.name]) for r in rows)
+        self.env.queue.put(
+            ThumbsAdded(mf_alias=self.mf.mf_alias, count=len(rows), dirs=dirs)
+        )
 
     # ---------- папки в БД ----------
 
@@ -727,6 +734,8 @@ class MfScan:
 
     def _remove_dir_thumbs(self, dirs: list[DirItem]) -> None:
         total_deleted = 0
+        removed_dirs: set[str] = set()
+
         with self.engine.begin() as conn:
             for d in dirs:
                 prefix = Utils.escape_like(d.rel_path)
@@ -735,6 +744,9 @@ class MfScan:
                     .where(Thumbs.rel_img_path.ilike(f"{prefix}/%", escape="\\"))
                     .where(Thumbs.mf_alias == self.mf.mf_alias)
                 ).scalars().all()
+
+                if thumbs:
+                    removed_dirs.add(d.rel_path)
 
                 for i in range(0, len(thumbs), BATCH_SIZE):
                     if not self.mf.is_root_alive():
@@ -760,7 +772,13 @@ class MfScan:
                         _delete_thumb_file(rel_thumb_path)
 
         if total_deleted:
-            self.env.queue.put(ThumbsRemoved(mf_alias=self.mf.mf_alias, count=total_deleted))
+            self.env.queue.put(
+                ThumbsRemoved(
+                    mf_alias=self.mf.mf_alias,
+                    count=total_deleted,
+                    dirs=frozenset(removed_dirs),
+                )
+            )
 
     def _delete_dir_records(self, dirs: list[DirItem]) -> None:
         if not self.mf.is_root_alive():

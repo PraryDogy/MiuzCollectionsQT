@@ -13,11 +13,11 @@ from system.lang import Lng
 from system.multiprocess import FilesRemover, ProcessWorker, UpdateThumb
 from system.runnable import SetFav, ThumbScale, UThreadPool, Utils
 from system.scaner import (BaseScaner, DirsReady, ForcedScaner, MfScanned,
-                           PathCheckPassed, PathMismatch, ScanerWorker,
-                           ScanProgress, ThumbsAdded, ThumbsRemoved)
+						   PathCheckPassed, PathMismatch, ScanerWorker,
+						   ScanProgress, ThumbsAdded, ThumbsRemoved)
 
 from ._base_widgets import (AllertWin, ConfirmWin, DarkGroupBox, TagWidget,
-                            UMainWindow)
+							UMainWindow)
 from .bar_bottom import BarBottom
 from .bar_macos import BarMacos
 from .bar_top import BarTop
@@ -255,10 +255,10 @@ class WinMain(UMainWindow):
 		tag.raise_()
 
 	def on_thumbs_added(self, data: ThumbsAdded):
-		self._on_thumbs_changed(data.mf_alias, data.count)
+		self._on_thumbs_changed(data.mf_alias, data.count, data.dirs)
 
 	def on_thumbs_removed(self, data: ThumbsRemoved):
-		self._on_thumbs_changed(data.mf_alias, data.count)
+		self._on_thumbs_changed(data.mf_alias, data.count, data.dirs)
 
 	def _user_is_idle(self) -> bool:
 		"""Сетка в начале и ничего не выделено: можно обновить без предупреждения."""
@@ -266,23 +266,13 @@ class WinMain(UMainWindow):
 		nothing_selected = not self.grid.selected_widgets
 		return at_top and nothing_selected
 
-	def _on_thumbs_changed(self, mf_alias: str, count: int):
-
-		# show_update = False
-		# if Dynamic.current_dir == os.sep:
-		# 	show_update = True
-
-		# for i in abs_img_paths:
-		# 	rel_img_path = Mf.current_mf.create_rel_path(abs_path=i)
-		# 	if rel_img_path.startswith(Dynamic.current_dir):
-		# 		show_update = True
-
-		# только для каталога, который открыт в сетке
+	def _on_thumbs_changed(self, mf_alias: str, count: int, dirs: frozenset[str]):
 		if Mf.current_mf is None or Mf.current_mf.mf_alias != mf_alias:
+			return
+		if not self._is_current_view(dirs):
 			return
 
 		if self._user_is_idle():
-			# пользователь ничего не делает: обновляем сетку сразу
 			self.load_st_grid()
 			return
 
@@ -290,6 +280,17 @@ class WinMain(UMainWindow):
 		self.refresh_tag.text_widget.setText(f"{Lng.update_grid} ({self.new_thumbs})")
 		self.refresh_tag.show()
 		self._place_refresh_tag()
+
+	def _is_current_view(self, dirs: frozenset[str]) -> bool:
+		"""Изменения относятся к папке, которую пользователь видит сейчас."""
+		current = Dynamic.current_dir.rstrip(os.sep) or os.sep
+		if current == os.sep:
+			return True  # в корне каталога видны все файлы
+		for d in dirs:
+			d = d.rstrip(os.sep) or os.sep
+			if d == current:
+				return True
+		return False
 
 	def hide_refresh_tag(self):
 		self.new_thumbs = 0
@@ -508,6 +509,7 @@ class WinMain(UMainWindow):
 				QTimer.singleShot(ms, poll_file_remover)
 
 		def start_file_remover():
+			self.grid.hide_removed_thumbs()
 			file_remover.start()
 			QTimer.singleShot(ms, poll_file_remover)
 

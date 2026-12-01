@@ -1066,6 +1066,7 @@ class Grid(UScrollVerticalArea):
 		self.wid_under_mouse = target
 
 	def keyPressEvent(self, event: QKeyEvent | None) -> None:
+
 		def remove_files():
 			self.remove_files.emit(
 				[i.data_item.abs_path for i in self.selected_widgets]
@@ -1195,10 +1196,22 @@ class Grid(UScrollVerticalArea):
 		self._kick_settle()
 		QTimer.singleShot(0, self.position_up_btn)
 
+	def hide_removed_thumbs(self):
+		for i in self.selected_widgets:
+			self.url_to_wid.pop(i.data_item.rel_path)
+			i.deleteLater()
+		self.clear_selected_widgets()
+		self.rearrange()
+
 	def contextMenuEvent(self, a0: QContextMenuEvent | None) -> None:
 		"""Создаёт контекстное меню для пустой области или выбранных виджетов."""
 		self.menu_ = UMenu(parent=self)
 		clicked_wid = self.get_clicked_widget(a0)
+
+		def remove_files():
+			self.remove_files.emit(
+				[i.data_item.abs_path for i in self.selected_widgets]
+			)
 
 		def menu_empty():
 			self.clear_selected_widgets()
@@ -1332,7 +1345,7 @@ class Grid(UScrollVerticalArea):
 
 			act = RemoveFiles(self.menu_, len(self._sel))
 			act.triggered.connect(
-				lambda: self.remove_files.emit(abs_paths)
+				lambda: remove_files()
 			)
 			self.menu_.addAction(act)
 
