@@ -1325,7 +1325,7 @@ class ChoosePathWidget(TransparentFrame):
 
 		# полоска статуса слева, цвет задаётся через QSS по свойству state
 		self.accent = TransparentFrame()
-		self.accent.setFixedWidth(3)
+		self.accent.setFixedWidth(8)
 		self.accent.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Expanding)
 		self.accent.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
 		lay.addWidget(self.accent)
