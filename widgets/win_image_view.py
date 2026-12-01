@@ -9,7 +9,7 @@ from PyQt6.QtGui import (QAction, QContextMenuEvent, QCursor, QImage,
 from PyQt6.QtSvgWidgets import QSvgWidget
 from PyQt6.QtWidgets import (QApplication, QGraphicsOpacityEffect,
                              QGraphicsPixmapItem, QGraphicsScene,
-                             QGraphicsView)
+                             QGraphicsView, QVBoxLayout)
 from typing_extensions import Literal
 
 from cfg import Static
@@ -19,7 +19,7 @@ from system.lang import Lng
 from system.multiprocess import ProcessWorker, ImageArrayItemLoader
 from system.runnable import ImgArrayQImage, UThreadPool
 
-from ._base_widgets import UMainWindow, UMenu
+from ._base_widgets import UMainWindow, UMenu, TransparentFrame, TransparentWidget
 from .actions import CopyPath, RevealInFinder, Save, SetFav, WinInfoAction
 
 
@@ -122,21 +122,26 @@ class WinImgViewGraphics(QGraphicsView):
 			self.fitInView(self.pixmap_item, Qt.AspectRatioMode.KeepAspectRatio)
 
 
-class ImgViewSvg(QSvgWidget):
+class ImgViewSvg(TransparentWidget):
 	clicked = pyqtSignal()
 
-	def __init__(self):
-		super().__init__()
+	def __init__(self, width: int, height: int, parent=None):
+		super().__init__(parent)
+		self.setFixedSize(width, height)
+		self.setStyleSheet("background: transparent; border: none;")
 		self.setCursor(Qt.CursorShape.PointingHandCursor)
 
+		lay = QVBoxLayout(self)
+		lay.setContentsMargins(0, 0, 0, 0)
+
+		self.svg = QSvgWidget()
+		self.svg.setFixedSize(width, height)
+		self.svg.setStyleSheet("background: transparent; border: none;")
+		self.svg.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
+		lay.addWidget(self.svg)
+
 	def load(self, file_path: str):
-		super().load(file_path)
-		renderer = self.renderer()
-		if renderer and renderer.isValid():
-			orig_size = renderer.defaultSize()
-			aspect_ratio = orig_size.width() / orig_size.height()
-			calculated_width = int(50 * aspect_ratio)
-			self.setFixedSize(calculated_width, 50)
+		self.svg.load(file_path)
 
 	def mouseReleaseEvent(self, a0: QMouseEvent):
 		if a0.button() == Qt.MouseButton.LeftButton:
@@ -150,10 +155,9 @@ class ZoomWidget(ImgViewSvg):
 	zoom_out = pyqtSignal()
 	zoom_fit = pyqtSignal()
 
-	def __init__(self):
-		super().__init__()
+	def __init__(self, parent=None):
+		super().__init__(230, 50, parent)
 		self.load(str(Static.COLOR_ICONS / "zoom_buttons.svg"))
-		self.setCursor(Qt.CursorShape.PointingHandCursor)
 		self.zone_width = self.width() / 4
 		self.start_pos = None
 		self.is_move = False
@@ -167,7 +171,7 @@ class ZoomWidget(ImgViewSvg):
 		if not self.start_pos:
 			return
 		dx = e.pos().x() - self.start_pos.x()
-		if abs(dx) > 30:  # горизонтальное движение
+		if abs(dx) > 30:
 			self.is_move = True
 			self.setCursor(Qt.CursorShape.SizeHorCursor)
 			if dx > 0:
@@ -177,12 +181,11 @@ class ZoomWidget(ImgViewSvg):
 			self.start_pos = e.pos()
 		super().mouseMoveEvent(e)
 
-
 	def mouseReleaseEvent(self, a0: QMouseEvent):
-		self.setCursor(Qt.CursorShape.ArrowCursor)
+		self.setCursor(Qt.CursorShape.PointingHandCursor)
 		if self.is_move:
 			self.is_move = False
-			return  # не считаем клик, если двигали мышь
+			return
 
 		zone_index = int(a0.pos().x() // self.zone_width)
 		if zone_index == 0:
@@ -197,14 +200,14 @@ class ZoomWidget(ImgViewSvg):
 
 
 class PrevButton(ImgViewSvg):
-	def __init__(self) -> None:
-		super().__init__()
+	def __init__(self, parent=None):
+		super().__init__(50, 50, parent)
 		self.load(str(Static.COLOR_ICONS / "arrow_left.svg"))
 
 
 class NextButton(ImgViewSvg):
-	def __init__(self) -> None:
-		super().__init__()
+	def __init__(self, parent=None):
+		super().__init__(50, 50, parent)
 		self.load(str(Static.COLOR_ICONS / "arrow_right.svg"))
 
 
@@ -233,7 +236,7 @@ class WinImageView(UMainWindow):
 		self.installEventFilter(self)
 
 		# self.central_layout.setContentsMargins(0, 0, 0, 0)
-		self.setStyleSheet("background: black;")
+		self.setStyleSheet("""background: black;""")
 
 		self.mouse_move_timer = QTimer(self)
 		self.mouse_move_timer.setSingleShot(True)
@@ -244,15 +247,13 @@ class WinImageView(UMainWindow):
 		self.img_wid = WinImgViewGraphics(pixmap)
 		self.central_layout.addWidget(self.img_wid)
 
-		self.prev_image_btn = PrevButton()
-		self.prev_image_btn.setParent(self)
+		self.prev_image_btn = PrevButton(self)
 		self.prev_image_btn.clicked.connect(lambda: self.switch_image(-1))
 
-		self.next_image_btn = NextButton()
-		self.next_image_btn.setParent(self)
+		self.next_image_btn = NextButton(self)
 		self.next_image_btn.clicked.connect(lambda: self.switch_image(1))
 
-		self.zoom_btns = ZoomWidget()
+		self.zoom_btns = ZoomWidget(self)
 		self.zoom_btns.setParent(self)
 		self.zoom_btns.zoom_in.connect(lambda: self.zoom_cmd("in"))
 		self.zoom_btns.zoom_out.connect(lambda: self.zoom_cmd("out"))
