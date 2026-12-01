@@ -100,6 +100,12 @@ class ThumbsAdded:
 	count: int
 
 
+@dataclass(frozen=True)
+class ThumbsRemoved:
+	mf_alias: str
+	count: int
+
+
 class ScanIncomplete(Exception):
     """Сбор данных прерван: корень недоступен, результат неполный и не должен использоваться."""
 
@@ -587,7 +593,9 @@ class MfScan:
                     chunk.append(img)
 
             if chunk:
-                self._delete_thumb_records(chunk)
+                deleted = self._delete_thumb_records(chunk)
+                if deleted:
+                    self.env.queue.put(ThumbsRemoved(mf_alias=self.mf.mf_alias, count=deleted))
 
     def _add_thumbs(self, new: list[ImgItem]) -> None:
         for i in range(0, len(new), BATCH_SIZE):
@@ -617,9 +625,10 @@ class MfScan:
         if Utils.write_thumbnail(thumbnail, thumb_path) is None:
             Utils.write_thumbnail(Utils.get_broken_thumbnail(), thumb_path)
 
-    def _delete_thumb_records(self, chunk: list[ImgItem]) -> None:
-        if chunk:
-            self.changed = True
+    def _delete_thumb_records(self, chunk: list[ImgItem]) -> int:
+        if not chunk:
+            return 0
+        self.changed = True
         rel_thumb_paths = [i.rel_thumb_path for i in chunk]
         with self.engine.begin() as conn:
             thumb_ids = (
@@ -631,11 +640,13 @@ class MfScan:
                 sqlalchemy.delete(Properties.table)
                 .where(Properties.thumb_id.in_(thumb_ids))
             )
-            conn.execute(
+            result = conn.execute(
                 sqlalchemy.delete(Thumbs.table)
                 .where(Thumbs.rel_thumb_path.in_(rel_thumb_paths))
                 .where(Thumbs.mf_alias == self.mf.mf_alias)
             )
+            deleted = result.rowcount
+        return deleted
 
     def _upsert_thumb_records(self, chunk: list[ImgItem]) -> None:
         if chunk:
@@ -715,7 +726,7 @@ class MfScan:
         self._delete_dir_records(dirs)
 
     def _remove_dir_thumbs(self, dirs: list[DirItem]) -> None:
-        """Удаляет миниатюры удалённых папок и их записи в Thumbs пакетами."""
+        total_deleted = 0
         with self.engine.begin() as conn:
             for d in dirs:
                 prefix = Utils.escape_like(d.rel_path)
@@ -728,7 +739,7 @@ class MfScan:
                 for i in range(0, len(thumbs), BATCH_SIZE):
                     if not self.mf.is_root_alive():
                         print("root lost, stop removing thumbs", self.mf.mf_alias)
-                        return
+                        break
                     chunk = thumbs[i:i + BATCH_SIZE]
                     thumb_ids = (
                         sqlalchemy.select(Thumbs.id)
@@ -739,13 +750,17 @@ class MfScan:
                         sqlalchemy.delete(Properties.table)
                         .where(Properties.thumb_id.in_(thumb_ids))
                     )
-                    conn.execute(
+                    result = conn.execute(
                         sqlalchemy.delete(Thumbs.table)
                         .where(Thumbs.rel_thumb_path.in_(chunk))
                         .where(Thumbs.mf_alias == self.mf.mf_alias)
                     )
+                    total_deleted += result.rowcount
                     for rel_thumb_path in chunk:
                         _delete_thumb_file(rel_thumb_path)
+
+        if total_deleted:
+            self.env.queue.put(ThumbsRemoved(mf_alias=self.mf.mf_alias, count=total_deleted))
 
     def _delete_dir_records(self, dirs: list[DirItem]) -> None:
         if not self.mf.is_root_alive():

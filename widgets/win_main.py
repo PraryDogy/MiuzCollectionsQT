@@ -14,7 +14,7 @@ from system.multiprocess import FilesRemover, ProcessWorker, UpdateThumb
 from system.runnable import SetFav, ThumbScale, UThreadPool, Utils
 from system.scaner import (BaseScaner, DirsReady, ForcedScaner, MfScanned,
                            PathCheckPassed, PathMismatch, ScanerWorker,
-                           ScanProgress, ThumbsAdded)
+                           ScanProgress, ThumbsAdded, ThumbsRemoved)
 
 from ._base_widgets import (AllertWin, ConfirmWin, DarkGroupBox, TagWidget,
                             UMainWindow)
@@ -39,7 +39,7 @@ from .win_upload import UploadWin
 # =============================================================================
 
 SUPPORTED_EXT_LOWER = tuple(ext.lower() for ext in ImageReader.ext_all)
-REFRESH_STEP = 10   # сколько новых фото ждём перед показом кнопки
+REFRESH_STEP = 1   # сколько новых фото ждём перед показом кнопки
 
 def destination_dir(mf_current_path: str, current_dir: str) -> str:
 	"""Каталог, куда вставляются файлы из буфера."""
@@ -255,12 +255,32 @@ class WinMain(UMainWindow):
 		tag.raise_()
 
 	def on_thumbs_added(self, data: ThumbsAdded):
-		if Mf.current_mf is None or Mf.current_mf.mf_alias != data.mf_alias:
+		self._on_thumbs_changed(data.mf_alias, data.count)
+
+	def on_thumbs_removed(self, data: ThumbsRemoved):
+		print(data)
+		self._on_thumbs_changed(data.mf_alias, data.count)
+
+	def _user_is_idle(self) -> bool:
+		"""Сетка в начале и ничего не выделено: можно обновить без предупреждения."""
+		at_top = self.grid.verticalScrollBar().value() == 0
+		nothing_selected = not self.grid.selected_widgets
+		return at_top and nothing_selected
+
+	def _on_thumbs_changed(self, mf_alias: str, count: int):
+		# только для каталога, который открыт в сетке
+		if Mf.current_mf is None or Mf.current_mf.mf_alias != mf_alias:
 			return
-		self.new_thumbs += data.count
-		if self.new_thumbs >= REFRESH_STEP:
-			self.refresh_tag.show()
-			self._place_refresh_tag()
+
+		if self._user_is_idle():
+			# пользователь ничего не делает: обновляем сетку сразу
+			self.load_st_grid()
+			return
+
+		self.new_thumbs += count
+		self.refresh_tag.text_widget.setText(f"{Lng.update_grid} ({self.new_thumbs})")
+		self.refresh_tag.show()
+		self._place_refresh_tag()
 
 	def hide_refresh_tag(self):
 		self.new_thumbs = 0
@@ -756,40 +776,29 @@ class WinMain(UMainWindow):
 				self.on_path_check_passed(data)
 			elif isinstance(data, DirsReady):
 				self.on_dirs_ready(data)
-			elif isinstance(data, MfScanned):
-				self.on_mf_scanned(data)
 			elif isinstance(data, ScanProgress):
 				progress.show_status(data)
 			elif isinstance(data, ThumbsAdded):
 				self.on_thumbs_added(data)
+			elif isinstance(data, ThumbsRemoved):
+				self.on_thumbs_removed(data)
 
 		if not alive:
 			self.scaner_task.terminate_join()
 			progress.show_timer()
-			new_db_time = int(os.stat(Static.DB_FILE).st_mtime)
-			if db_changed(self.db_mtime, new_db_time) or self.stop_list_changed:
-				if hasattr(self, "grid_refresh_timer"):
-					self.grid_refresh_timer.stop()  # финальная перерисовка заменяет отложенную
+
+			# сетка не перерисовывается: новые фото показывает кнопка refresh
+			# исключение — стоп-лист, его изменил пользователь в левом меню
+			if self.stop_list_changed:
 				self.load_st_grid()
-				self.left_menu.init_ui()
 				self.stop_list_changed = False
+			self.left_menu.init_ui()
+
 			# во время сканирования могли добавиться точечные задачи: запускаем их
 			if self.forced_scaner_dirs:
 				self.start_scaner_task()
 		else:
 			self.scaner_poll_timer.start(ms)
-
-	def on_mf_scanned(self, data: MfScanned):
-		return
-		"""Каталог записал изменения в БД: обновляем сетку, если он текущий."""
-		if Mf.current_mf is None or Mf.current_mf.mf_alias != data.mf_alias:
-			return
-		if not hasattr(self, "grid_refresh_timer"):
-			self.grid_refresh_timer = QTimer(self)
-			self.grid_refresh_timer.setSingleShot(True)
-			self.grid_refresh_timer.timeout.connect(self.load_st_grid)
-		# серия сообщений подряд даёт одну перерисовку через 1.5 с
-		self.grid_refresh_timer.start(1500)
 
 	def on_dirs_ready(self, data: DirsReady):
 		"""Папки записаны в Dirs: перестраиваем дерево, сетку не трогаем."""
