@@ -3,24 +3,24 @@ import re
 
 from PyQt6.QtCore import (QMimeData, QPoint, QRect, QSize, Qt, QTimer, QUrl,
                           pyqtSignal)
-from PyQt6.QtGui import (QAction, QColor, QContextMenuEvent, QDrag,
-                         QFont, QFontMetrics, QIcon, QImage, QKeyEvent,
-                         QMouseEvent, QPainter, QPixmap, QResizeEvent)
+from PyQt6.QtGui import (QAction, QColor, QContextMenuEvent, QDrag, QFont,
+                         QFontMetrics, QIcon, QImage, QKeyEvent, QMouseEvent,
+                         QPainter, QPixmap, QResizeEvent)
 from PyQt6.QtSvgWidgets import QSvgWidget
 from PyQt6.QtWidgets import (QApplication, QGridLayout, QHBoxLayout,
                              QRubberBand, QVBoxLayout)
 
 from cfg import Dynamic, JsonData, Static
-from system.icon_cache import gray
+from system.icon_cache import gray, register
 from system.items import DataItem, Mf
 from system.lang import Lng
 from system.runnable import (AppsScanner, SmoothSignals, SmoothThumbsTask,
-                          ThumbnailsLoader, UThreadPool)
+                             ThumbnailsLoader, UThreadPool)
 from system.utils import Utils
-from system.icon_cache import register
-from ._base_widgets import (FlowLayout, TransparentFrame,
+
+from ._base_widgets import (FlowLayout, SvgBg, TagWidget, TransparentFrame,
                             TransparentLabel, TransparentWidget, UMenu,
-                            UPushButton, UScrollVerticalArea, USep, TagWidget)
+                            UPushButton, UScrollVerticalArea, USep)
 from .actions import (CollageAction, CopyFiles, CopyPath, GoToThumbnail,
                       OpenInView, PasteFiles, RemoveFiles, RevealInFinder,
                       Save, ScanerRestart, SetFav, UpdateThumbAction,
@@ -308,46 +308,104 @@ class SquareThumb(Thumb):
 		pass
 
 
-class UpBtnLabel(TransparentLabel):
-	def __init__(self):
-		super().__init__()
-		self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
-		self.setFixedSize(36, 36)
+# class UpBtnLabel(TransparentLabel):
+# 	def __init__(self):
+# 		super().__init__()
+# 		self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
+# 		self.setFixedSize(36, 36)
 
 
-class UpBtn(TransparentWidget):
+# class UpBtn(TransparentWidget):
+# 	scroll_to_top = pyqtSignal()
+
+# 	def __init__(self, parent: TransparentWidget | None = None):
+# 		super().__init__(parent)
+# 		self.setCursor(Qt.CursorShape.PointingHandCursor)
+# 		self.setFixedSize(36, 36)
+
+# 		# 1. Отдельный класс подложки
+# 		self.label = UpBtnLabel()
+
+# 		# 2. Фиксированная SVG-иконка
+# 		self.svg_widget = QSvgWidget(str(gray("arrow_up.svg")), self)
+# 		self.svg_widget.setFixedSize(20, 20)
+# 		self.svg_widget.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
+
+# 		register(self.svg_widget, "arrow_up.svg")
+
+# 		# 3. Наслоение через сетку
+# 		layout = QGridLayout(self)
+# 		layout.setContentsMargins(0, 0, 0, 0)
+# 		layout.setSpacing(0)
+# 		layout.addWidget(self.label, 0, 0)
+# 		layout.addWidget(self.svg_widget, 0, 0, Qt.AlignmentFlag.AlignCenter)
+
+# 		# Гарантируем, что подложка всегда строго под SVG
+# 		self.label.stackUnder(self.svg_widget)
+
+# 	def mouseReleaseEvent(self, ev: QMouseEvent | None) -> None:
+# 		if ev and ev.button() == Qt.MouseButton.LeftButton:
+# 			if self.rect().contains(ev.pos()):
+# 				self.scroll_to_top.emit()
+# 		super().mouseReleaseEvent(ev)
+
+
+class UpBtn(QSvgWidget):
 	scroll_to_top = pyqtSignal()
 
-	def __init__(self, parent: TransparentWidget | None = None):
+	def __init__(self, parent):
+		super().__init__(str(Static.COLOR_ICONS / "arrow_up.svg"), parent)
+		self.setCursor(Qt.CursorShape.PointingHandCursor)
+
+	def mouseReleaseEvent(self, event):
+		if event.button() == Qt.MouseButton.LeftButton:
+			self.scroll_to_top.emit()
+		return super().mouseReleaseEvent(event)
+
+
+class UpBtn(TransparentLabel):
+	scroll_to_top = pyqtSignal()
+
+	def __init__(self, parent):
+		super().__init__("", parent)
+		qimage = QImage(str(Static.GRAY_ICONS / "arrow_up.svg"))
+		qimage_scaled = Utils.scale_qimage_dpr(qimage, 50)
+		self.setPixmap(QPixmap.fromImage(qimage_scaled))
+		self.setCursor(Qt.CursorShape.PointingHandCursor)
+
+	def mouseReleaseEvent(self, event):
+		if event.button() == Qt.MouseButton.LeftButton:
+			self.scroll_to_top.emit()
+		return super().mouseReleaseEvent(event)
+
+
+
+class UpBtn(TransparentFrame):
+	scroll_to_top = pyqtSignal()
+
+	def __init__(self, parent=None):
 		super().__init__(parent)
+		self.setObjectName("UpBtn")
+		self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
 		self.setCursor(Qt.CursorShape.PointingHandCursor)
 		self.setFixedSize(36, 36)
 
-		# 1. Отдельный класс подложки
-		self.label = UpBtnLabel()
+		lay = QVBoxLayout(self)
+		lay.setContentsMargins(0, 0, 0, 0)
+		lay.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
-		# 2. Фиксированная SVG-иконка
-		self.svg_widget = QSvgWidget(str(gray("arrow_up.svg")), self)
-		self.svg_widget.setFixedSize(20, 20)
-		self.svg_widget.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
+		self.svg = QSvgWidget(str(gray("arrow_up.svg")))
+		self.svg.setFixedSize(20, 20)
+		# клики проходят сквозь иконку к QLabel
+		self.svg.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
+		lay.addWidget(self.svg)
 
-		register(self.svg_widget, "arrow_up.svg")
+		register(self.svg, "arrow_up.svg")
 
-		# 3. Наслоение через сетку
-		layout = QGridLayout(self)
-		layout.setContentsMargins(0, 0, 0, 0)
-		layout.setSpacing(0)
-		layout.addWidget(self.label, 0, 0)
-		layout.addWidget(self.svg_widget, 0, 0, Qt.AlignmentFlag.AlignCenter)
-
-		# Гарантируем, что подложка всегда строго под SVG
-		self.label.stackUnder(self.svg_widget)
-
-	def mouseReleaseEvent(self, ev: QMouseEvent | None) -> None:
-		if ev and ev.button() == Qt.MouseButton.LeftButton:
-			if self.rect().contains(ev.pos()):
-				self.scroll_to_top.emit()
-		super().mouseReleaseEvent(ev)
+	def mouseReleaseEvent(self, event):
+		if event.button() == Qt.MouseButton.LeftButton:
+			self.scroll_to_top.emit()
+		super().mouseReleaseEvent(event)
 
 
 class GridModeWidget(UPushButton):

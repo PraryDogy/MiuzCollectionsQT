@@ -197,12 +197,6 @@ WinImgSearchDropWidget {
     border-radius: 8px;
 }
 
-UpBtnLabel {
-    background: rgba(40, 54, 69, 255);
-    border: 1px solid #2b3947;
-    border-radius: 18px;
-    color: #c9d1da;
-}
 
 UMainWinOverlay {
     background: rgba(0, 0, 0, 150);
@@ -954,4 +948,10 @@ ThemeBtn[selected="true"] {
 WinTextSearch UTextEdit {
     background: #19232d;
     border: 1px solid #2b3947;
+}
+
+UpBtn {
+    background: rgba(40, 54, 69, 255);
+    border: 1px solid #2b3947;
+    border-radius: 18px;
 }
