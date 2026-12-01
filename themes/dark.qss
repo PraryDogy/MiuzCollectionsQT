@@ -901,3 +901,10 @@ UpBtn {
     border: 1px solid #2b3947;
     border-radius: 18px;
 }
+
+
+PathFoundOverlay {
+    border-radius: 8px;
+    background: #1e2a37;
+    border: 1px solid #3a4b5e;
+}

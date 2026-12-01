@@ -3,18 +3,19 @@ import os
 from pathlib import Path
 from typing import Literal
 
-from PyQt6.QtCore import (QEvent, QPoint, QRect, QRectF, QSize, Qt, pyqtSignal)
+from PyQt6.QtCore import (QEvent, QPoint, QRect, QRectF, QSize, Qt, QTimer,
+                          pyqtSignal)
 from PyQt6.QtGui import (QAction, QCloseEvent, QColor, QContextMenuEvent,
-						 QFontMetrics, QIcon, QPainter, QPainterPath, QPalette)
+                         QFontMetrics, QIcon, QPainter, QPainterPath, QPalette)
 from PyQt6.QtSvgWidgets import QSvgWidget
-from PyQt6.QtWidgets import (QCheckBox, QFileDialog, QFrame,
-							 QGroupBox, QHBoxLayout, QLabel, QLayout,
-							 QLineEdit, QListWidget, QListWidgetItem,
-							 QMainWindow, QMenu, QPushButton,
-							 QScrollArea, QSizePolicy, QSlider, QSpinBox,
-							 QStyle, QStyledItemDelegate, QStyleOptionViewItem,
-							 QTableWidget, QTextEdit, QTreeView, QTreeWidget,
-							 QTreeWidgetItem, QVBoxLayout, QWidget)
+from PyQt6.QtWidgets import (QCheckBox, QFileDialog, QFrame, QGroupBox,
+                             QHBoxLayout, QLabel, QLayout, QLineEdit,
+                             QListWidget, QListWidgetItem, QMainWindow, QMenu,
+                             QPushButton, QScrollArea, QSizePolicy, QSlider,
+                             QSpinBox, QStyle, QStyledItemDelegate,
+                             QStyleOptionViewItem, QTableWidget, QTextEdit,
+                             QTreeView, QTreeWidget, QTreeWidgetItem,
+                             QVBoxLayout, QWidget)
 
 from cfg import Static
 from system.icon_cache import gray
@@ -22,6 +23,7 @@ from system.items import Mf, RootProbe
 from system.lang import Lng
 from system.themes import ThemeChanger
 from system.utils import Utils
+
 
 class TransparentButton(QPushButton):
 	pass
@@ -1385,6 +1387,48 @@ class ChoosePathWidget(TransparentFrame):
 		self.set_state("ok")
 
 
+class PathFoundOverlay(TransparentFrame):
+	"""Временная плашка поверх карточки пути: «Каталог найден»."""
+	SHOW_MS = 1500
+
+	def __init__(self, parent: QWidget):
+		super().__init__(parent)
+		self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+
+		lay = QVBoxLayout(self)
+		lay.setContentsMargins(0, 0, 0, 0)
+		lay.setSpacing(6)
+		lay.setAlignment(Qt.AlignmentFlag.AlignCenter)
+
+		icon = QSvgWidget(str(Static.COLOR_ICONS / "green_checkmark.svg"))
+		icon.setFixedSize(24, 24)
+		icon.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
+		lay.addWidget(icon, alignment=Qt.AlignmentFlag.AlignCenter)
+
+		text = TransparentLabel(Lng.ok_catalog_path)
+		text.setAlignment(Qt.AlignmentFlag.AlignCenter)
+		text.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
+		lay.addWidget(text)
+
+		self._timer = QTimer(self)
+		self._timer.setSingleShot(True)
+		self._timer.timeout.connect(self.hide)
+		self.hide()
+
+	def show_for(self):
+		self.raise_()
+		self.show()
+		self._timer.start(self.SHOW_MS)
+
+	# клики не уходят в карточку, пока плашка видна
+	def mousePressEvent(self, e):
+		e.accept()
+
+	def mouseReleaseEvent(self, e):
+		e.accept()
+
+
+
 class MfPathWidget(ArrowActionWidget):
 	changed = pyqtSignal()
 	user_busy = pyqtSignal(bool)   # True — открыт диалог выбора папки
@@ -1398,6 +1442,8 @@ class MfPathWidget(ArrowActionWidget):
 		self.setAcceptDrops(True)
 		self.mf = mf
 		self.draft_mf_path = mf.mf_path if mf else None
+
+		self.found_overlay = PathFoundOverlay(self)
 
 		self.status = ChoosePathWidget()
 		self.text_lay.addWidget(self.status)
@@ -1434,6 +1480,8 @@ class MfPathWidget(ArrowActionWidget):
 		self.draft_mf_path = new_path.rstrip(os.sep)
 		self.changed.emit()
 		self.update_ui()
+		if self._path_exists():
+			self.found_overlay.show_for()
 
 	def set_path(self, path: str | None):
 		"""Восстанавливает путь без сигнала changed (не считается изменением пользователя)"""
@@ -1473,6 +1521,10 @@ class MfPathWidget(ArrowActionWidget):
 		if a0.mimeData().hasUrls():
 			a0.accept()
 		return super().dragEnterEvent(a0)
+
+	def resizeEvent(self, a0):
+		super().resizeEvent(a0)
+		self.found_overlay.setGeometry(self.rect())
 
 
 class SaveChangesWidget(TransparentWidget):
