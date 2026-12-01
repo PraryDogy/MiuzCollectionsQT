@@ -1026,6 +1026,7 @@ class WinSettings(UMainWindow):
 	mf_removed = pyqtSignal()
 	repair_done = pyqtSignal(str)
 	restart_scaner = pyqtSignal()
+	mf_created = pyqtSignal(object)   # главному окну: каталог создан
 	WIDTH = 700
 	HEIGHT = 650
 
@@ -1056,35 +1057,17 @@ class WinSettings(UMainWindow):
 		self.save_widget.cancel_clicked.connect(self.close)
 		self.central_layout.addWidget(self.save_widget)
 
-
 		self.new_catalog_btn = UPushButton(Lng.new_catalog)
 		self.new_catalog_btn.setIcon(QIcon(str(gray("crest.svg"))))
 		self.new_catalog_btn.setIconSize(QSize(10, 10))
 		self.new_catalog_btn.clicked.connect(self.open_new_catalog_win)
 		self.save_widget.add_left_button(self.new_catalog_btn)
-
 		register(self.new_catalog_btn, "crest.svg")
 
 		self.left_menu = UListWidget()
 		self.left_menu.clicked.connect(self.left_menu_click)
 		self.splitter.addWidget(self.left_menu)
-
-		# Первая строка — общие настройки (data = None), остальные — папки (data = Mf)
-		self.main_settings_item = UListWidgetItem(
-			parent=self.left_menu,
-			text=Lng.general
-		)
-		self.main_settings_item.setIcon(QIcon(str(gray("settings 1.svg"))))
-		self.main_settings_item.setData(Qt.ItemDataRole.UserRole, None)
-		self.left_menu.addItem(self.main_settings_item)
-
-		register(self.main_settings_item, "settings 1.svg")
-
-		for mf in Mf.items:
-			new_folder = UListWidgetItem(self.left_menu, text=mf.mf_alias)
-			new_folder.setIcon(QIcon(str(Static.COLOR_ICONS / "image_folder.svg")))
-			new_folder.setData(Qt.ItemDataRole.UserRole, mf)
-			self.left_menu.addItem(new_folder)
+		self._build_left_menu()
 
 		self.right_wid = TransparentWidget()
 		self.right_lay = QVBoxLayout(self.right_wid)
@@ -1099,10 +1082,59 @@ class WinSettings(UMainWindow):
 		self.left_menu.setCurrentRow(0)
 		self.init_right_side()
 
+	def _build_left_menu(self):
+		self.left_menu.clear()
+
+		# Первая строка — общие настройки (data = None), остальные — папки (data = Mf)
+		self.main_settings_item = UListWidgetItem(parent=self.left_menu, text=Lng.general)
+		self.main_settings_item.setIcon(QIcon(str(gray("settings 1.svg"))))
+		self.main_settings_item.setData(Qt.ItemDataRole.UserRole, None)
+		self.left_menu.addItem(self.main_settings_item)
+		register(self.main_settings_item, "settings 1.svg")
+
+		for mf in Mf.items:
+			item = UListWidgetItem(self.left_menu, text=mf.mf_alias)
+			item.setIcon(QIcon(str(Static.COLOR_ICONS / "image_folder.svg")))
+			item.setData(Qt.ItemDataRole.UserRole, mf)
+			self.left_menu.addItem(item)
+
 	def open_new_catalog_win(self):
 		self.new_catalog_win = NewMfWin()
+		self.new_catalog_win.created.connect(self._on_new_mf_created)
 		self.new_catalog_win.center_to_parent(self)
 		self.new_catalog_win.show()
+
+	def _on_new_mf_created(self, mf: Mf):
+		# правки текущей страницы не относятся к новому каталогу
+		self.has_unsaved = False
+		self.save_widget.hide_warning()
+
+		self._build_left_menu()
+		row = self.left_menu.count() - 1
+		self.left_menu.setCurrentRow(row)
+		self._switch_page(row)
+
+		self.allert = AllertWin(Lng.wait_for_scan, "blue", "blue")
+		self.allert.center_to_parent(self)
+		self.allert.show()
+
+		self.mf_created.emit(mf)
+
+	def _on_mf_removed(self):
+		# удаление уже записано в БД и JSON, несохранённых правок от него не осталось
+		self.has_unsaved = False
+		self.save_widget.hide_warning()
+
+		self._build_left_menu()
+		row = 1 if self.left_menu.count() > 1 else 0
+		self.left_menu.setCurrentRow(row)
+		self._switch_page(row)
+
+		self.allert = AllertWin(Lng.catalog_removed, "blue", "blue")
+		self.allert.center_to_parent(self)
+		self.allert.show()
+
+		self.mf_removed.emit()
 
 	def init_right_side(self):
 		item = self.left_menu.currentItem()
@@ -1128,13 +1160,6 @@ class WinSettings(UMainWindow):
 		self.has_unsaved = False
 		self.save_widget.hide_warning()
 		self.repair_done.emit(clean_type)
-		self.close()
-
-	def _on_mf_removed(self):
-		# удаление уже записано в БД и JSON, несохранённых правок от него не осталось
-		self.has_unsaved = False
-		self.save_widget.hide_warning()
-		self.mf_removed.emit()   # сигнал для WinMain (объявлен в WinSettings)
 		self.close()
 
 	def _on_page_changed(self):

@@ -149,6 +149,7 @@ class MfAliasWidget(LightGroupBox):
 
 class NewMfWin(UMainWindow):
 	closed = pyqtSignal()
+	created = pyqtSignal(object)   # Mf, уже записан в JSON
 
 	def __init__(self, mf_path: str = None):
 
@@ -254,6 +255,7 @@ class NewMfWin(UMainWindow):
 			)
 			Mf.items.append(mf)
 			Mf.write_json_data()
+			self.created.emit(mf)
 			self.closed.emit()
 			self.deleteLater()
 			self.after_save()

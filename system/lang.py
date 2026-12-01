@@ -789,3 +789,8 @@ class Lng:
 		"Выберите из списка, чтобы удалить",   # ru
 		"Select an item from the list to remove",   # en
 	)
+
+	catalog_removed = (
+		"Каталог удалён",   # ru
+		"Catalog removed",  # en
+	)

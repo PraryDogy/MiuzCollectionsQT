@@ -503,26 +503,33 @@ class WinMain(UMainWindow):
 		self.info_win.show()
 
 	def open_new_mf_win(self):
-
-		def on_closed():
-			self.bar_top.reload_catalog_menu()
-			self.on_mf_clicked(Mf.items[-1])
-			self.restart_scaner_task()
-
 		self.new_mf_win = NewMfWin()
-		self.new_mf_win.closed.connect(on_closed)
+		self.new_mf_win.created.connect(self.on_mf_created)
 		self.new_mf_win.center_to_parent(self)
 		self.new_mf_win.show()
 
 	def open_settings_win(self):
 		self.bar_top.settings_btn.set_selected_style()
 		self.settings_win = WinSettings()
-		# self.settings_win.closed.connect(self.bar_top.settings_btn.set_base_style)
 		self.settings_win.mf_removed.connect(self.on_mf_removed)
 		self.settings_win.repair_done.connect(self.on_repair_done)
 		self.settings_win.restart_scaner.connect(self.restart_scaner_task)
+		self.settings_win.mf_created.connect(self.on_mf_created)
 		self.settings_win.center_to_parent(self.window())
 		self.settings_win.show()
+
+	def on_mf_removed(self):
+		"""Каталог удалён: выбираем первый, обновляем меню и перезапускаем сканер."""
+		Mf.current_mf = Mf.items[0]
+		self.bar_top.reload_catalog_menu()
+		self.on_mf_clicked(Mf.current_mf)
+		self.restart_scaner_task()
+
+	def on_mf_created(self, mf: Mf):
+		"""Каталог создан: переключаемся на него, обновляем меню и запускаем сканер."""
+		self.bar_top.reload_catalog_menu()
+		self.on_mf_clicked(mf)
+		self.restart_scaner_task()
 
 	def on_repair_done(self, clean_type: str):
 		self.close_all_windows_except_main()
@@ -547,12 +554,7 @@ class WinMain(UMainWindow):
 			except RuntimeError:
 				pass  # окно уже удалено
 
-	def on_mf_removed(self):
-		"""Каталог удалён: переключаемся на оставшийся и обновляем меню."""
-		if Mf.current_mf not in Mf.items:
-			Mf.current_mf = Mf.items[0]   # удаление запрещено для последнего каталога
-		self.bar_top.reload_catalog_menu()
-		self.on_mf_clicked(Mf.current_mf)  # дерево, сетка, путь и текст кнопки
+
 
 	def load_st_grid(self):
 
