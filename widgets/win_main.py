@@ -258,7 +258,6 @@ class WinMain(UMainWindow):
 		self._on_thumbs_changed(data.mf_alias, data.count)
 
 	def on_thumbs_removed(self, data: ThumbsRemoved):
-		print(data)
 		self._on_thumbs_changed(data.mf_alias, data.count)
 
 	def _user_is_idle(self) -> bool:
@@ -268,6 +267,16 @@ class WinMain(UMainWindow):
 		return at_top and nothing_selected
 
 	def _on_thumbs_changed(self, mf_alias: str, count: int):
+
+		# show_update = False
+		# if Dynamic.current_dir == os.sep:
+		# 	show_update = True
+
+		# for i in abs_img_paths:
+		# 	rel_img_path = Mf.current_mf.create_rel_path(abs_path=i)
+		# 	if rel_img_path.startswith(Dynamic.current_dir):
+		# 		show_update = True
+
 		# только для каталога, который открыт в сетке
 		if Mf.current_mf is None or Mf.current_mf.mf_alias != mf_alias:
 			return
