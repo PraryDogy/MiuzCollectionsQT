@@ -2,7 +2,7 @@ import functools
 import os
 import subprocess
 
-from PyQt6.QtCore import QEvent, Qt, QTimer
+from PyQt6.QtCore import Qt, QTimer
 from PyQt6.QtGui import QCloseEvent, QGuiApplication, QKeyEvent
 from PyQt6.QtWidgets import QSizePolicy, QSplitter, QVBoxLayout
 
@@ -12,12 +12,11 @@ from system.items import DataItem, Filters, Mf, RootProbe
 from system.lang import Lng
 from system.multiprocess import FilesRemover, ProcessWorker, UpdateThumb
 from system.runnable import SetFav, ThumbScale, UThreadPool, Utils
-from system.scaner import (BaseScaner, DirsReady, ForcedScaner, MfScanned,
-						   PathCheckPassed, PathMismatch, ScanerWorker,
-						   ScanProgress, ThumbsAdded, ThumbsRemoved)
+from system.scaner import (BaseScaner, DirsReady, ForcedScaner, PathCheckPassed,
+                           PathMismatch, ScanerWorker, ScanProgress,
+                           ThumbsAdded, ThumbsRemoved)
 
-from ._base_widgets import (AllertWin, ConfirmWin, DarkGroupBox, TagWidget,
-							UMainWindow)
+from ._base_widgets import AllertWin, ConfirmWin, DarkGroupBox, UMainWindow
 from .bar_bottom import BarBottom
 from .bar_macos import BarMacos
 from .bar_top import BarTop
@@ -39,7 +38,8 @@ from .win_upload import UploadWin
 # =============================================================================
 
 SUPPORTED_EXT_LOWER = tuple(ext.lower() for ext in ImageReader.ext_all)
-REFRESH_STEP = 1   # сколько новых фото ждём перед показом кнопки
+AUTO_RELOAD_MS = 800   # сканер шлёт пакеты подряд: одна перерисовка на серию
+
 
 def destination_dir(mf_current_path: str, current_dir: str) -> str:
 	"""Каталог, куда вставляются файлы из буфера."""
@@ -74,14 +74,28 @@ def next_size_index(current: int, sizes_count: int, step: int) -> int:
 	return max(0, min(current + step, sizes_count - 1))
 
 
-def db_changed(previous_mtime: int, current_mtime: int) -> bool:
-	"""Нужно ли перезагрузить сетку и дерево после сканирования."""
-	return previous_mtime != current_mtime
-
-
 def find_mf(alias: str) -> Mf | None:
 	"""Каталог по алиасу из общего списка."""
 	return next((i for i in Mf.items if i.mf_alias == alias), None)
+
+
+def is_in_view(current_dir: str, dirs: frozenset[str], show_subfolders: bool) -> bool:
+	"""Попадают ли изменённые папки в текущий вид сетки.
+
+	- в корне каталога видны все файлы, кроме случая «без подпапок»;
+	- иначе учитываются папка текущего вида и (если показываем подпапки) её поддерево.
+	Сравнение по пути с разделителем, чтобы /photo не совпадал с /photo2.
+	"""
+	current = current_dir.rstrip(os.sep) or os.sep
+	if current == os.sep and show_subfolders:
+		return True
+	for d in dirs:
+		d = d.rstrip(os.sep) or os.sep
+		if d == current:
+			return True
+		if show_subfolders and d.startswith(current + os.sep):
+			return True
+	return False
 
 
 class ForcedDirsRegistry:
@@ -115,15 +129,6 @@ class ForcedDirsRegistry:
 # =============================================================================
 
 
-class RefreshTag(TagWidget):
-	def __init__(self):
-		super().__init__(text=Lng.update_grid)
-		self.set_qss_style(self.qss_green)
-		self.setMinimumHeight(0)
-		self.setMaximumHeight(500)  # QWIDGETSIZE_MAX
-		self.layout().setContentsMargins(10, 5, 10, 5)
-
-
 class WinMain(UMainWindow):
 	hh = 800
 	ww = 0
@@ -144,6 +149,13 @@ class WinMain(UMainWindow):
 		self.stop_scaner = True
 		self.stop_list_changed = False
 		self.win_smb = None
+
+		# состояние для восстановления сетки после авто-обновления
+		self._pending_selection: list[str] | None = None
+		self._pending_scroll = 0
+		self._auto_reload_timer = QTimer(self)
+		self._auto_reload_timer.setSingleShot(True)
+		self._auto_reload_timer.timeout.connect(self._auto_reload)
 
 		self.bar_top = BarTop()
 		# отступ справа в заголовке окна
@@ -201,13 +213,6 @@ class WinMain(UMainWindow):
 		self.right_layout.setContentsMargins(0, 0, 0, 0)
 		self.right_layout.setSpacing(0)
 
-		self.new_thumbs = 0
-		self.refresh_tag = RefreshTag()
-		self.refresh_tag.setParent(right_wid)
-		self.refresh_tag.clicked.connect(self.on_refresh_tag)
-		self.refresh_tag.hide()
-		right_wid.installEventFilter(self)
-
 		self.grid = Grid()
 		self.load_st_grid()
 
@@ -242,64 +247,42 @@ class WinMain(UMainWindow):
 			return fn(self, *args)
 		return wrapper
 
-	def eventFilter(self, obj, event):
-		if obj is self.right_wid and event.type() == QEvent.Type.Resize:
-			self._place_refresh_tag()
-		return super().eventFilter(obj, event)
-
-	def _place_refresh_tag(self):
-		tag = self.refresh_tag
-		tag.adjustSize()
-		x = (self.right_wid.width() - tag.width()) // 2
-		tag.move(x, 10)
-		tag.raise_()
+	# -------------------------------------------------------------------------
+	# Изменения миниатюр от сканера: авто-обновление сетки
+	# -------------------------------------------------------------------------
 
 	def on_thumbs_added(self, data: ThumbsAdded):
-		self._on_thumbs_changed(data.mf_alias, data.count, data.dirs)
+		self._on_thumbs_changed(data.mf_alias, data.dirs)
 
 	def on_thumbs_removed(self, data: ThumbsRemoved):
-		self._on_thumbs_changed(data.mf_alias, data.count, data.dirs)
+		self._on_thumbs_changed(data.mf_alias, data.dirs)
 
-	def _user_is_idle(self) -> bool:
-		"""Сетка в начале и ничего не выделено: можно обновить без предупреждения."""
-		at_top = self.grid.verticalScrollBar().value() == 0
-		nothing_selected = not self.grid.selected_widgets
-		return at_top and nothing_selected
-
-	def _on_thumbs_changed(self, mf_alias: str, count: int, dirs: frozenset[str]):
+	def _on_thumbs_changed(self, mf_alias: str, dirs: frozenset[str]):
 		if Mf.current_mf is None or Mf.current_mf.mf_alias != mf_alias:
 			return
-		if not self._is_current_view(dirs):
+		if not is_in_view(Dynamic.current_dir, dirs, not Dynamic.no_subfolders_tag_enabled):
+			return
+		# таймер перезапускается при каждом пакете: перерисовка один раз после паузы
+		self._auto_reload_timer.start(AUTO_RELOAD_MS)
+
+	def _auto_reload(self):
+		"""Перестраивает сетку, сохраняя выделение и позицию прокрутки."""
+		self._load_grid(keep_view=True)
+
+	def _restore_view(self, urls: list[str], scroll: int):
+		"""Возвращает выделение. Если выделения нет, возвращает прокрутку."""
+		present = [u for u in urls if u in self.grid.url_to_wid]
+		if not present:
+			self.grid.verticalScrollBar().setValue(scroll)
 			return
 
-		if self._user_is_idle():
-			self.load_st_grid()
-			return
+		self.grid.select_by_urls(present)
+		first = self.grid.url_to_wid[present[0]]
+		QTimer.singleShot(100, lambda: self.grid.ensureWidgetVisible(first))
 
-		self.new_thumbs += count
-		self.refresh_tag.text_widget.setText(f"{Lng.update_grid} ({self.new_thumbs})")
-		self.refresh_tag.show()
-		self._place_refresh_tag()
-
-	def _is_current_view(self, dirs: frozenset[str]) -> bool:
-		current = Dynamic.current_dir.rstrip(os.sep) or os.sep
-		if current == os.sep and not Dynamic.no_subfolders_tag_enabled:
-			return True
-		for d in dirs:
-			d = d.rstrip(os.sep) or os.sep
-			if d == current:
-				return True
-			if not Dynamic.no_subfolders_tag_enabled and d.startswith(current + os.sep):
-				return True
-		return False
-
-	def hide_refresh_tag(self):
-		self.new_thumbs = 0
-		self.refresh_tag.hide()
-
-	def on_refresh_tag(self):
-		self.hide_refresh_tag()
-		self.load_st_grid()
+	# -------------------------------------------------------------------------
+	# Стоп-лист, поиск, навигация
+	# -------------------------------------------------------------------------
 
 	def stop_list_changed_cmd(self):
 		"""Стоп-лист изменился в любую сторону: сканер пересчитает папки и миниатюры."""
@@ -438,6 +421,10 @@ class WinMain(UMainWindow):
 		task.start()
 		QTimer.singleShot(300, poll_task)
 
+	# -------------------------------------------------------------------------
+	# Файловые операции
+	# -------------------------------------------------------------------------
+
 	@with_conn
 	def save_to_downloads(self, abs_paths: list[str]):
 		self.win_copy_files = WinCopyFiles(
@@ -510,7 +497,6 @@ class WinMain(UMainWindow):
 				QTimer.singleShot(ms, poll_file_remover)
 
 		def start_file_remover():
-			self.grid.hide_removed_thumbs()
 			file_remover.start()
 			QTimer.singleShot(ms, poll_file_remover)
 
@@ -541,6 +527,10 @@ class WinMain(UMainWindow):
 		self.info_win = WinInfo(data_item)
 		self.info_win.center_to_parent(UMainWindow.win_list[-2])
 		self.info_win.show()
+
+	# -------------------------------------------------------------------------
+	# Каталоги и настройки
+	# -------------------------------------------------------------------------
 
 	def open_new_mf_win(self):
 		self.new_mf_win = NewMfWin()
@@ -606,12 +596,33 @@ class WinMain(UMainWindow):
 			except RuntimeError:
 				pass  # окно уже удалено
 
-
+	# -------------------------------------------------------------------------
+	# Сетка
+	# -------------------------------------------------------------------------
 
 	def load_st_grid(self):
+		"""Пользовательская навигация: перестраивает сетку без сохранения выделения."""
+		self._load_grid(keep_view=False)
+
+	def _load_grid(self, keep_view: bool):
+		# любая перестройка сетки отменяет отложенную авто-перерисовку
+		self._auto_reload_timer.stop()
+
+		if keep_view:
+			self._pending_selection = [
+				w.data_item.rel_path for w in self.grid.selected_widgets
+			]
+			self._pending_scroll = self.grid.verticalScrollBar().value()
+		else:
+			self._pending_selection = None
 
 		def finished():
+			print("load st grid finished")
 			self.grid.setFocus()
+			if self._pending_selection is not None:
+				urls, scroll = self._pending_selection, self._pending_scroll
+				self._pending_selection = None
+				self.grid.restore_view(urls, scroll)
 			if self.go_to_url:
 				target_url, self.go_to_url = self.go_to_url, str()
 				widget = self.grid.url_to_wid.get(target_url)
@@ -623,7 +634,6 @@ class WinMain(UMainWindow):
 					lambda: self.grid.ensureWidgetVisible(widget)
 				)
 
-		self.hide_refresh_tag()
 		self.bar_top.search_wid.update_placeholder()
 		Dynamic.loaded_thumbs = 0
 		self.grid.deleteLater()
@@ -799,7 +809,7 @@ class WinMain(UMainWindow):
 			self.scaner_task.terminate_join()
 			progress.show_timer()
 
-			# сетка не перерисовывается: новые фото показывает кнопка refresh
+			# сетка перестраивается только через авто-обновление по ThumbsAdded/Removed
 			# исключение — стоп-лист, его изменил пользователь в левом меню
 			if self.stop_list_changed:
 				self.load_st_grid()
@@ -858,7 +868,6 @@ class WinMain(UMainWindow):
 		if not hasattr(self, "scaner_task"):
 			# print("первая инициация сканера")
 			self.scaner_task = None
-			self.db_mtime = 0
 
 			self.scaner_check_timer = QTimer(self)
 			self.scaner_check_timer.setSingleShot(True)
@@ -893,7 +902,6 @@ class WinMain(UMainWindow):
 					target=BaseScaner.start,
 					args=(Mf.items, force_full),
 				)
-			self.db_mtime = int(os.stat(Static.DB_FILE).st_mtime)
 			self.bar_bottom.progress_widget.show_loading()
 			self.scaner_task.start()
 			self.scaner_poll_timer.stop()

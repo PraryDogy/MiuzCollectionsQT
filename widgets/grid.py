@@ -972,6 +972,40 @@ class Grid(UScrollVerticalArea):
 			UThreadPool.start(SmoothThumbsTask(self._smooth_signals.gen, items,
 											   self._smooth_signals))
 
+	def selected_urls(self) -> list[str]:
+		"""rel_path выделенных виджетов в порядке выделения."""
+		return [w.data_item.rel_path for w in self._sel]
+
+	def select_by_urls(self, urls: list[str]):
+		"""Выделяет указанные виджеты, предыдущее выделение сбрасывается. Один сигнал в конце."""
+		def apply():
+			self.clear_selected_widgets()
+			for url in urls:
+				wid = self.url_to_wid.get(url)
+				if wid is not None:
+					self._add_sel(wid)
+		self._bulk_selection(apply)
+
+	def restore_view(self, urls: list[str], scroll: int):
+		"""Восстанавливает сетку после перестройки: раскладка, выделение, прокрутка.
+
+		Вызывать из finished_, когда виджеты уже в url_to_wid.
+		Раскладка делается сразу: иначе прокрутка и ensureWidgetVisible
+		работают со старой геометрией.
+		"""
+		self.rearrange()
+		self.grid_lay.activate()
+		self.scroll_layout.activate()
+
+		present = [u for u in urls if u in self.url_to_wid]
+		if not present:
+			self.verticalScrollBar().setValue(scroll)
+			return
+
+		self.select_by_urls(present)
+		first = self.url_to_wid[present[0]]
+		QTimer.singleShot(0, lambda: self.ensureWidgetVisible(first))
+
 	def _on_smooth_ready(self, gen: int, rel_path: str, idx: int, qimg: QImage):
 		# слот в GUI-потоке; результаты старого поколения отбрасываем
 		if gen != self._smooth_signals.gen:
@@ -1066,7 +1100,6 @@ class Grid(UScrollVerticalArea):
 		self.wid_under_mouse = target
 
 	def keyPressEvent(self, event: QKeyEvent | None) -> None:
-
 		def remove_files():
 			self.remove_files.emit(
 				[i.data_item.abs_path for i in self.selected_widgets]
@@ -1196,22 +1229,10 @@ class Grid(UScrollVerticalArea):
 		self._kick_settle()
 		QTimer.singleShot(0, self.position_up_btn)
 
-	def hide_removed_thumbs(self):
-		for i in self.selected_widgets:
-			self.url_to_wid.pop(i.data_item.rel_path)
-			i.deleteLater()
-		self.clear_selected_widgets()
-		self.rearrange()
-
 	def contextMenuEvent(self, a0: QContextMenuEvent | None) -> None:
 		"""Создаёт контекстное меню для пустой области или выбранных виджетов."""
 		self.menu_ = UMenu(parent=self)
 		clicked_wid = self.get_clicked_widget(a0)
-
-		def remove_files():
-			self.remove_files.emit(
-				[i.data_item.abs_path for i in self.selected_widgets]
-			)
 
 		def menu_empty():
 			self.clear_selected_widgets()
@@ -1345,7 +1366,7 @@ class Grid(UScrollVerticalArea):
 
 			act = RemoveFiles(self.menu_, len(self._sel))
 			act.triggered.connect(
-				lambda: remove_files()
+				lambda: self.remove_files.emit(abs_paths)
 			)
 			self.menu_.addAction(act)
 
