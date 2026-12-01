@@ -531,6 +531,8 @@ class WinMain(UMainWindow):
 		self.on_mf_clicked(mf)
 		self.restart_scaner_task()
 
+		self.bar_top.catalog_widget.catalog_btn_text(mf.mf_alias)
+
 	def on_repair_done(self, clean_type: str):
 		self.close_all_windows_except_main()
 		self.allert = AllertWin(Lng.reindex_warning, "blue", "blue")
