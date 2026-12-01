@@ -993,10 +993,21 @@ class MfSettings(DarkGroupBox):
 
 	def open_repair_win(self, *args):
 		self.repair_win = MfRepairWin()
-		self.repair_win.simple_repair_clicked.connect(lambda: self.start_mf_cleaner("simple_repair"))
-		self.repair_win.full_repair_clicked.connect(lambda: self.start_mf_cleaner("full_repair"))
+		self.repair_win.simple_repair_clicked.connect(
+			lambda: self._start_repair("simple_repair")
+		)
+		self.repair_win.full_repair_clicked.connect(
+			lambda: self._start_repair("full_repair")
+		)
 		self.repair_win.center_to_parent(self.window())
 		self.repair_win.show()
+
+	def _start_repair(self, clean_type: str):
+		# окно ремонта закрываем до запуска очистки, чтобы алерт появлялся поверх настроек
+		if self.repair_win is not None:
+			self.repair_win.deleteLater()
+			self.repair_win = None
+		self.start_mf_cleaner(clean_type)
 
 	def start_mf_cleaner(self, clean_type: str):
 
@@ -1164,11 +1175,7 @@ class WinSettings(UMainWindow):
 		self.right_lay.insertWidget(0, r_wid)
 
 	def _on_repair_done(self, clean_type: str):
-		# очистка уже записана в БД, несохранённых правок не осталось
-		self.has_unsaved = False
-		self.save_widget.hide_warning()
 		self.repair_done.emit(clean_type)
-		self.close()
 
 	def _on_page_changed(self):
 		self.has_unsaved = True

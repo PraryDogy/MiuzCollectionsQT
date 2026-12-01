@@ -546,11 +546,9 @@ class WinMain(UMainWindow):
 			self.allert.show()
 
 	def on_repair_done(self, clean_type: str):
-		self.close_all_windows_except_main()
 		self.allert = AllertWin(Lng.reindex_warning, "blue", "blue")
 		self.allert.center_to_parent(self)
 		self.allert.show()
-
 		# full_repair очищает миниатюры, но папки остаются: без полного прохода
 		# сканер их не пересоздаст, поэтому запускаем с force_full
 		try:
