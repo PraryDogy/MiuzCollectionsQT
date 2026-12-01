@@ -207,7 +207,7 @@ class ProgressWidget(TransparentLabel):
 	def scan_progress_parts(self, progress: ScanProgress) -> tuple[str, str]:
 		"""Подпись слева и текст статуса отдельно. Строится только в GUI-потоке, где доступен Lng."""
 		if progress.kind == "search_dirs":
-			return f"{progress.mf_alias}: ", Lng.search_in.lower()
+			return f"{progress.mf_alias}: ", Lng.search_in_catalog.lower()
 		if progress.kind == "indexing":
 			return f"{self._short_dir(progress.dir_path)}: ", (
 				f"{Lng.indexing_files.lower()} "
