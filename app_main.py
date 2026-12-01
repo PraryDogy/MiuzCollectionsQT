@@ -103,6 +103,8 @@ class App(QApplication):
         Static.HASHDIR.mkdir(parents=True, exist_ok=True)
         Static.DB_FILE.touch(exist_ok=True)
 
+        print(Static.APP_DATA_DIR)
+
         # перекрашенные иконки до ThemeChanger.init, чтобы QSS увидел готовые файлы
         icon_cache.init(
             default_color=DarkTreeTheme.icon_color,

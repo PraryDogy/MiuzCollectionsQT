@@ -799,8 +799,8 @@ class Lng:
 		"Catalog \"{mf_alias}\" removed.",  # en
 	)
 	data_storage_title = (
-		"Использование дискового пространства",
-		"Disk Space Usage"
+		"Дисковое пространство",
+		"Disk Space"
 	)
 	data_storage_descr = (
 		"Размер каталогов с индексированными изображениями.",

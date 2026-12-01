@@ -236,6 +236,7 @@ class SizesWin(UMainWindow):
 		title = TitleWidget(
 			title=Lng.data_storage_title,
 			descr=Lng.data_storage_descr,
+			title_svg=Static.COLOR_ICONS / "hdd.svg",
 			sep=True
 		)
 		bg_lay.addWidget(title)
@@ -251,7 +252,7 @@ class SizesWin(UMainWindow):
 		grid = QGridLayout(grid_widget)
 		grid.setContentsMargins(5, 5, 5, 5)
 		grid.setHorizontalSpacing(12)
-		grid.setVerticalSpacing(6)
+		grid.setVerticalSpacing(12)
 
 		headers = [
 			Lng.folder,
@@ -295,9 +296,9 @@ class SizesWin(UMainWindow):
 		close_btn.clicked.connect(self.deleteLater)
 		btn_lay.addWidget(close_btn)
 
-
-		self.setFixedWidth(490)
+		self.setFixedWidth(410)
 		self.set_fixed_height_wraps()
+		self.adjustSize()
 
 	def keyPressEvent(self, a0):
 		if a0.key() == Qt.Key.Key_Escape:
