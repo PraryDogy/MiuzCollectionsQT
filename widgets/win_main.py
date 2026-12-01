@@ -282,13 +282,14 @@ class WinMain(UMainWindow):
 		self._place_refresh_tag()
 
 	def _is_current_view(self, dirs: frozenset[str]) -> bool:
-		"""Изменения относятся к папке, которую пользователь видит сейчас."""
 		current = Dynamic.current_dir.rstrip(os.sep) or os.sep
-		if current == os.sep:
-			return True  # в корне каталога видны все файлы
+		if current == os.sep and not Dynamic.no_subfolders_tag_enabled:
+			return True
 		for d in dirs:
 			d = d.rstrip(os.sep) or os.sep
 			if d == current:
+				return True
+			if not Dynamic.no_subfolders_tag_enabled and d.startswith(current + os.sep):
 				return True
 		return False
 
