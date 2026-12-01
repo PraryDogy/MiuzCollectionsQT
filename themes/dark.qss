@@ -908,3 +908,9 @@ PathFoundOverlay {
     background: #1e2a37;
     border: 1px solid #3a4b5e;
 }
+ServersWin UListWidget {
+    background: #19232e;
+    border: 1px solid #26333f;
+    border-radius: 8px;
+    color: #c9d1da;
+}

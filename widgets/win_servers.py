@@ -283,7 +283,8 @@ class ServersWin(UMainWindow):
 		title_lbl = TitleWidget(
 			title=Lng.connections_list,
 			descr=Lng.servers_description,
-			sep=False
+			title_svg=Static.GRAY_ICONS / "connections.svg",
+			sep=True
 		)
 		title_lbl.set_margins(5, 0, 5, 5)
 		group_lay.addWidget(title_lbl)
