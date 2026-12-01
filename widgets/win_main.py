@@ -266,7 +266,7 @@ class WinMain(UMainWindow):
 		"""Стоп-лист изменился в любую сторону: сканер пересчитает папки и миниатюры."""
 		self.stop_list_changed = True
 		self.restart_scaner_task()
-		self.allert = AllertWin(Lng.wait_for_scan, "blue", "blue")
+		self.allert = AllertWin(Lng.stop_list_updated, "blue", "blue")
 		self.allert.center_to_parent(self)
 		self.allert.show()
 

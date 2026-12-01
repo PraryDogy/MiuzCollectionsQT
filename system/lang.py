@@ -695,9 +695,13 @@ class Lng:
 		"Папка в игнор листе",
 		"Folder in ignore list"
 	)
-	wait_for_scan = (
+	stop_list_updated = (
 		"Игнор лист обновлен. Пожалуйста, подождите, пока изображения будут проиндексированы.",
 		"Ignore list updated. Please wait while the images are indexed."
+	)
+	mf_created = (
+		"Каталог создан. Пожалуйста, подождите, пока изображения будут проиндексированы.",
+		"Catalog created. Please wait while the images are indexed."
 	)
 	catalog_path_descr = (
 		"Если каталог с изображениями был перемещен, переименован или диск с каталогом был отключен, нажмите, чтобы найти каталог.",
@@ -791,6 +795,6 @@ class Lng:
 	)
 
 	catalog_removed = (
-		"Каталог удалён",   # ru
-		"Catalog removed",  # en
+		"Каталог удалён.",   # ru
+		"Catalog removed.",  # en
 	)
