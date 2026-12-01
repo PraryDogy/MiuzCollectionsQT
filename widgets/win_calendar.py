@@ -307,6 +307,7 @@ class WinCalendar(UMainWindow):
 		days_in_new_month = QDate(year, selected_month, 1).daysInMonth()
 		target_day = min(current_day, days_in_new_month)
 		self.view_date = QDate(year, selected_month, target_day)
+		self.selected_date = self.view_date
 		self.update_calendar()
 
 	def year_menu_selected(self):
@@ -317,6 +318,7 @@ class WinCalendar(UMainWindow):
 		days_in_new_month = QDate(selected_year, current_month, 1).daysInMonth()
 		target_day = min(current_day, days_in_new_month)
 		self.view_date = QDate(selected_year, current_month, target_day)
+		self.selected_date = self.view_date
 		self.update_calendar()
 
 	def day_selected(self):
@@ -343,6 +345,7 @@ class WinCalendar(UMainWindow):
 		new_date = self.view_date.addMonths(1)
 		if new_date <= max_date:
 			self.view_date = new_date
+			self.selected_date = new_date
 			self.update_calendar()
 
 	def update_calendar(self):
