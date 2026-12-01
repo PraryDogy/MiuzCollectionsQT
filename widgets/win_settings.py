@@ -429,7 +429,7 @@ class ThemesWidget(LightGroupBox):
 			themes_layout.addWidget(btn)
 			self.theme_btns.append((theme_type, btn))
 
-			register(btn, text)
+			register(btn.svg_widget, text)
 
 		self._refresh_selection()
 
