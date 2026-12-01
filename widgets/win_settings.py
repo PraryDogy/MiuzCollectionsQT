@@ -249,10 +249,9 @@ class SizesWin(UMainWindow):
 		bg_lay.addSpacing(5)
 
 		grid_widget = LightGroupBox()
-		grid_widget.setSizePolicy(
-			QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding,
-		)
+		grid_widget.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding,)
 		grid = QGridLayout(grid_widget)
+		grid.setAlignment(Qt.AlignmentFlag.AlignTop)
 		grid.setContentsMargins(5, 5, 5, 5)
 		grid.setHorizontalSpacing(12)
 		grid.setVerticalSpacing(12)
@@ -319,7 +318,7 @@ class NonRebootableSettings(LightGroupBox):
 
 		self.size_items = {}
 
-		data_size_wid = RowArrowWidget(Lng.statistic, Static.COLOR_ICONS / "hdd.svg")
+		data_size_wid = RowArrowWidget(Lng.data_storage_title, Static.COLOR_ICONS / "hdd.svg")
 		data_size_wid.clicked.connect(self.show_sizes_win)
 		main_layout.addWidget(data_size_wid)
 
