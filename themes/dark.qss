@@ -914,3 +914,15 @@ ServersWin UListWidget {
     border-radius: 8px;
     color: #c9d1da;
 }
+
+/* обычное состояние */
+RowArrowWidget {
+    background: transparent;
+    border: none;
+    border-radius: 6px;
+}
+
+/* наведение */
+RowArrowWidget[hovered="true"] {
+    background: #22303f;
+}

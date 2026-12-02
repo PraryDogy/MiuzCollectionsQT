@@ -53,50 +53,76 @@ class CancelChangesWin(ConfirmWin):
 		self.cancel_btn.setText(Lng.keep_editing)
 
 
-class RowArrowWidget(TransparentWidget):
+class RowArrowWidget(TransparentFrame):
 	clicked = pyqtSignal()
 
-	def __init__(self, text: str, icon: Path | str, r_wid = None):
+	def __init__(
+		self,
+		text: str,
+		icon: Path | str,
+		right_widget: TransparentWidget | None = None,
+		arrow: bool = True,
+		hoverable: bool = True,
+		margins: tuple[int, int, int, int] = (5, 8, 5, 8),
+		height: int | None = None,
+	):
 		super().__init__()
-		
-		# Один прямой горизонтальный слой
-		self.main_layout = QHBoxLayout(self)
-		self.main_layout.setContentsMargins(0, 0, 0, 0)
-		self.main_layout.setSpacing(10)
-		
-		# Иконка слева
+		self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+		self.setProperty("hovered", "false")
+		self._hoverable = hoverable
+		self._clickable = arrow or right_widget is None  # строка с правым виджетом не кликабельна
+
+		layout = QHBoxLayout(self)
+		layout.setContentsMargins(*margins)
+		layout.setSpacing(10)
+
 		self.left_icon = QSvgWidget(str(icon))
 		self.left_icon.setFixedSize(16, 16)
-		self.main_layout.addWidget(self.left_icon)
-		
-		# Текст
+		layout.addWidget(self.left_icon)
+
 		self.text_widget = TransparentLabel(text)
-		self.main_layout.addWidget(self.text_widget)
+		layout.addWidget(self.text_widget)
+		layout.addStretch()
 
-		self.main_layout.addStretch()
-
-		if r_wid:
-			self.main_layout.addWidget(r_wid)
-			self.setFixedHeight(30)
-		else:
-			# Стрелка справа
+		self.arrow_wid = None
+		if right_widget is not None:
+			layout.addWidget(right_widget)
+		elif arrow:
 			self.arrow_wid = QSvgWidget(str(gray("arrow_right.svg")))
 			self.arrow_wid.setFixedSize(12, 12)
-			self.main_layout.addWidget(self.arrow_wid)
-			self.setFixedHeight(26)
-
+			layout.addWidget(self.arrow_wid)
 			register(self.arrow_wid, "arrow_right.svg")
 
+		if self._clickable and self.arrow_wid is not None:
+			self.setCursor(Qt.CursorShape.PointingHandCursor)
 
-	def mouseReleaseEvent(self, a0):
-		if a0.button() == Qt.MouseButton.LeftButton:
-			self.clicked.emit()
-		return super().mouseReleaseEvent(a0)
+		if height is not None:
+			self.setFixedHeight(height)
+
+		self.adjustSize()
+
+	def _set_hovered(self, value: bool):
+		if not self._hoverable:
+			return
+		new_value = "true" if value else "false"
+		if self.property("hovered") == new_value:
+			return
+		self.setProperty("hovered", new_value)
+		self.style().unpolish(self)
+		self.style().polish(self)
 
 	def enterEvent(self, event):
-		if hasattr(self, "arrow_wid"):
-			self.setCursor(Qt.CursorShape.PointingHandCursor)
+		self._set_hovered(True)
 		return super().enterEvent(event)
+
+	def leaveEvent(self, event):
+		self._set_hovered(False)
+		return super().leaveEvent(event)
+
+	def mouseReleaseEvent(self, a0):
+		if self._clickable and a0.button() == Qt.MouseButton.LeftButton:
+			self.clicked.emit()
+		return super().mouseReleaseEvent(a0)
 
 
 class RebootableSettings(LightGroupBox):
@@ -129,9 +155,12 @@ class RebootableSettings(LightGroupBox):
 		self.lng_btn.setFixedWidth(50)
 
 		widget = RowArrowWidget(
-			text=Lng.language_max,
-			icon=Static.COLOR_ICONS / "language.svg",
-			r_wid=self.lng_btn
+			Lng.language_max,
+			Static.COLOR_ICONS / "language.svg",
+			right_widget=self.lng_btn,
+			arrow=False,
+			hoverable=False,
+			margins=(5, 0, 5, 0),
 		)
 		menu = UMenu(parent=self)
 		self.lang_actions = []
@@ -173,9 +202,12 @@ class RebootableSettings(LightGroupBox):
 		self.spin.valueChanged.connect(self.change_scan_time)
 
 		widget = RowArrowWidget(
-			text=Lng.search_interval,
-			icon=Static.COLOR_ICONS / "clock.svg",
-			r_wid=self.spin
+			Lng.search_interval,
+			Static.COLOR_ICONS / "clock.svg",
+			right_widget=self.spin,
+			arrow=False,
+			hoverable=False,
+			margins=(5, 0, 5, 0),
 		)
 		layout.addWidget(widget)
 
@@ -420,9 +452,14 @@ class ThemesWidget(LightGroupBox):
 		main_lay.setContentsMargins(10, 5, 10, 10)
 		main_lay.setSpacing(5)
 
-		title_wid = RowArrowWidget(Lng.theme, gray("day_night.svg"))
-		title_wid.arrow_wid.deleteLater()
-		delattr(title_wid, "arrow_wid")
+		title_wid = RowArrowWidget(
+			Lng.theme,
+			gray("day_night.svg"),
+			arrow=False,
+			hoverable=False,
+			margins=(5, 5, 5, 5),
+		)
+		register(title_wid.left_icon, "day_night.svg")
 		main_lay.addWidget(title_wid)
 
 		register(title_wid.left_icon, "day_night.svg")
@@ -1064,7 +1101,7 @@ class WinSettings(UMainWindow):
 	restart_scaner = pyqtSignal()
 	mf_created = pyqtSignal(object)   # главному окну: каталог создан
 	WIDTH = 700
-	HEIGHT = 570
+	HEIGHT = 670
 
 	def __init__(self):
 		super().__init__()
