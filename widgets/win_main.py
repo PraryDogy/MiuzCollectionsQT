@@ -11,10 +11,11 @@ from system.image_reader import ImageReader
 from system.items import DataItem, Filters, Mf, RootProbe
 from system.lang import Lng
 from system.multiprocess import FilesRemover, ProcessWorker, UpdateThumb
-from system.runnable import SetFav, ThumbScale, UThreadPool, Utils
-from system.scaner import (BaseScaner, DirsReady, ForcedScaner, PathCheckPassed,
-                           PathMismatch, ScanerWorker, ScanProgress,
-                           ThumbsAdded, ThumbsRemoved)
+from system.runnable import (NewThumbnailsLoader, SetFav, ThumbScale,
+                             UThreadPool, Utils)
+from system.scaner import (BaseScaner, DirsReady, ForcedScaner,
+                           PathCheckPassed, PathMismatch, ScanerWorker,
+                           ScanProgress, ThumbsAdded, ThumbsRemoved)
 
 from ._base_widgets import AllertWin, ConfirmWin, DarkGroupBox, UMainWindow
 from .bar_bottom import BarBottom
@@ -252,10 +253,21 @@ class WinMain(UMainWindow):
 	# -------------------------------------------------------------------------
 
 	def on_thumbs_added(self, data: ThumbsAdded):
-		self._on_thumbs_changed(data.mf_alias, data.dirs)
+
+		def on_finish(data_items: list[DataItem]):
+			for i in data_items:
+				print(i.filename)
+
+		def run_task():
+			task = NewThumbnailsLoader(Mf.current_mf, data.rel_paths)
+			task.sigs.finished.connect(on_finish)
+			UThreadPool.start(task)
+
+		self._on_thumbs_changed(data.mf_alias, data.rel_paths)
+		run_task()
 
 	def on_thumbs_removed(self, data: ThumbsRemoved):
-		self._on_thumbs_changed(data.mf_alias, data.dirs)
+		self._on_thumbs_changed(data.mf_alias, data.rel_paths)
 
 	def _on_thumbs_changed(self, mf_alias: str, dirs: frozenset[str]):
 		if Mf.current_mf is None or Mf.current_mf.mf_alias != mf_alias:
