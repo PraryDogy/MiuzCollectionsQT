@@ -242,9 +242,15 @@ class SizesWin(UMainWindow):
 		bg_lay.addWidget(title)
 		title.set_margins(5, 0, 5, 0)
 
-		descr = TransparentLabel(f"{Lng.data_size}: {total_size}")
-		descr.setContentsMargins(5, 0, 5, 0)
-		bg_lay.addWidget(descr)
+		total_size = TransparentLabel(f"{Lng.data_size}: {total_size}")
+		total_size.setContentsMargins(5, 0, 5, 0)
+		bg_lay.addWidget(total_size)
+
+		free_space_value = shutil.disk_usage(str(Static.APP_DATA_DIR)).free
+		free_space_value = Utils.get_f_size(free_space_value)
+		free_space = TransparentLabel(f"Доступно: {free_space_value}")
+		free_space.setContentsMargins(5, 0, 5, 0)
+		bg_lay.addWidget(free_space)
 
 		bg_lay.addSpacing(5)
 
