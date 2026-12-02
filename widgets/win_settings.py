@@ -387,6 +387,7 @@ class NonRebootableSettings(LightGroupBox):
 			restart_app()
 
 		self.confirm = ConfirmWin(Lng.reset_all_description, "red", "yellow")
+		self.confirm.confirm_btn.setText(Lng.erase_data)
 		self.confirm.ok_clicked.connect(fin)
 		self.confirm.center_to_parent(self.window())
 		self.confirm.show()
@@ -1120,7 +1121,7 @@ class WinSettings(UMainWindow):
 	restart_scaner = pyqtSignal()
 	mf_created = pyqtSignal(object)   # главному окну: каталог создан
 	WIDTH = 700
-	HEIGHT = 670
+	HEIGHT = 570
 
 	def __init__(self):
 		super().__init__()
