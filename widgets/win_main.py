@@ -155,9 +155,6 @@ class WinMain(UMainWindow):
 		# состояние для восстановления сетки после авто-обновления
 		self._pending_selection: list[str] | None = None
 		self._pending_scroll = 0
-		self._auto_reload_timer = QTimer(self)
-		self._auto_reload_timer.setSingleShot(True)
-		self._auto_reload_timer.timeout.connect(self._auto_reload)
 
 		self.bar_top = BarTop()
 		# отступ справа в заголовке окна
@@ -253,34 +250,53 @@ class WinMain(UMainWindow):
 	# Изменения миниатюр от сканера: авто-обновление сетки
 	# -------------------------------------------------------------------------
 
+	def _is_current_mf(self, mf_alias: str) -> bool:
+		return Mf.current_mf is not None and Mf.current_mf.mf_alias == mf_alias
+
+	def _has_active_filters(self) -> bool:
+		"""Фильтры, по которым новый файл может не попасть в сетку."""
+		return any((
+			Dynamic.py_date_start,
+			Dynamic.py_date_end,
+			Dynamic.word_tags_list,
+			Dynamic.favs_tag_enabled,
+			Dynamic.search_words_list,
+			Dynamic.img_search_thumb_paths,
+		))
+
 	def on_thumbs_added(self, data: ThumbsAdded):
+		if not self._is_current_mf(data.mf_alias):
+			return
 
-		def on_finish(data_items: list[DataItem]):
-			for i in data_items:
-				print(i.filename)
+		task = NewThumbnailsLoader(Mf.current_mf, list(data.rel_paths))
+		self._thumb_tasks.add(task)
+		task.sigs.finished.connect(
+			lambda items, alias=data.mf_alias, t=task: self._on_new_thumbs(alias, items, t)
+		)
+		UThreadPool.start(task)
 
-		def run_task():
-			task = NewThumbnailsLoader(Mf.current_mf, data.rel_paths)
-			task.sigs.finished.connect(on_finish)
-			UThreadPool.start(task)
+	def _on_new_thumbs(self, mf_alias: str, items: list[DataItem], task):
+		self._thumb_tasks.discard(task)
+		if not items or not self._is_current_mf(mf_alias):
+			return
 
-		self._on_thumbs_changed(data.mf_alias, data.rel_paths)
-		run_task()
+		if self._has_active_filters():
+			# новый файл мог не пройти фильтр: проверяем полным запросом
+			self.load_st_grid()
+			return
+
+		current = Dynamic.current_dir
+		show_sub = not Dynamic.no_subfolders_tag_enabled
+		visible = [
+			item for item in items
+			if is_in_view(current, frozenset({os.path.dirname(item.rel_path)}), show_sub)
+		]
+		self.grid.add_thumbs(visible)
 
 	def on_thumbs_removed(self, data: ThumbsRemoved):
-		self._on_thumbs_changed(data.mf_alias, data.rel_paths)
-
-	def _on_thumbs_changed(self, mf_alias: str, dirs: frozenset[str]):
-		if Mf.current_mf is None or Mf.current_mf.mf_alias != mf_alias:
+		if not self._is_current_mf(data.mf_alias):
 			return
-		if not is_in_view(Dynamic.current_dir, dirs, not Dynamic.no_subfolders_tag_enabled):
-			return
-		# таймер перезапускается при каждом пакете: перерисовка один раз после паузы
-		self._auto_reload_timer.start(AUTO_RELOAD_MS)
-
-	def _auto_reload(self):
-		"""Перестраивает сетку, сохраняя выделение и позицию прокрутки."""
-		self._load_grid(keep_view=True)
+		self.grid.remove_thumbs(data.rel_paths)
 
 	def _restore_view(self, urls: list[str], scroll: int):
 		"""Возвращает выделение. Если выделения нет, возвращает прокрутку."""
@@ -614,13 +630,11 @@ class WinMain(UMainWindow):
 	# -------------------------------------------------------------------------
 
 	def load_st_grid(self):
+		print("load st grid")
 		"""Пользовательская навигация: перестраивает сетку без сохранения выделения."""
 		self._load_grid(keep_view=False)
 
 	def _load_grid(self, keep_view: bool):
-		# любая перестройка сетки отменяет отложенную авто-перерисовку
-		self._auto_reload_timer.stop()
-
 		if keep_view:
 			self._pending_selection = [
 				w.data_item.rel_path for w in self.grid.selected_widgets
