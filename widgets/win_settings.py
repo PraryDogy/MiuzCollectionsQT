@@ -284,8 +284,13 @@ class SizesWin(UMainWindow):
 
 			for col, value in enumerate(values):
 				label = TransparentLabel(value)
+				if col == 0:
+					label.set_elide(True)
+					label.setToolTip(value)  # полное название показываем при наведении
 				grid.addWidget(label, row, col)
 
+		# первая колонка тянется, остальные занимают только свою ширину
+		grid.setColumnStretch(0, 1)
 		bg_lay.addWidget(grid_widget)
 
 		btn_wid = TransparentWidget()

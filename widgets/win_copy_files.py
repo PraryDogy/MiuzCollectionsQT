@@ -53,7 +53,7 @@ class ReplaceWin(UMainWindow):
 
 		self.central_layout.addSpacing(2)
 
-		self.filename_label = WrapLabel(self, self.filename)
+		self.filename_label = WrapLabel(self, self.filename[:400])
 		self.filename_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
 		self.filename_label.set_style("regular", "regular", "bold")
 		self.central_layout.addWidget(self.filename_label)

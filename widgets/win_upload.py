@@ -27,7 +27,7 @@ class UploadWin(UMainWindow):
 
 		self.central_layout.addSpacing(2)
 
-		self.dest_widget = WrapLabel(self, dest)
+		self.dest_widget = WrapLabel(self, dest[:400])
 		self.dest_widget.setAlignment(Qt.AlignmentFlag.AlignCenter)
 		self.dest_widget.set_style("regular", "regular", "bold")
 		self.central_layout.addWidget(self.dest_widget)
