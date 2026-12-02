@@ -326,8 +326,8 @@ class ServersWin(UMainWindow):
 		self.setFocus()
 		self.init_data()
 
-		self.v_list.clearSelection()
-		self.v_list.setCurrentRow(-1)
+		# self.v_list.clearSelection()
+		# self.v_list.setCurrentRow(-1)
 
 	# Загрузка данных из JSON
 	def init_data(self):
