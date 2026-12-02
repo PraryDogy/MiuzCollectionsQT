@@ -267,6 +267,7 @@ class ThumbnailsLoader(URunnable):
 			search_conditions = []
 			for word in Dynamic.search_words_list:
 				# путь или имя файла превращается в тот же ключ, что и name_key
+				word = word.strip().strip("\"'«»“”‘’")
 				key = Utils.search_key(word)
 				if not key:
 					continue
