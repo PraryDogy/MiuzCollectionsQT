@@ -195,6 +195,20 @@ class Utils:
 		stem = os.path.splitext(os.path.basename(rel_img_path))[0]
 		return Utils.normalize_key(stem)
 
+	@staticmethod
+	def search_key(text: str) -> str:
+		"""
+		Ключ для поиска. Обычный текст нормализуется как есть.
+		Если введён путь или имя файла, берётся имя без расширения,
+		то есть то же, что попадает в name_key.
+		"""
+		_EXT_RE = re.compile(r"\.[A-Za-z0-9]{1,5}$")
+		text = text.strip()
+		if "/" in text or "\\" in text:
+			text = os.path.basename(text.replace("\\", "/").rstrip("/"))
+			text = _EXT_RE.sub("", text)
+		return Utils.normalize_key(text)
+
 	def tinted_svg(path: str | Path, color: str) -> QByteArray:
 		FIGMA_FILL_COLOR = "#AAAAAA"
 		_FIGMA_RE = re.compile(re.escape(FIGMA_FILL_COLOR), re.IGNORECASE)

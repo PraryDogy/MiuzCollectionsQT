@@ -12,6 +12,7 @@ import sqlalchemy
 from PyQt6.QtCore import (QObject, QRectF, QRunnable, QSize, Qt, QThreadPool,
                           pyqtSignal)
 from PyQt6.QtGui import QColor, QImage, QPainter, QPainterPath
+from sqlalchemy import literal
 
 from cfg import Dynamic, JsonData, Static
 
@@ -140,6 +141,7 @@ class ThumbnailsLoader(URunnable):
 	Загружает изображения из БД и формирует список DbImagesLoaderItem для UI.
 	Сигнал finished_ возвращает список DbImagesLoaderItem.
 	"""
+	MIN_REVERSE_KEY_LEN = 6
 
 	class Sigs(QObject):
 		finished_ = pyqtSignal(list)
@@ -228,6 +230,7 @@ class ThumbnailsLoader(URunnable):
 		rel_path = Dynamic.current_dir
 		if rel_path == os.sep:
 			rel_path = ""
+
 		stmt = (
 			sqlalchemy.select(
 				Thumbs.rel_img_path,
@@ -251,10 +254,7 @@ class ThumbnailsLoader(URunnable):
 
 		if Dynamic.no_subfolders_tag_enabled:
 			two_slash = f"{Utils.escape_like(rel_path)}/%/%"
-			stmt = (
-				stmt
-				.where(Thumbs.rel_img_path.not_ilike(two_slash, escape="\\"))
-			)
+			stmt = stmt.where(Thumbs.rel_img_path.not_ilike(two_slash, escape="\\"))
 
 		if Dynamic.word_tags_list:
 			filters = [
@@ -266,11 +266,24 @@ class ThumbnailsLoader(URunnable):
 		if Dynamic.search_words_list:
 			search_conditions = []
 			for word in Dynamic.search_words_list:
-				key = Utils.normalize_key(word)
-				if key:
-					search_conditions.append(
-						Thumbs.name_key.like(f"%{Utils.escape_like(key)}%", escape="\\")
-					)
+				# путь или имя файла превращается в тот же ключ, что и name_key
+				key = Utils.search_key(word)
+				if not key:
+					continue
+
+				# ключ из БД содержится в запросе: "miuz2301" находит "2301miuz"
+				forward = Thumbs.name_key.like(
+					f"%{Utils.escape_like(key)}%", escape="\\"
+				)
+
+				# запрос содержит ключ из БД: вставленный путь находит свой файл
+				backward = sqlalchemy.and_(
+					sqlalchemy.func.length(Thumbs.name_key) >= self.MIN_REVERSE_KEY_LEN,
+					literal(key).contains(Thumbs.name_key),
+				)
+
+				search_conditions.append(sqlalchemy.or_(forward, backward))
+
 			if search_conditions:
 				stmt = stmt.where(sqlalchemy.or_(*search_conditions))
 
