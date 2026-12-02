@@ -22,6 +22,45 @@ from .stop_list import StopList
 from .utils import Utils
 
 
+def build_data_items(res: list[tuple], readable_date: ReadableDateItem) -> list[DataItem]:
+	thumbs = []
+	scaled_fn = Utils.thumb_scaler()
+	ind = Dynamic.current_pixmap_size_index
+	size = Static.THUMB_WIDTHS[ind]
+
+	for rel_img_path, rel_thumb_path, mod, fav in res:
+		abs_thumb_path_ = Mf.get_abs_thumb_path(rel_thumb_path)
+
+		img_bgr = cv2.imread(abs_thumb_path_)
+		if img_bgr is None:
+			continue
+
+		h, w = img_bgr.shape[:2]
+		base_qimage = QImage(img_bgr.data, w, h, 3 * w, QImage.Format.Format_BGR888).copy()
+
+		resized_qimages = [None] * len(Static.THUMB_WIDTHS)
+		resized_qimages[ind] = scaled_fn(base_qimage, size)
+
+		mod_time = datetime.fromtimestamp(mod)
+		hour_min_sec = str(mod_time.time())
+		q_date = readable_date.qdate_from_timestamp(mod)
+		str_date = readable_date.get_readable_date(q_date)
+
+		thumbs.append(DataItem(
+			base_qimage=base_qimage,
+			resized_qimages=resized_qimages,
+			rel_thumb_path=rel_thumb_path,
+			rel_path=rel_img_path,
+			abs_path=Mf.current_mf.create_abs_path(rel_img_path),
+			fav=fav,
+			day_month_year=str_date,
+			hour_min_sec=hour_min_sec,
+			filename=os.path.basename(rel_img_path),
+			ext=os.path.splitext(rel_img_path)[1].lstrip(".").upper(),
+		))
+	return thumbs
+
+
 class URunnable(QRunnable):
 	def __init__(self):
 		super().__init__()
@@ -161,51 +200,7 @@ class ThumbnailsLoader(URunnable):
 			self.sigs.finished_.emit([])
 
 	def create_dict(self, res: list[tuple]):
-
-		thumbs = []
-
-		scaled_fn = Utils.thumb_scaler()
-		ind = Dynamic.current_pixmap_size_index
-		size = Static.THUMB_WIDTHS[ind]
-
-		for rel_img_path, rel_thumb_path, mod, fav in res:
-			abs_thumb_path_ = Mf.get_abs_thumb_path(rel_thumb_path)
-
-			# cv2.imread вернёт None, если файла нет или он не читается
-			img_bgr = cv2.imread(abs_thumb_path_)
-			if img_bgr is None:
-				continue
-
-			# Qt читает BGR напрямую: без cvtColor и без лишней копии массива.
-			# .copy() обязателен: без него QImage ссылается на буфер numpy.
-			h, w = img_bgr.shape[:2]
-			base_qimage = QImage(img_bgr.data, w, h, 3 * w, QImage.Format.Format_BGR888).copy()
-
-			# считаем только текущий размер, остальные None, досчитываются по требованию
-			resized_qimages = [None] * len(Static.THUMB_WIDTHS)
-			resized_qimages[ind] = scaled_fn(base_qimage, size)
-
-			mod_time = datetime.fromtimestamp(mod)
-			time_ = mod_time.time()
-			hour_min_sec = str(time_)
-
-			q_date = self.readable_date.qdate_from_timestamp(mod)
-			str_date = self.readable_date.get_readable_date(q_date)
-
-			item = DataItem(
-				base_qimage=base_qimage,
-				resized_qimages=resized_qimages,
-				rel_thumb_path=rel_thumb_path,
-				rel_path=rel_img_path,
-				abs_path=Mf.current_mf.create_abs_path(rel_img_path),
-				fav=fav,
-				day_month_year=str_date,
-				hour_min_sec=hour_min_sec,
-				filename=os.path.basename(rel_img_path),
-				ext=os.path.splitext(rel_img_path)[1].lstrip(".").upper()
-			)
-			thumbs.append(item)
-		return thumbs
+		return build_data_items(res, self.readable_date)
 
 	@staticmethod
 	def stop_list_patterns() -> list[str]:
@@ -834,56 +829,15 @@ class NewThumbnailsLoader(URunnable):
 
 	def load_thumbnails(self):
 		with Dbase.main_engine.connect() as conn:
-			stmt = sqlalchemy.select(Thumbs.rel_img_path, Thumbs.rel_thumb_path, Thumbs.mod, Thumbs.fav)
-			stmt = stmt.where(Thumbs.mf_alias == self.mf.mf_alias)
-			stmt = stmt.where(Thumbs.rel_img_path.in_(self.rel_paths))
+			stmt = (
+				sqlalchemy.select(Thumbs.rel_img_path, Thumbs.rel_thumb_path, Thumbs.mod, Thumbs.fav)
+				.where(Thumbs.mf_alias == self.mf.mf_alias)
+				.where(Thumbs.rel_img_path.in_(self.rel_paths))
+				.order_by(-Thumbs.mod if Dynamic.sort_by_mod_enabled else -Thumbs.id)
+			)
 			result = conn.execute(stmt).all()
 
 		self.sigs.finished.emit(self.create_dict(result))
 
 	def create_dict(self, res: list[tuple]):
-
-		thumbs = []
-
-		scaled_fn = Utils.thumb_scaler()
-		ind = Dynamic.current_pixmap_size_index
-		size = Static.THUMB_WIDTHS[ind]
-
-		for rel_img_path, rel_thumb_path, mod, fav in res:
-			abs_thumb_path_ = Mf.get_abs_thumb_path(rel_thumb_path)
-
-			# cv2.imread вернёт None, если файла нет или он не читается
-			img_bgr = cv2.imread(abs_thumb_path_)
-			if img_bgr is None:
-				continue
-
-			# Qt читает BGR напрямую: без cvtColor и без лишней копии массива.
-			# .copy() обязателен: без него QImage ссылается на буфер numpy.
-			h, w = img_bgr.shape[:2]
-			base_qimage = QImage(img_bgr.data, w, h, 3 * w, QImage.Format.Format_BGR888).copy()
-
-			# считаем только текущий размер, остальные None, досчитываются по требованию
-			resized_qimages = [None] * len(Static.THUMB_WIDTHS)
-			resized_qimages[ind] = scaled_fn(base_qimage, size)
-
-			mod_time = datetime.fromtimestamp(mod)
-			time_ = mod_time.time()
-			hour_min_sec = str(time_)
-
-			q_date = self.readable_date.qdate_from_timestamp(mod)
-			str_date = self.readable_date.get_readable_date(q_date)
-
-			item = DataItem(
-				base_qimage=base_qimage,
-				resized_qimages=resized_qimages,
-				rel_thumb_path=rel_thumb_path,
-				rel_path=rel_img_path,
-				abs_path=Mf.current_mf.create_abs_path(rel_img_path),
-				fav=fav,
-				day_month_year=str_date,
-				hour_min_sec=hour_min_sec,
-				filename=os.path.basename(rel_img_path),
-				ext=os.path.splitext(rel_img_path)[1].lstrip(".").upper()
-			)
-			thumbs.append(item)
-		return thumbs
+		return build_data_items(res, self.readable_date)

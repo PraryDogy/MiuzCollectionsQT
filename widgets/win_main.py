@@ -144,6 +144,7 @@ class WinMain(UMainWindow):
 
 		self.ww = 1240 if JsonData.square_thumbs else 1160
 
+		self._thumb_tasks: set = set()
 		self.forced_scaner_dirs = ForcedDirsRegistry()
 		self.go_to_url: str | None = None
 		self.files_to_copy = set()

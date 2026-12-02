@@ -986,6 +986,65 @@ class Grid(UScrollVerticalArea):
 					self._add_sel(wid)
 		self._bulk_selection(apply)
 
+	def _on_content_changed(self):
+		"""Хук для наследников: вызывается после добавления или удаления виджетов."""
+		pass
+
+	def _detach(self, rel_paths) -> bool:
+		"""Убирает виджеты из сетки без перестройки всей раскладки. True, если что-то удалено."""
+		targets = [self.url_to_wid[p] for p in set(rel_paths) if p in self.url_to_wid]
+		if not targets:
+			return False
+
+		self._bulk_selection(lambda: [self._remove_sel(w) for w in targets])
+		for w in targets:
+			if self.wid_under_mouse is w:
+				self.wid_under_mouse = None
+			del self.url_to_wid[w.data_item.rel_path]
+			self.grid_lay.removeWidget(w)
+			w.hide()
+			w.deleteLater()
+		return True
+
+	def remove_thumbs(self, rel_paths) -> None:
+		self.grid_wid.setUpdatesEnabled(False)
+		try:
+			if not self._detach(rel_paths):
+				return
+		finally:
+			self.grid_wid.setUpdatesEnabled(True)
+
+		self._layout_count = -1
+		self.rearrange()
+		self._on_content_changed()
+
+	def add_thumbs(self, items: list[DataItem]) -> None:
+		if not items:
+			return
+
+		self.thumb_cls = SquareThumb if JsonData.square_thumbs else Thumb
+		self.thumb_cls.calculate_size()
+
+		self.grid_wid.setUpdatesEnabled(False)
+		try:
+			# уже существующий файл заменяем новым виджетом
+			self._detach([item.rel_path for item in items])
+
+			# новые виджеты в начало словаря, порядок остальных не меняем
+			new_widgets = {}
+			for item in items:
+				wid = self.thumb_cls(item)
+				wid.set_no_frame()
+				new_widgets[item.rel_path] = wid
+			self.url_to_wid = {**new_widgets, **self.url_to_wid}
+		finally:
+			self.grid_wid.setUpdatesEnabled(True)
+
+		self._layout_count = -1
+		self.rearrange()
+		self._kick_settle()
+		self._on_content_changed()
+
 	def restore_view(self, urls: list[str], scroll: int):
 		"""Восстанавливает сетку после перестройки: раскладка, выделение, прокрутка.
 
@@ -1569,6 +1628,12 @@ class GridStandart(Grid):
 			self.hide_empty_state()
 			self._kick_settle()
 		self.finished_.emit()
+
+	def _on_content_changed(self):
+		if self.url_to_wid:
+			self.hide_empty_state()
+		else:
+			self.show_empty_state()
 
 	def dragEnterEvent(self, a0):
 		a0.acceptProposedAction()
