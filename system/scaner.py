@@ -98,14 +98,14 @@ class PathCheckPassed:
 class ThumbsAdded:
     mf_alias: str
     count: int
-    rel_paths: frozenset[str]
+    rel_paths: frozenset[str]   # rel_img_path изображений
 
 
 @dataclass(frozen=True)
 class ThumbsRemoved:
     mf_alias: str
     count: int
-    rel_paths: frozenset[str]   # rel_path папок, откуда удалены файлы
+    rel_paths: frozenset[str]   # rel_img_path изображений
 
 
 class ScanIncomplete(Exception):
@@ -694,9 +694,9 @@ class MfScan:
             )
             conn.execute(sqlalchemy.insert(Thumbs.table).values(rows))
 
-        dirs = frozenset(r[Thumbs.rel_img_path.name] for r in rows)
+        images = frozenset(r[Thumbs.rel_img_path.name] for r in rows)
         self.env.queue.put(
-            ThumbsAdded(mf_alias=self.mf.mf_alias, count=len(rows), rel_paths=dirs)
+            ThumbsAdded(mf_alias=self.mf.mf_alias, count=len(rows), rel_paths=images)
         )
 
     # ---------- папки в БД ----------
@@ -734,28 +734,27 @@ class MfScan:
 
     def _remove_dir_thumbs(self, dirs: list[DirItem]) -> None:
         total_deleted = 0
-        removed_dirs: set[str] = set()
+        removed_images: set[str] = set()
 
         with self.engine.begin() as conn:
             for d in dirs:
                 prefix = Utils.escape_like(d.rel_path)
-                thumbs = conn.execute(
-                    sqlalchemy.select(Thumbs.rel_thumb_path)
+                rows = conn.execute(
+                    sqlalchemy.select(Thumbs.rel_thumb_path, Thumbs.rel_img_path)
                     .where(Thumbs.rel_img_path.ilike(f"{prefix}/%", escape="\\"))
                     .where(Thumbs.mf_alias == self.mf.mf_alias)
-                ).scalars().all()
+                ).all()
 
-                if thumbs:
-                    removed_dirs.add(d.rel_path)
-
-                for i in range(0, len(thumbs), BATCH_SIZE):
+                for i in range(0, len(rows), BATCH_SIZE):
                     if not self.mf.is_root_alive():
                         print("root lost, stop removing thumbs", self.mf.mf_alias)
                         break
-                    chunk = thumbs[i:i + BATCH_SIZE]
+                    chunk = rows[i:i + BATCH_SIZE]
+                    thumb_paths = [r[0] for r in chunk]
+
                     thumb_ids = (
                         sqlalchemy.select(Thumbs.id)
-                        .where(Thumbs.rel_thumb_path.in_(chunk))
+                        .where(Thumbs.rel_thumb_path.in_(thumb_paths))
                         .where(Thumbs.mf_alias == self.mf.mf_alias)
                     )
                     conn.execute(
@@ -764,19 +763,20 @@ class MfScan:
                     )
                     result = conn.execute(
                         sqlalchemy.delete(Thumbs.table)
-                        .where(Thumbs.rel_thumb_path.in_(chunk))
+                        .where(Thumbs.rel_thumb_path.in_(thumb_paths))
                         .where(Thumbs.mf_alias == self.mf.mf_alias)
                     )
                     total_deleted += result.rowcount
-                    for rel_thumb_path in chunk:
-                        _delete_thumb_file(rel_thumb_path)
+                    removed_images.update(r[1] for r in chunk)
+                    for p in thumb_paths:
+                        _delete_thumb_file(p)
 
         if total_deleted:
             self.env.queue.put(
                 ThumbsRemoved(
                     mf_alias=self.mf.mf_alias,
                     count=total_deleted,
-                    rel_paths=frozenset(removed_dirs),
+                    rel_paths=frozenset(removed_images),
                 )
             )
 
