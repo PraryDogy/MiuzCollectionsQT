@@ -107,6 +107,17 @@ LightHoverGroupBox[hovered="true"] {
     border: 1px solid #aebccb;
 }
 
+HoverGroupBox {
+    background: #ffffff;
+    border: 1px solid #d9e1ea;
+    border-radius: 8px;
+}
+
+HoverGroupBox[hovered="true"] {
+    background: #f3f6f9;
+    border: 1px solid #aebccb;
+}
+
 USep {
     background: #d5dde6;
     border: none;
@@ -115,6 +126,13 @@ USep {
 
 DarkGroupBox {
     background: #eef2f6;
+    border: 1px solid #e1e7ee;
+    border-radius: 8px;
+    color: #1f2933;
+}
+
+BaseGroupBox {
+    background: #f1f4f7;
     border: 1px solid #e1e7ee;
     border-radius: 8px;
     color: #1f2933;
@@ -140,6 +158,10 @@ SquareThumb {
     background: #ffffff;
 }
 
+SquareThumb[selected="true"] {
+    background: #e9eef5;
+}
+
 /* PY: размер плитки — setFixedSize, отступы — setContentsMargins. */
 ThumbImgWidget {
     background: #e9edf2;
@@ -162,6 +184,7 @@ ThumbMiuzBlueTextWidget {
 }
 
 _TitleTextLabel {
+    color: #1f2933;
     font-weight: bold;
     font-size: 20px;
 }
@@ -179,6 +202,13 @@ WinImgSearchDropWidget {
     background: #f1f4f7;
     border: 2px dashed #c8d2dd;
     border-radius: 8px;
+}
+
+UpBtnLabel {
+    background: rgba(255, 255, 255, 255);
+    border: 1px solid #c8d2dd;
+    border-radius: 18px;
+    color: #1f2933;
 }
 
 UMainWinOverlay {
@@ -266,7 +296,6 @@ RedButton:pressed {
     border: 1px solid #f04a57;
 }
 
-
 SvgBg {
     background: transparent;
     border: none;
@@ -302,6 +331,10 @@ ULineEdit {
 ULineEdit:hover {
     background: #f3f6f9;
     border: 1px solid #aebccb;
+}
+
+ULineEdit:focus {
+    border: 1px solid #1a7cf0;
 }
 
 USpinBox {
@@ -527,6 +560,52 @@ UTreeWidget::branch:has-children:open {
 
 
 /* =====================================================================
+   ТАБЛИЦЫ
+   ===================================================================== */
+
+UTableWidget {
+    background: #ffffff;
+    border: 1px solid #d5dde6;
+    border-radius: 8px;
+    color: #1f2933;
+    gridline-color: #e1e7ee;
+    padding: 2px 2px 2px 2px;
+    selection-background-color: #e3ebf4;
+    selection-color: #1f2933;
+}
+
+UTableWidget QTableCornerButton::section {
+    background: #f1f4f7;
+    border: none;
+    border-bottom: 1px solid #d5dde6;
+    border-right: 1px solid #d5dde6;
+}
+
+UTableWidget QHeaderView::section {
+    background: #f1f4f7;
+    color: #5b6775;
+    border: none;
+    border-bottom: 1px solid #d5dde6;
+    padding: 5px 8px 5px 8px;
+    font-size: 11px;
+    font-weight: normal;
+}
+
+UTableWidget::item {
+    background: transparent;
+    border: none;
+    color: #1f2933;
+    padding: 4px 8px 4px 8px;
+}
+
+UTableWidget::item:selected,
+UTableWidget::item:selected:!active {
+    background: #e3ebf4;
+    color: #1f2933;
+}
+
+
+/* =====================================================================
    ТЕГИ
    ===================================================================== */
 
@@ -554,6 +633,11 @@ TagWidget[style="gray"] {
 }
 
 TagWidget[style="gray"]:hover {
+    background: #dbe2ea;
+    border: 1px solid #c8d2dd;
+}
+
+TagWidget[style="gray"][hovered="true"] {
     background: #dbe2ea;
     border: 1px solid #c8d2dd;
 }
@@ -596,6 +680,11 @@ TagWidget[style="transparent"] {
 }
 
 TagWidget[style="transparent"]:hover {
+    background: #e3ebf4;
+    border: 1px solid #aebccb;
+}
+
+TagWidget[style="transparent"][hovered="true"] {
     background: #e3ebf4;
     border: 1px solid #aebccb;
 }
@@ -710,6 +799,14 @@ WrapLabel[state="gray"] {
     color: #5b6775;
 }
 
+TransparentLabel[state="warn"] {
+    color: #b45309;
+}
+
+TransparentLabel[state="ok"] {
+    color: #047857;
+}
+
 TransparentLabel[text_weight="regular"],
 WrapLabel[text_weight="regular"] {
     font-weight: normal;
@@ -728,6 +825,10 @@ WrapLabel[text_size="small"] {
 TransparentLabel[text_size="big"],
 WrapLabel[text_size="big"] {
     font-size: 20px;
+}
+
+TransparentWidget QLabel {
+    color: #1f2933;
 }
 
 CalendarCircle[circle="selected"] {
@@ -796,6 +897,10 @@ CalendarBigDate {
 }
 
 
+/* =====================================================================
+   СПИСКИ СЕРВЕРОВ И ИГНОР-ЛИСТ
+   ===================================================================== */
+
 ServerList {
     background: #ffffff;
     border: 1px solid #c8d2dd;
@@ -838,6 +943,22 @@ IgnoreListWin UListWidget::item:selected:!active {
     border-radius: 6px;
 }
 
+ServersWin UListWidget {
+    background: #ffffff;
+    border: 1px solid #d9e1ea;
+    border-radius: 8px;
+    color: #1f2933;
+}
+
+ServersWin UListWidget::item:selected {
+    background: #dbe4ee;
+    border-radius: 6px;
+}
+
+
+/* =====================================================================
+   ТЕКСТОВЫЕ ПОЛЯ И ОБЛАСТИ
+   ===================================================================== */
 
 UTextEdit {
     background: #ffffff;
@@ -847,6 +968,15 @@ UTextEdit {
     padding: 5px 2px 5px 2px;
 }
 
+WinTextSearch UTextEdit {
+    background: #ffffff;
+    border: 1px solid #c8d2dd;
+}
+
+
+/* =====================================================================
+   НАСТРОЙКИ
+   ===================================================================== */
 
 MfAliasWidget ULineEdit {
     background: #f3f6f9;
@@ -856,7 +986,6 @@ MfAliasWidget UPushButton {
     background: #f3f6f9;
 }
 
-
 RebootableSettings UPushButton {
     background: #f3f6f9;
 }
@@ -864,7 +993,6 @@ RebootableSettings UPushButton {
 RebootableSettings USpinBox {
     background: #f3f6f9;
 }
-
 
 /* Выбор темы: иконка и текст одного цвета, отличается фон и рамка */
 ThemeBtn {
@@ -877,21 +1005,30 @@ ThemeBtn[selected="false"] {
     border: 1px solid #d9e1ea;
 }
 
+ThemeBtn[selected="false"][hovered="true"] {
+    background: #f3f6f9;
+    border: 1px solid #aebccb;
+}
+
 ThemeBtn[selected="true"] {
     background: #e9eef5;
     border: 2px solid #1a7cf0;
 }
 
-
-WinTextSearch UTextEdit {
-    background: #ffffff;
-    border: 1px solid #c8d2dd;
+ThemeBtn[selected="true"][hovered="true"] {
+    background: #dbe4ee;
+    border: 2px solid #1a7cf0;
 }
 
-UpBtn {
-    background: rgba(255, 255, 255, 255);
-    border: 1px solid #c8d2dd;
-    border-radius: 18px;
+/* Наведение строк с выбором (RowArrowWidget) */
+RowArrowWidget {
+    background: transparent;
+    border: none;
+    border-radius: 6px;
+}
+
+RowArrowWidget[hovered="true"] {
+    background: #e3ebf4;
 }
 
 PathFoundOverlay {
@@ -899,4 +1036,12 @@ PathFoundOverlay {
     border: 1px solid #d9e1ea;
     border-radius: 8px;
     color: #1f2933;
+}
+
+PathFoundOverlay[state="warn"] {
+    border: 1px solid #d9a520;
+}
+
+PathFoundOverlay[state="ok"] {
+    border: 1px solid #10b981;
 }
