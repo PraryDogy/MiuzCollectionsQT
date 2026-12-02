@@ -886,9 +886,19 @@ ThemeBtn[selected="false"] {
     border: 1px solid #26333f;
 }
 
+ThemeBtn[selected="false"][hovered="true"] {
+    background: #263446;
+    border: 1px solid #3a4b5e;
+}
+
 ThemeBtn[selected="true"] {
     background: #263446;
     border: 2px solid #0a6ce0;
+}
+
+ThemeBtn[selected="true"][hovered="true"] {
+    background: #2f3f53;
+    border: 2px solid #1a7cf0;
 }
 
 WinTextSearch UTextEdit {
@@ -908,6 +918,7 @@ PathFoundOverlay {
     background: #1e2a37;
     border: 1px solid #3a4b5e;
 }
+
 ServersWin UListWidget {
     background: #19232e;
     border: 1px solid #26333f;

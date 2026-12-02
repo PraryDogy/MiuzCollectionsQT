@@ -412,6 +412,7 @@ class ThemeBtn(TransparentFrame):
 		self.setCursor(Qt.CursorShape.PointingHandCursor)
 		self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
 		self.setProperty("selected", False)
+		self.setProperty("hovered", "false")
 
 		self.h_lay = QHBoxLayout(self)
 		self.h_lay.setContentsMargins(10, 5, 10, 5)
@@ -435,9 +436,27 @@ class ThemeBtn(TransparentFrame):
 
 	def _set_state(self, selected: bool):
 		self.setProperty("selected", selected)
+		self._repolish()
+
+	def _set_hovered(self, value: bool):
+		new_value = "true" if value else "false"
+		if self.property("hovered") == new_value:
+			return
+		self.setProperty("hovered", new_value)
+		self._repolish()
+
+	def _repolish(self):
 		# без unpolish/polish QSS не применит новое состояние
 		self.style().unpolish(self)
 		self.style().polish(self)
+
+	def enterEvent(self, event):
+		self._set_hovered(True)
+		return super().enterEvent(event)
+
+	def leaveEvent(self, event):
+		self._set_hovered(False)
+		return super().leaveEvent(event)
 
 	def mouseReleaseEvent(self, a0):
 		if a0.button() == Qt.MouseButton.LeftButton:
