@@ -9,9 +9,9 @@ from PyQt6 import sip
 from PyQt6.QtCore import QEvent, QSize, Qt, pyqtSignal
 from PyQt6.QtGui import QAction, QContextMenuEvent, QIcon, QImage, QPixmap
 from PyQt6.QtSvgWidgets import QSvgWidget
-from PyQt6.QtWidgets import (QApplication, QHBoxLayout, QLineEdit, QSizePolicy,
-                             QSpacerItem, QSplitter, QTableWidgetItem,
-                             QVBoxLayout, QGridLayout)
+from PyQt6.QtWidgets import (QApplication, QGridLayout, QHBoxLayout, QLineEdit,
+                             QSizePolicy, QSpacerItem, QSplitter,
+                             QTableWidgetItem, QVBoxLayout)
 
 from cfg import Dynamic, JsonData, Static, Themes
 from system.icon_cache import gray, refresh, register
@@ -19,7 +19,7 @@ from system.items import Mf
 from system.lang import Lng
 from system.multiprocess import ProcessWorker
 from system.runnable import (HashDirSize, HashDirSizeItem, MfCleaner,
-                             UThreadPool)
+                             OrphanCleaner, OrphanThumbsSize, UThreadPool)
 from system.themes import ThemeChanger
 from system.utils import Utils
 
@@ -31,8 +31,7 @@ from ._base_widgets import (ActiveButton, AllertWin, ArrowActionWidget,
                             UListWidgetItem, UMainWindow, UMenu, UPushButton,
                             USep, USpinBox, UTableWidget)
 from .win_new_mf import NewMfWin
-from system.runnable import (HashDirSize, HashDirSizeItem, MfCleaner,
-                             OrphanThumbsSize, UThreadPool)
+
 
 def restart_app():
 	ProcessWorker.stop_all()
@@ -277,6 +276,8 @@ class SizesWin(UMainWindow):
 		self.resize(500, 330)
 		self.central_layout.setSpacing(10)
 
+		self._reclaimable_bytes = 0
+
 		bg = DarkGroupBox()
 		self.central_layout.addWidget(bg)
 		bg_lay = QVBoxLayout(bg)
@@ -344,6 +345,11 @@ class SizesWin(UMainWindow):
 		btn_lay = QHBoxLayout(btn_wid)
 		btn_lay.setContentsMargins(0, 0, 0, 0)
 		btn_lay.setSpacing(5)
+
+		self.clean_btn = UPushButton(Lng.clean_space)
+		self.clean_btn.clicked.connect(self.start_clear_task)
+		btn_lay.addWidget(self.clean_btn)
+
 		btn_lay.addStretch()
 
 		show_btn = UPushButton(Lng.reveal_in_finder)
@@ -360,6 +366,39 @@ class SizesWin(UMainWindow):
 
 		self._start_size_task()
 
+	def start_clear_task(self):
+		size_text = Utils.get_f_size(self._reclaimable_bytes)
+		text = Lng.clean_space_confirm.format(size=size_text)
+
+		self.confirm = ConfirmWin(text, "blue", "yellow")
+		self.confirm.confirm_btn.setText(Lng.clean_space)
+		self.confirm.ok_clicked.connect(self._run_clear)
+		self.confirm.center_to_parent(self)
+		self.confirm.show()
+
+	def _run_clear(self):
+		if sip.isdeleted(self):
+			return
+		self.clean_btn.setEnabled(False)
+		self.reclaim_row.set_value("...")
+
+		self.clear_task = OrphanCleaner()
+		self.clear_task.sigs.finished_.connect(self._on_clear_finished)
+		UThreadPool.start(self.clear_task)
+
+	def _on_clear_finished(self, removed: int):
+		if sip.isdeleted(self):
+			return
+		self.clean_btn.setEnabled(True)
+
+		self.allert = AllertWin(Lng.done, "blue", "blue")
+		self.allert.ok_clicked.connect(self.allert.deleteLater)
+		self.allert.center_to_parent(self)
+		self.allert.show()
+
+		# пересчитываем занятое место и сколько ещё можно очистить
+		self._start_size_task()
+
 	def _start_size_task(self):
 		# ссылку держим на окне, иначе задача может быть удалена до завершения
 		self.hashdir_size = HashDirSize()
@@ -373,6 +412,7 @@ class SizesWin(UMainWindow):
 	def _on_orphans_ready(self, size: int):
 		if sip.isdeleted(self):
 			return
+		self._reclaimable_bytes = size
 		self.reclaim_row.set_value(Utils.get_f_size(size))
 
 	def _on_sizes_ready(self, size_items: list[HashDirSizeItem]):

@@ -815,3 +815,11 @@ class Lng:
 		"Можно очистить",
 		"Can be freed"
 	)
+	clean_space = (
+		"Освободить место",
+		"Free up space"
+	)
+	clean_space_confirm = (
+		"Освободить место ({size})? Это безопасно и не затронет данные.",
+		"Free up space ({size})? This is safe and won't affect your data.",
+	)

@@ -555,6 +555,7 @@ class OrphanThumbsSize(URunnable):
 
 		total = 0
 		for rel_path in orphan_paths | foreign_paths:
+			print(rel_path)
 			try:
 				total += os.path.getsize(real_thumbs[rel_path])
 			except OSError:
@@ -562,6 +563,105 @@ class OrphanThumbsSize(URunnable):
 				continue
 
 		return total
+
+
+class OrphanCleaner(URunnable):
+	"""
+	Очистка данных, которых нет в Mf.items:
+	- файлы миниатюр в HASHDIR без записи в Thumbs;
+	- записи Thumbs и Properties для mf_alias, которых нет в Mf.items;
+	- файлы миниатюр таких каталогов в HASHDIR.
+	Сигнал возвращает количество удалённых файлов.
+	"""
+
+	class Sigs(QObject):
+		finished_ = pyqtSignal(int)
+
+	def __init__(self):
+		super().__init__()
+		self.sigs = OrphanCleaner.Sigs()
+		# копия списка каталогов: поток не должен читать Mf.items напрямую во время изменений
+		self.known_aliases = {mf.mf_alias for mf in Mf.items}
+
+	def task(self):
+		try:
+			removed = self._task()
+		except Exception:
+			print(traceback.format_exc())
+			removed = 0
+		self.sigs.finished_.emit(removed)
+
+	def _task(self) -> int:
+		# 1. Все файлы миниатюр на диске в формате rel_thumb_path
+		disk_thumbs: dict[str, str] = {}
+		for root, _, files in os.walk(str(Static.HASHDIR)):
+			for name in files:
+				abs_path = os.path.join(root, name)
+				disk_thumbs[Mf.get_rel_thumb_path(abs_path)] = abs_path
+
+				# 2. Записи БД: id, путь миниатюры, alias каталога
+		with Dbase.main_engine.connect() as conn:
+			db_rows = conn.execute(
+				sqlalchemy.select(Thumbs.id, Thumbs.rel_thumb_path, Thumbs.mf_alias)
+			).all()
+
+		db_thumb_paths = {rel_thumb_path for _, rel_thumb_path, _ in db_rows}
+
+		# 3. Сироты на диске: файла нет в БД
+		orphan_files = set(disk_thumbs) - db_thumb_paths
+
+		# 4. Записи чужих каталогов: alias нет в Mf.items
+		foreign_rows = [
+			(thumb_id, rel_thumb_path)
+			for thumb_id, rel_thumb_path, mf_alias in db_rows
+			if mf_alias not in self.known_aliases
+		]
+		foreign_thumb_paths = {rel_thumb_path for _, rel_thumb_path in foreign_rows}
+		foreign_ids = [thumb_id for thumb_id, _ in foreign_rows]
+
+		# 5. Удаляем файлы: сироты и миниатюры чужих каталогов, которые есть на диске
+		removed = 0
+		hashdir = Static.HASHDIR.resolve()
+		for rel_path in orphan_files | (foreign_thumb_paths & set(disk_thumbs)):
+			abs_path = Path(disk_thumbs[rel_path]).resolve()
+			# защита: удаляем только файлы строго внутри HASHDIR
+			if hashdir not in abs_path.parents:
+				continue
+			try:
+				abs_path.unlink(missing_ok=True)
+				removed += 1
+			except OSError as e:
+				print(f"OrphanCleaner: не удалось удалить {abs_path}: {e}")
+				continue
+			# пустую папку hashdir убираем, но не сам hashdir
+			parent = abs_path.parent
+			if parent != hashdir and hashdir in parent.parents:
+				try:
+					parent.rmdir()
+				except OSError:
+					pass
+
+		# 6. Чистим БД одной транзакцией: Properties, затем Thumbs
+		if foreign_ids:
+			with Dbase.main_engine.begin() as conn:
+				for i in range(0, len(foreign_ids), 500):
+					chunk = foreign_ids[i:i + 500]
+					conn.execute(
+						sqlalchemy.delete(Properties.table)
+						.where(Properties.thumb_id.in_(chunk))
+					)
+					conn.execute(
+						sqlalchemy.delete(Thumbs.table)
+						.where(Thumbs.id.in_(chunk))
+					)
+			# записи Dirs чужих каталогов тоже не нужны
+			with Dbase.main_engine.begin() as conn:
+				conn.execute(
+					sqlalchemy.delete(Dirs.table)
+					.where(Dirs.mf_alias.not_in(self.known_aliases))
+				)
+
+		return removed
 
 
 class ImgArrayQImage(URunnable):
