@@ -258,6 +258,7 @@ class StatRow(TransparentWidget):
 		lay.addWidget(self.title_label)
 
 		self.value_label = TransparentLabel("...")
+		self.value_label.set_style("regular", "regular", "bold")
 		lay.addWidget(self.value_label)
 
 		lay.addStretch()
