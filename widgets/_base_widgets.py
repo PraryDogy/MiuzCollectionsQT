@@ -1025,26 +1025,26 @@ class _TitleTextLabel(TransparentLabel):
 
 
 class TitleTextWidget(TransparentWidget):
-	def __init__(self, text: str, svg: Path):
+	def __init__(self, text: str, svg: Path | None = None):
 		super().__init__()
 		self.h_layout = QHBoxLayout(self)
 		self.h_layout.setSpacing(10)
 		self.h_layout.setContentsMargins(0, 0, 0, 0)
 
-		self.svg_widget = QSvgWidget(str(svg))
-		self.svg_widget.setFixedSize(23, 23)
-		self.h_layout.addWidget(self.svg_widget)
+		self.svg_widget = None
+		if svg is not None:
+			self.svg_widget = QSvgWidget(str(svg))
+			self.svg_widget.setFixedSize(23, 23)
+			self.h_layout.addWidget(self.svg_widget)
 
 		self.text_widget = _TitleTextLabel(text)
 		self.h_layout.addWidget(self.text_widget)
 
 
 class TitleWidget(TransparentWidget):
-	def __init__(self, title: str, descr: str = None, title_svg: Path = None, sep: bool = True):
+	def __init__(self, title: str, descr: str = None, title_svg: Path | None = None, sep: bool = True):
 		super().__init__()
 
-		# Высота зависит от ширины (перенос строк в описании),
-		# по вертикали виджет не растягивается сверх содержимого
 		sp = QSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Maximum)
 		sp.setHeightForWidth(True)
 		self.setSizePolicy(sp)
