@@ -77,7 +77,7 @@ class RowArrowWidget(TransparentFrame):
 		layout.setSpacing(10)
 
 		self.left_icon = QSvgWidget(str(icon))
-		self.left_icon.setFixedSize(16, 16)
+		self.left_icon.setFixedSize(21, 21)
 		layout.addWidget(self.left_icon)
 
 		self.text_widget = TransparentLabel(text)
@@ -445,7 +445,7 @@ class CatalogOrderWin(UMainWindow):
 		super().__init__(parent)
 		self.set_always_on_top()
 		self.set_close_only()
-		self.setWindowTitle(Lng.catalog_sort)
+		self.setWindowTitle(Lng.sort)
 		self.central_layout.setSpacing(10)
 
 		card = DarkGroupBox()
@@ -455,7 +455,7 @@ class CatalogOrderWin(UMainWindow):
 		card_lay.setSpacing(5)
 
 		title = TitleWidget(
-			title=Lng.catalog_sort,
+			title=Lng.sort,
 			descr=Lng.catalog_sort_descr,
 			title_svg=Static.GRAY_ICONS / "sort 2.svg",
 			sep=True
@@ -508,6 +508,8 @@ class CatalogOrderWin(UMainWindow):
 			item.setData(Qt.ItemDataRole.UserRole, alias)
 			self.list_widget.addItem(item)
 
+			item.setIcon(QIcon(str(Static.COLOR_ICONS / "image_folder.svg")))
+
 		self.list_widget.setCurrentRow(0)
 
 	def _current_aliases(self) -> list[str]:
@@ -528,7 +530,7 @@ class CatalogOrderWin(UMainWindow):
 		self.order_saved.emit()
 		self.close()
 
-		self.allert = AllertWin(Lng.catalog_sort_applied, "blue", "green")
+		self.allert = AllertWin(Lng.changes_saved, "blue", "green")
 		self.allert.ok_clicked.connect(self.allert.deleteLater)
 		self.allert.center_to_parent(self.window())
 		self.allert.show()

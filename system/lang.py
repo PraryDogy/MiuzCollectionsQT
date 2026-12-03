@@ -841,9 +841,9 @@ class Lng:
 		"Alphabetical",
 	)
 
-	catalog_sort_applied = (
-		"Сортировка каталогов применена",
-		"Catalog order applied",
+	changes_saved = (
+		"Изменения сохранены",
+		"Changes saved",
 	)
 	success = (
 		"Успешно",
