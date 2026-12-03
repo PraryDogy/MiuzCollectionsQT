@@ -1196,16 +1196,15 @@ class MfOrderPage(DarkGroupBox):
 		super().__init__()
 
 		main_lay = QVBoxLayout(self)
-		main_lay.setContentsMargins(10, 10, 10, 15)
+		main_lay.setContentsMargins(10, 10, 10, 10)
 		main_lay.setSpacing(10)
 
 		title = TitleWidget(
 			title=Lng.catalog_sort,
 			descr=Lng.catalog_sort_descr,
-			title_svg=Static.COLOR_ICONS / "image_folder.svg",
 			sep=False
 		)
-		title.set_margins(2, 0, 2, 0)
+		title.set_margins(5, 0, 5, 0)
 		main_lay.addWidget(title)
 
 		self.list_widget = UListWidget()
@@ -1232,6 +1231,10 @@ class MfOrderPage(DarkGroupBox):
 		model.rowsMoved.connect(self._schedule)
 		model.rowsInserted.connect(self._schedule)
 		model.rowsRemoved.connect(self._schedule)
+
+		self.list_widget.setCurrentRow(0)
+
+		self.ensurePolished()
 
 	def _schedule(self, *args):
 		self._timer.start(self.DEBOUNCE_MS)
