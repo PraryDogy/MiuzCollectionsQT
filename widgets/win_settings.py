@@ -1018,7 +1018,8 @@ class IgnoreListWin(UMainWindow):
 		save_btn.clicked.connect(self.save_changes)
 		btns_lay.addWidget(save_btn)
 
-		self.setFixedWidth(380)
+		self.resize(380, 100)
+		self.setMinimumWidth(380)
 		self.set_fixed_height_wraps()
 
 	def btn_cmd(self):
