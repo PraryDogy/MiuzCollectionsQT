@@ -317,7 +317,7 @@ class WinMain(UMainWindow):
 		"""Стоп-лист изменился в любую сторону: сканер пересчитает папки и миниатюры."""
 		self.stop_list_changed = True
 		self.restart_scaner_task()
-		self.allert = AllertWin(Lng.stop_list_updated, "blue", "blue")
+		self.allert = AllertWin(Lng.stop_list_updated, "blue", "green")
 		self.allert.center_to_parent(self)
 		self.allert.show()
 
@@ -603,13 +603,13 @@ class WinMain(UMainWindow):
 			self.allert = AllertWin(
 				text=Lng.mf_created.format(mf_alias=mf.mf_alias),
 				confirm_btn="blue",
-				icon="blue",
+				icon="green",
 			)
 			self.allert.center_to_parent(self)
 			QTimer.singleShot(500, self.allert.show)
 
 	def on_repair_done(self, clean_type: str):
-		self.allert = AllertWin(Lng.reindex_warning, "blue", "blue")
+		self.allert = AllertWin(Lng.reindex_warning, "blue", "green")
 		self.allert.center_to_parent(self)
 		self.allert.show()
 		# full_repair очищает миниатюры, но папки остаются: без полного прохода
