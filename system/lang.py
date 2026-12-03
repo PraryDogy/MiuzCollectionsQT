@@ -845,3 +845,7 @@ class Lng:
 		"Сортировка каталогов применена",
 		"Catalog order applied",
 	)
+	success = (
+		"Успешно",
+		"Success"
+	)

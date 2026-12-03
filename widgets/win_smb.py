@@ -154,7 +154,8 @@ class WinSmb(UMainWindow):
 			self.mf.mf_path = new_path
 			Mf.write_json_data()
 
-		self.allert = AllertWin(Lng.done, "blue", "blue")
+		self.allert = AllertWin(Lng.done, "regular", "green")
+		self.allert.confirm_btn.setText(Lng.ok)
 		self.allert.ok_clicked.connect(self.allert.deleteLater)
 		self.allert.center_to_parent(self)
 		self.allert.show()

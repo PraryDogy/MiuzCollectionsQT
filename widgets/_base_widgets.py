@@ -957,7 +957,12 @@ class AllertWin(UMainWindow):
 		self.set_always_on_top()
 		self.set_close_only()
 		self.show_titlebar_sep()
-		self.setWindowTitle(Lng.attention)
+
+		if icon == "green":
+			text = Static.APP_NAME
+		else:
+			text = Lng.attention
+		self.setWindowTitle(text)
 
 		self.central_layout.setSpacing(0)
 		self.central_layout.setAlignment(Qt.AlignmentFlag.AlignTop)
