@@ -288,10 +288,10 @@ class SizesWin(UMainWindow):
 			title_svg=Static.COLOR_ICONS / "hdd.svg",
 			sep=True
 		)
-		bg_lay.addWidget(title)
 		title.set_margins(5, 0, 5, 0)
+		bg_lay.addWidget(title)
 
-		# занятое место считается в фоне, до этого показываем «...»
+		# занятое место считается в фоне, пока показываем «...»
 		self.used_row = StatRow(Lng.data_size)
 		bg_lay.addWidget(self.used_row)
 
@@ -303,9 +303,9 @@ class SizesWin(UMainWindow):
 
 		bg_lay.addSpacing(5)
 
-		self.grid_widget = LightGroupBox()
-		self.grid_widget.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
-		self.grid = QGridLayout(self.grid_widget)
+		grid_widget = LightGroupBox()
+		grid_widget.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
+		self.grid = QGridLayout(grid_widget)
 		self.grid.setAlignment(Qt.AlignmentFlag.AlignTop)
 		self.grid.setContentsMargins(5, 5, 5, 5)
 		self.grid.setHorizontalSpacing(12)
@@ -316,14 +316,30 @@ class SizesWin(UMainWindow):
 			label.setStyleSheet("font-weight: bold;")
 			self.grid.addWidget(label, 0, col)
 
-		bg_lay.addWidget(self.grid_widget)
+		# строки создаём по каталогам сразу, значения досчитаем позже
+		# ключ — alias каталога, так результат задачи находит свои ячейки
+		self._value_labels: dict[str, tuple[TransparentLabel, TransparentLabel]] = {}
+		for row, mf in enumerate(Mf.items, 1):
+			alias_label = TransparentLabel(mf.mf_alias)
+			alias_label.set_elide(True)
+			alias_label.setToolTip(mf.mf_alias)
+
+			size_label = TransparentLabel("...")
+			count_label = TransparentLabel("...")
+
+			self.grid.addWidget(alias_label, row, 0)
+			self.grid.addWidget(size_label, row, 1)
+			self.grid.addWidget(count_label, row, 2)
+			self._value_labels[mf.mf_alias] = (size_label, count_label)
+
+		self.grid.setColumnStretch(0, 1)
+		bg_lay.addWidget(grid_widget)
 
 		btn_wid = TransparentWidget()
 		self.central_layout.addWidget(btn_wid)
 		btn_lay = QHBoxLayout(btn_wid)
 		btn_lay.setContentsMargins(0, 0, 0, 0)
 		btn_lay.setSpacing(5)
-
 		btn_lay.addStretch()
 
 		show_btn = UPushButton(Lng.reveal_in_finder)
@@ -334,6 +350,7 @@ class SizesWin(UMainWindow):
 		close_btn.clicked.connect(self.deleteLater)
 		btn_lay.addWidget(close_btn)
 
+		# высота считается один раз: строки уже есть, текст «...» по высоте не отличается от значений
 		self.setFixedWidth(410)
 		self.set_fixed_height_wraps()
 
@@ -346,26 +363,20 @@ class SizesWin(UMainWindow):
 		UThreadPool.start(self.hashdir_size)
 
 	def _on_sizes_ready(self, size_items: list[HashDirSizeItem]):
+		# окно могли закрыть, пока считался размер
+		if sip.isdeleted(self):
+			return
+
 		total = Utils.get_f_size(sum(item.size for item in size_items))
 		self.used_row.set_value(total)
 
-		for row, item in enumerate(size_items, 1):
-			values = (
-				item.mf.mf_alias,
-				Utils.get_f_size(item.size),
-				str(item.total_images),
-			)
-			for col, value in enumerate(values):
-				label = TransparentLabel(value)
-				if col == 0:
-					label.set_elide(True)
-					label.setToolTip(value)
-				self.grid.addWidget(label, row, col)
-
-		self.grid.setColumnStretch(0, 1)
-		self.set_fixed_height_wraps()
-		if len(size_items) <= 2:
-			self.setFixedHeight(300)
+		for item in size_items:
+			labels = self._value_labels.get(item.mf.mf_alias)
+			if labels is None:
+				continue
+			size_label, count_label = labels
+			size_label.setText(Utils.get_f_size(item.size))
+			count_label.setText(str(item.total_images))
 
 	def keyPressEvent(self, a0):
 		if a0.key() == Qt.Key.Key_Escape:
