@@ -39,12 +39,13 @@ class ReplaceWin(UMainWindow):
 
 	def _init_ui(self):
 		self.central_layout.setSpacing(0)
+		self.central_layout.setContentsMargins(15, 15, 15, 15)
 
 		icon = QSvgWidget(str(Static.COLOR_ICONS / "yellow_warning.svg"))
 		icon.setFixedSize(65, 65)
 		self.central_layout.addWidget(icon, alignment=Qt.AlignmentFlag.AlignCenter)
 
-		self.central_layout.addSpacing(5)
+		self.central_layout.addSpacing(10)
 
 		message = TransparentLabel(Lng.file_exists)
 		message.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -58,7 +59,7 @@ class ReplaceWin(UMainWindow):
 		self.filename_label.set_style("regular", "regular", "bold")
 		self.central_layout.addWidget(self.filename_label)
 
-		self.central_layout.addSpacing(5)
+		self.central_layout.addSpacing(10)
 
 		self.actions_widget = TransparentWidget()
 		self.central_layout.addWidget(self.actions_widget)

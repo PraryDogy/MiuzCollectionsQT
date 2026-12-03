@@ -14,12 +14,13 @@ class UploadWin(UMainWindow):
 		self.setWindowTitle(Lng.upload_files)
 		self.show_titlebar_sep()
 		self.central_layout.setSpacing(0)
+		self.central_layout.setContentsMargins(10, 10, 10, 10)
 
 		self.svg_widget = QSvgWidget(str(Static.COLOR_ICONS / "info.svg"))
 		self.svg_widget.setFixedSize(65, 65)
 		self.central_layout.addWidget(self.svg_widget, alignment=Qt.AlignmentFlag.AlignCenter)
 
-		self.central_layout.addSpacing(5)
+		self.central_layout.addSpacing(10)
 
 		self.descr = TransparentLabel(Lng.upload_files_description)
 		self.descr.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -32,7 +33,7 @@ class UploadWin(UMainWindow):
 		self.dest_widget.set_style("regular", "regular", "bold")
 		self.central_layout.addWidget(self.dest_widget)
 
-		self.central_layout.addSpacing(5)
+		self.central_layout.addSpacing(10)
 
 		self.ok_btn = ActiveButton(Lng.upload)
 		self.ok_btn.clicked.connect(self.ok_clicked.emit)

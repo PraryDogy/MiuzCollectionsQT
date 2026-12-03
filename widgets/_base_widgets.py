@@ -970,7 +970,6 @@ class AllertWin(UMainWindow):
 
 		self.confirm_button_cls = self.BUTTONS[confirm_btn]
 
-		# self.central_layout.addSpacing(5)
 		self._setup_icon(str(Static.COLOR_ICONS / self.ICONS[icon]))
 		self.central_layout.addSpacing(5)
 		self._setup_text(text)
