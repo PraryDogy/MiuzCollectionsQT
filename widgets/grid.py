@@ -456,7 +456,7 @@ class GridSortWidget(TransparentWidget):
 	def __init__(self):
 		super().__init__()
 
-		self.sort_icon = QIcon(str(gray("sort.svg")))
+		self.sort_icon = QIcon(str(gray("sort 2.svg")))
 
 		self.h_lay = QHBoxLayout(self)
 		self.h_lay.setContentsMargins(0, 0, 0, 0)
@@ -469,7 +469,7 @@ class GridSortWidget(TransparentWidget):
 		self.button.setIcon(self.sort_icon)
 		self.h_lay.addWidget(self.button)
 
-		register(self.button, "sort.svg")
+		register(self.button, "sort 2.svg")
 
 		self.button_menu = UMenu(parent=self)
 		self.button.setMenu(self.button_menu)

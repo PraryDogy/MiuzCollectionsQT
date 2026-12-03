@@ -508,6 +508,8 @@ class CatalogOrderWin(UMainWindow):
 			item.setData(Qt.ItemDataRole.UserRole, alias)
 			self.list_widget.addItem(item)
 
+		self.list_widget.setCurrentRow(1)
+
 	def _current_aliases(self) -> list[str]:
 		return [
 			self.list_widget.item(i).data(Qt.ItemDataRole.UserRole)
