@@ -1,4 +1,4 @@
-from PyQt6.QtCore import Qt, pyqtSignal, QTimer
+from PyQt6.QtCore import Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import QIcon
 from PyQt6.QtWidgets import QHBoxLayout
 
@@ -7,8 +7,9 @@ from system.icon_cache import gray
 from system.items import Mf, RootProbe, Servers
 from system.lang import Lng
 
-from ._base_widgets import (ActiveButton, MfPathWidget, QVBoxLayout,
-                            TitleWidget, TransparentWidget, UMainWindow, UPushButton, DarkGroupBox)
+from ._base_widgets import (ActiveButton, DarkGroupBox, MfPathWidget,
+                            QVBoxLayout, TitleWidget, TransparentLabel,
+                            TransparentWidget, UMainWindow, UPushButton)
 from .win_servers import ServersWin
 
 
@@ -31,19 +32,28 @@ class WinSmb(UMainWindow):
 		main_wrapper = DarkGroupBox()
 		self.central_layout.addWidget(main_wrapper)
 		wrapper_lay = QVBoxLayout(main_wrapper)
-		wrapper_lay.setContentsMargins(5, 10, 5, 10)
-		wrapper_lay.setSpacing(10)
-
-		descr = f"{Lng.catalog_name}: {mf.mf_alias}"
+		wrapper_lay.setContentsMargins(5, 5, 5, 5)
+		wrapper_lay.setSpacing(0)
 
 		title = TitleWidget(
 			title=Lng.catalog_unavailable,
-			descr=descr,
-			title_svg=Static.COLOR_ICONS / "yellow_warning.svg",
-			sep=False
+			sep=True
 		)
 		title.set_margins(5, 0, 5, 0)
 		wrapper_lay.addWidget(title)
+
+		wrapper_lay.addSpacing(5)
+
+		name = TransparentLabel(f"{Lng.catalog_name} : {mf.mf_alias}")
+		name.setContentsMargins(5, 0, 5, 0)
+		wrapper_lay.addWidget(name)
+
+		path_old = TransparentLabel(f"{Lng.location}: {mf.mf_paths[0]}")
+		path_old.setContentsMargins(5, 0, 5, 0)
+		path_old.set_elide(True)
+		wrapper_lay.addWidget(path_old)
+
+		wrapper_lay.addSpacing(10)
 
 		self.path_widget = MfPathWidget(mf)
 		wrapper_lay.addWidget(self.path_widget)
