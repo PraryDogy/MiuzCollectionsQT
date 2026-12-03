@@ -807,3 +807,7 @@ class Lng:
 		"Размер каталогов с индексированными изображениями.",
 		"Size of directories containing indexed images."
 	)
+	free_space = (
+		"Свободное место",
+		"Free space"
+	)

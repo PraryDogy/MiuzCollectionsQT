@@ -246,18 +246,34 @@ class RebootableSettings(LightGroupBox):
 		self.changed.emit()
 
 
+class StatRow(TransparentWidget):
+	def __init__(self, title: str):
+		super().__init__()
+		lay = QHBoxLayout(self)
+		lay.setContentsMargins(5, 0, 5, 0)
+		lay.setSpacing(5)
+
+		self.title_label = TransparentLabel(title)
+		self.title_label.set_style("gray", "regular", "regular")
+		lay.addWidget(self.title_label)
+
+		self.value_label = TransparentLabel("...")
+		lay.addWidget(self.value_label)
+
+		lay.addStretch()
+
+	def set_value(self, value: str):
+		self.value_label.setText(value)
+
+
 class SizesWin(UMainWindow):
-	def __init__(self, size_items: list[HashDirSizeItem], parent=None):
+	def __init__(self, parent=None):
 		super().__init__(parent)
 		self.set_always_on_top()
 		self.set_close_only()
 		self.setWindowTitle(Static.APP_NAME)
 		self.resize(500, 330)
 		self.central_layout.setSpacing(10)
-
-		total_size = Utils.get_f_size(sum(
-			item.size for item in size_items
-		))
 
 		bg = DarkGroupBox()
 		self.central_layout.addWidget(bg)
@@ -274,56 +290,32 @@ class SizesWin(UMainWindow):
 		bg_lay.addWidget(title)
 		title.set_margins(5, 0, 5, 0)
 
-		total_size = TransparentLabel(f"{Lng.data_size}: {total_size}")
-		total_size.setContentsMargins(5, 0, 5, 0)
-		bg_lay.addWidget(total_size)
+		# занятое место считается в фоне, до этого показываем «...»
+		self.used_row = StatRow(Lng.data_size)
+		bg_lay.addWidget(self.used_row)
 
-		free_space_value = shutil.disk_usage(str(Static.APP_DATA_DIR)).free
-		free_space_value = Utils.get_f_size(free_space_value)
-		free_space = TransparentLabel(f"Доступно: {free_space_value}")
-		free_space.setContentsMargins(5, 0, 5, 0)
-		bg_lay.addWidget(free_space)
+		# свободное место известно сразу
+		self.free_row = StatRow(Lng.free_space)
+		free_value = Utils.get_f_size(shutil.disk_usage(str(Static.APP_DATA_DIR)).free)
+		self.free_row.set_value(free_value)
+		bg_lay.addWidget(self.free_row)
 
 		bg_lay.addSpacing(5)
 
-		grid_widget = LightGroupBox()
-		grid_widget.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding,)
-		grid = QGridLayout(grid_widget)
-		grid.setAlignment(Qt.AlignmentFlag.AlignTop)
-		grid.setContentsMargins(5, 5, 5, 5)
-		grid.setHorizontalSpacing(12)
-		grid.setVerticalSpacing(12)
+		self.grid_widget = LightGroupBox()
+		self.grid_widget.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
+		self.grid = QGridLayout(self.grid_widget)
+		self.grid.setAlignment(Qt.AlignmentFlag.AlignTop)
+		self.grid.setContentsMargins(5, 5, 5, 5)
+		self.grid.setHorizontalSpacing(12)
+		self.grid.setVerticalSpacing(12)
 
-		headers = [
-			Lng.folder,
-			Lng.file_size,
-			Lng.images
-		]
-
-		for col, text in enumerate(headers):
+		for col, text in enumerate((Lng.folder, Lng.file_size, Lng.images)):
 			label = TransparentLabel(text)
 			label.setStyleSheet("font-weight: bold;")
-			grid.addWidget(label, 0, col)
+			self.grid.addWidget(label, 0, col)
 
-		grid.setColumnStretch(0, 1)
-
-		for row, item in enumerate(size_items, 1):
-			values = (
-				item.mf.mf_alias,
-				Utils.get_f_size(item.size),
-				str(item.total_images)
-			)
-
-			for col, value in enumerate(values):
-				label = TransparentLabel(value)
-				if col == 0:
-					label.set_elide(True)
-					label.setToolTip(value)  # полное название показываем при наведении
-				grid.addWidget(label, row, col)
-
-		# первая колонка тянется, остальные занимают только свою ширину
-		grid.setColumnStretch(0, 1)
-		bg_lay.addWidget(grid_widget)
+		bg_lay.addWidget(self.grid_widget)
 
 		btn_wid = TransparentWidget()
 		self.central_layout.addWidget(btn_wid)
@@ -343,6 +335,34 @@ class SizesWin(UMainWindow):
 
 		self.setFixedWidth(410)
 		self.set_fixed_height_wraps()
+
+		self._start_size_task()
+
+	def _start_size_task(self):
+		# ссылку держим на окне, иначе задача может быть удалена до завершения
+		self.hashdir_size = HashDirSize()
+		self.hashdir_size.sigs.finished_.connect(self._on_sizes_ready)
+		UThreadPool.start(self.hashdir_size)
+
+	def _on_sizes_ready(self, size_items: list[HashDirSizeItem]):
+		total = Utils.get_f_size(sum(item.size for item in size_items))
+		self.used_row.set_value(total)
+
+		for row, item in enumerate(size_items, 1):
+			values = (
+				item.mf.mf_alias,
+				Utils.get_f_size(item.size),
+				str(item.total_images),
+			)
+			for col, value in enumerate(values):
+				label = TransparentLabel(value)
+				if col == 0:
+					label.set_elide(True)
+					label.setToolTip(value)
+				self.grid.addWidget(label, row, col)
+
+		self.grid.setColumnStretch(0, 1)
+		self.set_fixed_height_wraps()
 		if len(size_items) <= 2:
 			self.setFixedHeight(300)
 
@@ -358,8 +378,6 @@ class NonRebootableSettings(LightGroupBox):
 		main_layout = QVBoxLayout(self)
 		main_layout.setContentsMargins(8, 5, 8, 5)
 		main_layout.setSpacing(5)
-
-		self.size_items = {}
 
 		data_size_wid = RowArrowWidget(Lng.data_storage_title, Static.COLOR_ICONS / "hdd.svg")
 		data_size_wid.clicked.connect(self.show_sizes_win)
@@ -377,8 +395,6 @@ class NonRebootableSettings(LightGroupBox):
 		erase_data_wid.clicked.connect(self.erase_all_data)
 		main_layout.addWidget(erase_data_wid)
 
-		self.get_sizes()
-
 	def erase_all_data(self, *args):
 
 		def fin():
@@ -393,16 +409,9 @@ class NonRebootableSettings(LightGroupBox):
 		self.confirm.show()
 
 	def show_sizes_win(self, *args):
-		self.sizes_win = SizesWin(self.size_items)
+		self.sizes_win = SizesWin()
 		self.sizes_win.center_to_parent(self.window())
 		self.sizes_win.show()
-
-	def get_sizes(self):
-		def on_finish(items: list[HashDirSizeItem]):
-			self.size_items = items
-		self.hashdir_size = HashDirSize()
-		self.hashdir_size.sigs.finished_.connect(on_finish)
-		UThreadPool.start(self.hashdir_size)
 
 
 class ThemeBtn(TransparentFrame):
