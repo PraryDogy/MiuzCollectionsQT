@@ -9,7 +9,7 @@ from system.lang import Lng
 
 from ._base_widgets import (ActiveButton, DarkGroupBox, MfPathWidget,
                             QVBoxLayout, TitleWidget, TransparentLabel,
-                            TransparentWidget, UMainWindow, UPushButton)
+                            TransparentWidget, UMainWindow, UPushButton, AllertWin)
 from .win_servers import ServersWin
 
 
@@ -153,6 +153,11 @@ class WinSmb(UMainWindow):
 			self.mf.old_mf_path = self.mf.mf_path
 			self.mf.mf_path = new_path
 			Mf.write_json_data()
+
+		self.allert = AllertWin(Lng.done, "blue", "blue")
+		self.allert.ok_clicked.connect(self.allert.deleteLater)
+		self.allert.center_to_parent(self)
+		self.allert.show()
 
 		self._finish(restart=True)
 
