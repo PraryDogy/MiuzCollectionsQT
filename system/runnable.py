@@ -555,7 +555,6 @@ class OrphanThumbsSize(URunnable):
 
 		total = 0
 		for rel_path in orphan_paths | foreign_paths:
-			print(rel_path)
 			try:
 				total += os.path.getsize(real_thumbs[rel_path])
 			except OSError:
