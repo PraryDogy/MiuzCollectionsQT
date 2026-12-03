@@ -17,6 +17,7 @@ class WinSmb(UMainWindow):
 	restart_scaner = pyqtSignal()
 	CHECK_MS = 1500
 	AUTOCLOSE = True
+	CLOSE_DELAY_MS = 1000   # пауза, чтобы пользователь увидел смену статуса перед закрытием
 
 	def __init__(self, mf: Mf):
 		super().__init__()
@@ -24,6 +25,8 @@ class WinSmb(UMainWindow):
 		self._user_control = False  # пользователь выбрал путь (обзор или drop)
 		self._dialog_open = False   # диалог обзора открыт прямо сейчас
 		self._closing = False
+		self._closing = False    # закрытие запланировано
+		self._finished = False   # _finish уже выполнен
 
 		self.set_close_only()
 		self.set_always_on_top()
@@ -91,33 +94,42 @@ class WinSmb(UMainWindow):
 		self.setFixedWidth(450)
 		self.set_fixed_height_wraps()
 
-	def _apply_path_state(self, path: str | None = None):
-		"""Меняет заголовок и описание, если путь доступен.
-		path — путь для проверки, по умолчанию путь каталога."""
+	def _apply_path_state(self, path: str | None = None) -> bool:
+		"""Если путь доступен, обновляет заголовок, описание и статус пути. Возвращает доступность."""
 		check = path or self.mf.mf_path
-		# print(check, RootProbe.is_available(check))
-		if check and RootProbe.is_available(check):
-			self.title_widget.title_widget.text_widget.setText(Lng.catalog_available)
-			self.path_description.setText(f"{Lng.location}: {check}")
+		if not check or not RootProbe.is_available(check):
+			return False
+
+		# set_path не испускает changed и сам вызывает update_ui() -> зелёный статус
+		self.path_widget.set_path(check)
+		self.title_widget.title_widget.text_widget.setText(Lng.catalog_available)
+		self.path_description.setText(f"{Lng.location}: {check}")
+		return True
 
 	def _on_user_busy(self, busy: bool):
 		self._dialog_open = busy
 
 	def _on_user_changed(self):
+		# пользователь выбрал путь через обзор или drop: авто-закрытие больше не нужно
 		self._user_control = True
 		self._apply_path_state(self.path_widget.draft_mf_path)
 
 	def _tick(self):
-		if not self.AUTOCLOSE:
+		if self._user_control or self._dialog_open or self._closing:
 			return
-		if self._user_control or self._dialog_open:
+		if not self._apply_path_state():
 			return
-		self._apply_path_state()
+
+		# каталог стал доступен сам: текст уже обновлён, закрываем, если это разрешено
+		self._closing = True
+		self._timer.stop()
+		if self.AUTOCLOSE:
+			QTimer.singleShot(self.CLOSE_DELAY_MS, lambda: self._finish(restart=True))
 
 	def _finish(self, restart: bool):
-		if self._closing:
+		if self._finished:
 			return
-		self._closing = True
+		self._finished = True
 		self._timer.stop()
 		if restart:
 			self.restart_scaner.emit()
