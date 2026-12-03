@@ -959,17 +959,20 @@ class AllertWin(UMainWindow):
 		self.show_titlebar_sep()
 
 		if icon == "green":
-			text = Static.APP_NAME
+			tit = Static.APP_NAME
 		else:
-			text = Lng.attention
-		self.setWindowTitle(text)
+			tit = Lng.attention
+		self.setWindowTitle(tit)
 
+		self.central_layout.setContentsMargins(15, 15, 15, 15)
 		self.central_layout.setSpacing(0)
 		self.central_layout.setAlignment(Qt.AlignmentFlag.AlignTop)
 
 		self.confirm_button_cls = self.BUTTONS[confirm_btn]
 
+		# self.central_layout.addSpacing(5)
 		self._setup_icon(str(Static.COLOR_ICONS / self.ICONS[icon]))
+		self.central_layout.addSpacing(5)
 		self._setup_text(text)
 		self._add_buttons()
 		self.set_fixed_height_wraps()
