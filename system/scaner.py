@@ -26,7 +26,7 @@ MATCH_THRESHOLD = 80
 SAMPLE_SIZE = 500
 
 # Сколько файлов обрабатывать пакетом перед записью в БД
-BATCH_SIZE = 10
+BATCH_SIZE = 5
 
 # mod = StopList.MOD (0): стоп-папка
 # mod = PENDING_MOD (-1): папка найдена, но её изображения ещё не проверены.
