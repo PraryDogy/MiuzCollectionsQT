@@ -811,3 +811,7 @@ class Lng:
 		"Свободное место",
 		"Free space"
 	)
+	reclaimable_space = (
+		"Можно очистить",
+		"Can be freed"
+	)

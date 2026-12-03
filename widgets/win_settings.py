@@ -31,7 +31,8 @@ from ._base_widgets import (ActiveButton, AllertWin, ArrowActionWidget,
                             UListWidgetItem, UMainWindow, UMenu, UPushButton,
                             USep, USpinBox, UTableWidget)
 from .win_new_mf import NewMfWin
-
+from system.runnable import (HashDirSize, HashDirSizeItem, MfCleaner,
+                             OrphanThumbsSize, UThreadPool)
 
 def restart_app():
 	ProcessWorker.stop_all()
@@ -301,6 +302,9 @@ class SizesWin(UMainWindow):
 		self.free_row.set_value(free_value)
 		bg_lay.addWidget(self.free_row)
 
+		self.reclaim_row = StatRow(Lng.reclaimable_space)
+		bg_lay.addWidget(self.reclaim_row)
+
 		bg_lay.addSpacing(5)
 
 		grid_widget = LightGroupBox()
@@ -361,6 +365,15 @@ class SizesWin(UMainWindow):
 		self.hashdir_size = HashDirSize()
 		self.hashdir_size.sigs.finished_.connect(self._on_sizes_ready)
 		UThreadPool.start(self.hashdir_size)
+
+		self.orphan_task = OrphanThumbsSize()
+		self.orphan_task.sigs.finished_.connect(self._on_orphans_ready)
+		UThreadPool.start(self.orphan_task)
+
+	def _on_orphans_ready(self, size: int):
+		if sip.isdeleted(self):
+			return
+		self.reclaim_row.set_value(Utils.get_f_size(size))
 
 	def _on_sizes_ready(self, size_items: list[HashDirSizeItem]):
 		# окно могли закрыть, пока считался размер

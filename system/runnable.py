@@ -507,6 +507,63 @@ class HashDirSize(URunnable):
 		return items
 
 
+class OrphanThumbsSize(URunnable):
+	"""Суммарный размер файлов миниатюр в HASHDIR, для которых нет записи в Thumbs."""
+
+	class Sigs(QObject):
+		finished_ = pyqtSignal(int)
+
+	def __init__(self):
+		super().__init__()
+		self.sigs = OrphanThumbsSize.Sigs()
+
+	def task(self):
+		try:
+			self.sigs.finished_.emit(self._task())
+		except Exception:
+			print(traceback.format_exc())
+			self.sigs.finished_.emit(0)
+
+	def _task(self) -> int:
+		# 1. Все файлы миниатюр на диске в формате rel_thumb_path
+		real_thumbs: dict[str, str] = {}
+		for root, _, files in os.walk(str(Static.HASHDIR)):
+			for name in files:
+				abs_path = os.path.join(root, name)
+				rel_path = Mf.get_rel_thumb_path(abs_path)
+				real_thumbs[rel_path] = abs_path
+
+		# 2. Все rel_thumb_path из БД с mf_alias, по всем каталогам
+		with Dbase.main_engine.connect() as conn:
+			stmt = sqlalchemy.select(Thumbs.rel_thumb_path, Thumbs.mf_alias)
+			db_rows = conn.execute(stmt).all()
+
+		db_thumb_paths = {row[0] for row in db_rows}
+		known_aliases = {mf.mf_alias for mf in Mf.items}
+
+		# 3. Файлы на диске, которых нет в БД: сироты
+		orphan_paths = set(real_thumbs) - db_thumb_paths
+
+		# 4. Миниатюры из БД, у которых каталога уже нет в Mf.items.
+		#    Файл на диске при этом ещё занимает место, поэтому тоже считаем.
+		#    Пути из шага 3 сюда не попадают, поэтому двойного учёта нет.
+		foreign_paths = {
+			rel_thumb_path
+			for rel_thumb_path, mf_alias in db_rows
+			if mf_alias not in known_aliases
+		} & set(real_thumbs)
+
+		total = 0
+		for rel_path in orphan_paths | foreign_paths:
+			try:
+				total += os.path.getsize(real_thumbs[rel_path])
+			except OSError:
+				# файл пропал между обходом и расчётом
+				continue
+
+		return total
+
+
 class ImgArrayQImage(URunnable):
 
 	class Sigs(QObject):
