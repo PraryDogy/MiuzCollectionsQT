@@ -35,12 +35,12 @@ class WinSmb(UMainWindow):
 		wrapper_lay.setContentsMargins(5, 5, 5, 5)
 		wrapper_lay.setSpacing(0)
 
-		title = TitleWidget(
+		self.title_widget = TitleWidget(
 			title=Lng.catalog_unavailable,
 			sep=True
 		)
-		title.set_margins(5, 0, 5, 0)
-		wrapper_lay.addWidget(title)
+		self.title_widget.set_margins(5, 0, 5, 0)
+		wrapper_lay.addWidget(self.title_widget)
 
 		wrapper_lay.addSpacing(5)
 
@@ -48,10 +48,10 @@ class WinSmb(UMainWindow):
 		name.setContentsMargins(5, 0, 5, 0)
 		wrapper_lay.addWidget(name)
 
-		path_old = TransparentLabel(f"{Lng.location}: {mf.mf_paths[0]}")
-		path_old.setContentsMargins(5, 0, 5, 0)
-		path_old.set_elide(True)
-		wrapper_lay.addWidget(path_old)
+		self.path_description = TransparentLabel(f"{Lng.location}: {mf.mf_path}")
+		self.path_description.setContentsMargins(5, 0, 5, 0)
+		self.path_description.set_elide(True)
+		wrapper_lay.addWidget(self.path_description)
 
 		wrapper_lay.addSpacing(10)
 
@@ -91,22 +91,26 @@ class WinSmb(UMainWindow):
 		self.setFixedWidth(450)
 		self.set_fixed_height_wraps()
 
+	def _apply_path_state(self):
+		"""Меняет заголовок и описание пути, если каталог доступен."""
+		if RootProbe.is_available(self.mf.mf_path):
+			self.title_widget.title_widget.text_widget.setText(Lng.catalog_available)
+			self.path_description.setText(f"{Lng.location}: {self.mf.mf_path}")
+
 	def _on_user_busy(self, busy: bool):
 		self._dialog_open = busy
 
 	def _on_user_changed(self):
-		# changed эмитится только из update_path: после обзора или drop
+		# changed эмитится из update_path: после обзора или drop
 		self._user_control = True
+		self._apply_path_state()
 
 	def _tick(self):
-		# в лаунчере отладки авто-закрытие выключено флагом AUTOCLOSE
 		if not self.AUTOCLOSE:
 			return
-		# каталог вернулся сам, и пользователь ничего не выбирал: закрываем
 		if self._user_control or self._dialog_open:
 			return
-		if RootProbe.is_available(self.mf.mf_path):
-			self._finish(restart=True)
+		self._apply_path_state()
 
 	def _finish(self, restart: bool):
 		if self._closing:

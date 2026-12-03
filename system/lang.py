@@ -53,6 +53,10 @@ class Lng:
 		"Каталог не найден",   # ru, индекс 0
 		"Catalog not found",   # en, индекс 1
 	)
+	catalog_available = (
+		"Каталог найден",   # ru, индекс 0
+		"Catalog found",   # en, индекс 1
+	)
 	open_default = ("Открыть по умолчанию", "Open by default")
 	open_in = ("Открыть в приложении", "Open in application")
 	alias_immutable = (
