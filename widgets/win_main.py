@@ -630,7 +630,6 @@ class WinMain(UMainWindow):
 	# -------------------------------------------------------------------------
 
 	def load_st_grid(self):
-		print("load st grid")
 		"""Пользовательская навигация: перестраивает сетку без сохранения выделения."""
 		self._load_grid(keep_view=False)
 
