@@ -464,6 +464,8 @@ class CatalogOrderWin(UMainWindow):
 		title.set_margins(5, 0, 5, 0)
 		card_lay.addWidget(title)
 
+		card_lay.addSpacing(5)
+
 		self.list_widget = UListWidget()
 		self.list_widget.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
 		self.list_widget.setDragEnabled(True)
@@ -472,6 +474,7 @@ class CatalogOrderWin(UMainWindow):
 		self.list_widget.setDragDropMode(QAbstractItemView.DragDropMode.InternalMove)
 		self.list_widget.setDefaultDropAction(Qt.DropAction.MoveAction)
 		self.list_widget.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+		self.list_widget.setMinimumHeight(100)
 		card_lay.addWidget(self.list_widget)
 
 		for mf in Mf.items:
@@ -505,8 +508,6 @@ class CatalogOrderWin(UMainWindow):
 
 		self.setFixedWidth(350)
 		self.set_fixed_height_wraps()
-		if self.height() <= 120:
-			self.setFixedHeight(120)
 
 	def _fit_list_height(self):
 		rows = max(self.list_widget.count(), 1)
