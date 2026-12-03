@@ -560,7 +560,8 @@ class NonRebootableSettings(LightGroupBox):
 
 		main_layout.addWidget(USep())
 
-		order_wid = RowArrowWidget(Lng.catalog_sort, Static.COLOR_ICONS / "sort.svg")
+		order_wid = RowArrowWidget(Lng.catalog_sort, Static.GRAY_ICONS / "sort 2.svg")
+		register(order_wid.left_icon, "sort 2.svg")
 		order_wid.clicked.connect(self.show_order_win)
 		main_layout.addWidget(order_wid)
 
