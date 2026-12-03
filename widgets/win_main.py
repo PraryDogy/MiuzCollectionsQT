@@ -570,7 +570,6 @@ class WinMain(UMainWindow):
 		self.new_mf_win.show()
 
 	def open_settings_win(self):
-		self.bar_top.settings_btn.set_selected_style()
 		self.settings_win = WinSettings()
 		self.settings_win.mf_removed.connect(self.on_mf_removed)
 		self.settings_win.repair_done.connect(self.on_repair_done)
@@ -578,8 +577,13 @@ class WinMain(UMainWindow):
 		self.settings_win.mf_created.connect(
 			lambda mf: self.on_mf_created(mf, show_alert=False)
 		)
+		self.settings_win.catalogs_reordered.connect(self.on_catalogs_reordered)
 		self.settings_win.center_to_parent(self.window())
 		self.settings_win.show()
+
+	def on_catalogs_reordered(self):
+		"""Порядок каталогов изменён в настройках: обновляем меню каталогов в шапке."""
+		self.bar_top.reload_catalog_menu()
 
 	def on_mf_removed(self):
 		"""Каталог удалён: выбираем первый, обновляем меню и перезапускаем сканер."""

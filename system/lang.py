@@ -823,3 +823,12 @@ class Lng:
 		"Освободить место ({size})? Это безопасно и не затронет данные.",
 		"Free up space ({size})? This is safe and won't affect your data.",
 	)
+	catalog_sort = (
+		"Сортировка каталогов",
+		"Catalog order",
+	)
+
+	catalog_sort_descr = (
+		"Перетащите каталоги, чтобы изменить порядок",
+		"Drag catalogs to change their order",
+	)

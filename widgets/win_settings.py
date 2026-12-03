@@ -6,12 +6,12 @@ from functools import partial
 from pathlib import Path
 
 from PyQt6 import sip
-from PyQt6.QtCore import QEvent, QSize, Qt, pyqtSignal
+from PyQt6.QtCore import QEvent, QSize, Qt, pyqtSignal, QTimer
 from PyQt6.QtGui import QAction, QContextMenuEvent, QIcon, QImage, QPixmap
 from PyQt6.QtSvgWidgets import QSvgWidget
 from PyQt6.QtWidgets import (QApplication, QGridLayout, QHBoxLayout, QLineEdit,
                              QSizePolicy, QSpacerItem, QSplitter,
-                             QTableWidgetItem, QVBoxLayout)
+                             QAbstractItemView, QVBoxLayout)
 
 from cfg import Dynamic, JsonData, Static, Themes
 from system.icon_cache import gray, refresh, register
@@ -1188,12 +1188,84 @@ class MfSettings(DarkGroupBox):
 		return super().mouseReleaseEvent(a0)
 
 
+class MfOrderPage(DarkGroupBox):
+	order_changed = pyqtSignal()
+	DEBOUNCE_MS = 1000
+
+	def __init__(self):
+		super().__init__()
+
+		main_lay = QVBoxLayout(self)
+		main_lay.setContentsMargins(10, 10, 10, 15)
+		main_lay.setSpacing(10)
+
+		title = TitleWidget(
+			title=Lng.catalog_sort,
+			descr=Lng.catalog_sort_descr,
+			title_svg=Static.COLOR_ICONS / "image_folder.svg",
+			sep=False
+		)
+		title.set_margins(2, 0, 2, 0)
+		main_lay.addWidget(title)
+
+		self.list_widget = UListWidget()
+		self.list_widget.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+		self.list_widget.setDragEnabled(True)
+		self.list_widget.setAcceptDrops(True)
+		self.list_widget.setDropIndicatorShown(True)
+		self.list_widget.setDragDropMode(QAbstractItemView.DragDropMode.InternalMove)
+		self.list_widget.setDefaultDropAction(Qt.DropAction.MoveAction)
+		main_lay.addWidget(self.list_widget)
+
+		# в данные строки кладём alias, по нему потом восстанавливаем порядок Mf
+		for mf in Mf.items:
+			item = UListWidgetItem(parent=self.list_widget, text=mf.mf_alias)
+			item.setData(Qt.ItemDataRole.UserRole, mf.mf_alias)
+			self.list_widget.addItem(item)
+
+		self._timer = QTimer(self)
+		self._timer.setSingleShot(True)
+		self._timer.timeout.connect(self._commit)
+
+		# при перетаскивании Qt может испустить любой из этих сигналов, debounce схлопывает их
+		model = self.list_widget.model()
+		model.rowsMoved.connect(self._schedule)
+		model.rowsInserted.connect(self._schedule)
+		model.rowsRemoved.connect(self._schedule)
+
+	def _schedule(self, *args):
+		self._timer.start(self.DEBOUNCE_MS)
+
+	def flush(self):
+		"""Записывает отложенное изменение немедленно (при уходе со страницы или закрытии)."""
+		if not self._timer.isActive():
+			return
+		self._timer.stop()
+		self._commit()
+
+	def _commit(self):
+		new_order = [
+			self.list_widget.item(i).data(Qt.ItemDataRole.UserRole)
+			for i in range(self.list_widget.count())
+		]
+		current_order = [mf.mf_alias for mf in Mf.items]
+		if new_order == current_order:
+			return
+
+		by_alias = {mf.mf_alias: mf for mf in Mf.items}
+		Mf.items[:] = [by_alias[alias] for alias in new_order if alias in by_alias]
+		Mf.write_json_data()
+		self.order_changed.emit()
+
+
 class WinSettings(UMainWindow):
 	closed = pyqtSignal()
 	mf_removed = pyqtSignal()
 	repair_done = pyqtSignal(str)
 	restart_scaner = pyqtSignal()
-	mf_created = pyqtSignal(object)   # главному окну: каталог создан
+	mf_created = pyqtSignal(object)
+	catalogs_reordered = pyqtSignal()   # главному окну: порядок каталогов изменён
+	ORDER_KEY = "order"                 # данные пункта «Сортировка каталогов»
 	WIDTH = 700
 	HEIGHT = 570
 
@@ -1252,13 +1324,21 @@ class WinSettings(UMainWindow):
 	def _build_left_menu(self):
 		self.left_menu.clear()
 
-		# Первая строка — общие настройки (data = None), остальные — папки (data = Mf)
+		# строка 0 — общие настройки (data = None)
 		self.main_settings_item = UListWidgetItem(parent=self.left_menu, text=Lng.general)
 		self.main_settings_item.setIcon(QIcon(str(gray("settings 1.svg"))))
 		self.main_settings_item.setData(Qt.ItemDataRole.UserRole, None)
 		self.left_menu.addItem(self.main_settings_item)
 		register(self.main_settings_item, "settings 1.svg")
 
+		# строка 1 — сортировка каталогов (data = ORDER_KEY)
+		self.order_item = UListWidgetItem(parent=self.left_menu, text=Lng.catalog_sort)
+		self.order_item.setIcon(QIcon(str(gray("sort.svg"))))
+		self.order_item.setData(Qt.ItemDataRole.UserRole, self.ORDER_KEY)
+		self.left_menu.addItem(self.order_item)
+		register(self.order_item, "sort.svg")
+
+		# остальные строки — каталоги (data = Mf)
 		for mf in Mf.items:
 			item = UListWidgetItem(self.left_menu, text=mf.mf_alias)
 			item.setIcon(QIcon(str(Static.COLOR_ICONS / "image_folder.svg")))
@@ -1292,12 +1372,11 @@ class WinSettings(UMainWindow):
 		self.mf_created.emit(mf)
 
 	def _on_mf_removed(self, mf: Mf):
-		# удаление уже записано в БД и JSON, несохранённых правок от него не осталось
 		self.has_unsaved = False
 		self.save_widget.hide_warning()
 
 		self._build_left_menu()
-		row = 1 if self.left_menu.count() > 1 else 0
+		row = 2 if self.left_menu.count() > 2 else 0
 		self.left_menu.setCurrentRow(row)
 		self._switch_page(row)
 
@@ -1313,15 +1392,23 @@ class WinSettings(UMainWindow):
 
 	def init_right_side(self):
 		item = self.left_menu.currentItem()
-		mf = item.data(Qt.ItemDataRole.UserRole)
+		data = item.data(Qt.ItemDataRole.UserRole)
 
-		if mf is None:
+		if data is None:
 			r_wid = GeneralSettings()
 			r_wid.restart_scaner.connect(self.restart_scaner.emit)
 			r_wid.saved.connect(self._on_page_saved)
+
+		elif isinstance(data, str) and data == self.ORDER_KEY:
+			r_wid = MfOrderPage()
+			r_wid.order_changed.connect(self._on_order_changed)
+			self.current_page = r_wid
+			self.right_lay.insertWidget(0, r_wid)
+			return  # у страницы нет changed/saved, дальше общий путь не нужен
+
 		else:
-			r_wid = MfSettings(mf)
-			r_wid.mf_removed.connect(lambda: self._on_mf_removed(mf))
+			r_wid = MfSettings(data)
+			r_wid.mf_removed.connect(lambda: self._on_mf_removed(data))
 			r_wid.repair_done.connect(self._on_repair_done)
 			r_wid.restart_scaner.connect(self.restart_scaner.emit)
 			r_wid.saved.connect(self._on_page_saved)
@@ -1329,6 +1416,21 @@ class WinSettings(UMainWindow):
 		r_wid.changed.connect(self._on_page_changed)
 		self.current_page = r_wid
 		self.right_lay.insertWidget(0, r_wid)
+
+	def _on_order_changed(self):
+		# порядок в Mf.items уже записан: перестраиваем меню и сообщаем главному окну
+		self.left_menu.blockSignals(True)
+		self._build_left_menu()
+		self.left_menu.setCurrentRow(1)
+		self.current_idx = 1
+		self.left_menu.blockSignals(False)
+
+		self.catalogs_reordered.emit()
+
+	def _flush_page(self):
+		# отложенная запись сортировки не должна потеряться при уходе со страницы
+		if isinstance(self.current_page, MfOrderPage):
+			self.current_page.flush()
 
 	def _on_repair_done(self, clean_type: str):
 		self.repair_done.emit(clean_type)
@@ -1344,7 +1446,8 @@ class WinSettings(UMainWindow):
 		# self.close()
 
 	def clear_right_side(self):
-		wids = (GeneralSettings, MfSettings)
+		self._flush_page()
+		wids = (GeneralSettings, MfSettings, MfOrderPage)
 		right_wid = self.right_wid.findChild(wids)
 		if right_wid is not None:
 			right_wid.deleteLater()
@@ -1423,6 +1526,7 @@ class WinSettings(UMainWindow):
 		return super().close()
 
 	def deleteLater(self):
+		self._flush_page()
 		if self.has_unsaved:
 			self._ask_discard_for_close()
 			return
@@ -1430,6 +1534,7 @@ class WinSettings(UMainWindow):
 		return super().deleteLater()
 
 	def closeEvent(self, a0):
+		self._flush_page()
 		if self.has_unsaved:
 			a0.ignore()
 			self._ask_discard_for_close()

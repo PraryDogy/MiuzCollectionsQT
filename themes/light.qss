@@ -1045,3 +1045,10 @@ PathFoundOverlay[state="warn"] {
 PathFoundOverlay[state="ok"] {
     border: 1px solid #10b981;
 }
+
+/* Сортировка каталогов: список внутри карточки */
+MfOrderPage UListWidget {
+    background: #ffffff;
+    border: 1px solid #d9e1ea;
+    border-radius: 8px;
+}
