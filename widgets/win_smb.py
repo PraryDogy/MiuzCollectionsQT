@@ -91,19 +91,21 @@ class WinSmb(UMainWindow):
 		self.setFixedWidth(450)
 		self.set_fixed_height_wraps()
 
-	def _apply_path_state(self):
-		"""Меняет заголовок и описание пути, если каталог доступен."""
-		if RootProbe.is_available(self.mf.mf_path):
+	def _apply_path_state(self, path: str | None = None):
+		"""Меняет заголовок и описание, если путь доступен.
+		path — путь для проверки, по умолчанию путь каталога."""
+		check = path or self.mf.mf_path
+		# print(check, RootProbe.is_available(check))
+		if check and RootProbe.is_available(check):
 			self.title_widget.title_widget.text_widget.setText(Lng.catalog_available)
-			self.path_description.setText(f"{Lng.location}: {self.mf.mf_path}")
+			self.path_description.setText(f"{Lng.location}: {check}")
 
 	def _on_user_busy(self, busy: bool):
 		self._dialog_open = busy
 
 	def _on_user_changed(self):
-		# changed эмитится из update_path: после обзора или drop
 		self._user_control = True
-		self._apply_path_state()
+		self._apply_path_state(self.path_widget.draft_mf_path)
 
 	def _tick(self):
 		if not self.AUTOCLOSE:
