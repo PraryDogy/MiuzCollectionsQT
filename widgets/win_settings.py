@@ -1214,6 +1214,7 @@ class MfOrderPage(DarkGroupBox):
 		self.list_widget.setDropIndicatorShown(True)
 		self.list_widget.setDragDropMode(QAbstractItemView.DragDropMode.InternalMove)
 		self.list_widget.setDefaultDropAction(Qt.DropAction.MoveAction)
+		self.list_widget.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
 		main_lay.addWidget(self.list_widget)
 
 		# в данные строки кладём alias, по нему потом восстанавливаем порядок Mf
