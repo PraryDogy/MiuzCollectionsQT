@@ -15,6 +15,7 @@ from .win_servers import ServersWin
 class WinSmb(UMainWindow):
 	restart_scaner = pyqtSignal()
 	CHECK_MS = 1500
+	AUTOCLOSE = True
 
 	def __init__(self, mf: Mf):
 		super().__init__()
@@ -88,6 +89,9 @@ class WinSmb(UMainWindow):
 		self._user_control = True
 
 	def _tick(self):
+		# в лаунчере отладки авто-закрытие выключено флагом AUTOCLOSE
+		if not self.AUTOCLOSE:
+			return
 		# каталог вернулся сам, и пользователь ничего не выбирал: закрываем
 		if self._user_control or self._dialog_open:
 			return

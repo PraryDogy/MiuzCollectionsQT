@@ -1024,18 +1024,16 @@ class _TitleTextLabel(TransparentLabel):
 		super().__init__(text, parent)
 
 
-# если переименовываешь, не забудь qss
 class TitleTextWidget(TransparentWidget):
-	def __init__(self, text: str, svg: Path = None):
+	def __init__(self, text: str, svg: Path):
 		super().__init__()
 		self.h_layout = QHBoxLayout(self)
 		self.h_layout.setSpacing(10)
 		self.h_layout.setContentsMargins(0, 0, 0, 0)
 
-		if svg:
-			self.svg_widget = QSvgWidget(str(svg))
-			self.svg_widget.setFixedSize(23, 23)
-			self.h_layout.addWidget(self.svg_widget)
+		self.svg_widget = QSvgWidget(str(svg))
+		self.svg_widget.setFixedSize(23, 23)
+		self.h_layout.addWidget(self.svg_widget)
 
 		self.text_widget = _TitleTextLabel(text)
 		self.h_layout.addWidget(self.text_widget)
@@ -1079,7 +1077,6 @@ class TitleWidget(TransparentWidget):
 
 	def set_margins(self, l, t, r, b):
 		self.v_lay.setContentsMargins(l, t, r, b)
-
 
 
 # если переименовываешь, не забудь qss
@@ -1155,19 +1152,16 @@ class ArrowActionWidget(LightHoverGroupBox):
 		self.setCursor(Qt.CursorShape.PointingHandCursor)
 		self.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Maximum)
 
-		# внешний горизонтальный layout: контент слева, стрелка справа
 		main_lay = QHBoxLayout(self)
 		main_lay.setContentsMargins(10, 5, 10, 5)
 		main_lay.setSpacing(10)
 
-		# левая часть: заголовок и описание
 		content = TransparentWidget()
 		self.text_lay = QVBoxLayout(content)
 		self.text_lay.setContentsMargins(0, 0, 0, 0)
 		self.text_lay.setSpacing(7)
 		self.text_lay.addWidget(TitleWidget(title, description, icon, sep=False))
 
-		# правая часть: стрелка, по центру по вертикали
 		self.start_btn = QSvgWidget(str(gray("arrow_right.svg")))
 		self.start_btn.setFixedSize(15, 15)
 
@@ -1431,13 +1425,13 @@ class PathFoundOverlay(TransparentFrame):
 
 class MfPathWidget(ArrowActionWidget):
 	changed = pyqtSignal()
-	user_busy = pyqtSignal(bool)   # True — открыт диалог выбора папки
+	user_busy = pyqtSignal(bool)
 
 	def __init__(self, mf: Mf = None):
 		super().__init__(
 			title=Lng.catalog_folder,
 			description=Lng.catalog_path_descr,
-			icon=Static.COLOR_ICONS / "finder.svg"
+			icon=gray("folder.svg"),
 		)
 		self.setAcceptDrops(True)
 		self.mf = mf
@@ -1468,7 +1462,6 @@ class MfPathWidget(ArrowActionWidget):
 
 	def update_ui(self):
 		if self._path_exists():
-
 			self.setToolTip(self.draft_mf_path)
 			self.status.set_good(self.draft_mf_path, lng=Lng.ok_catalog_path)
 		else:

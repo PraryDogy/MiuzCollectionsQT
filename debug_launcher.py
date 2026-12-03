@@ -190,6 +190,15 @@ LONG_TEXT = ("Длинный текст предупреждения в неск
              "б бкбкбк цуфкцубук ")
 
 
+def _new_smb_no_autoclose(mf):
+    """Окно SMB без авто-закрытия: флаг задаётся только для окна лаунчера."""
+    from widgets.win_smb import WinSmb
+    mf.mf_paths = ["sdfsdf"]
+    win = WinSmb(mf)
+    win.AUTOCLOSE = False   # атрибут экземпляра перекрывает значение класса
+    return win
+
+
 def build_factories(root: Path, mf, items, with_main: bool, with_geo: bool):
     copy_src = [items[0].abs_path]
     copy_dest = str(root / "catalog" / "Копия")
@@ -212,7 +221,7 @@ def build_factories(root: Path, mf, items, with_main: bool, with_geo: bool):
         ("Стоп-лист", lambda: _new("widgets.win_settings", "IgnoreListWin", mf)),
         ("Восстановление каталога", lambda: _new("widgets.win_settings", "MfRepairWin")),
         ("Отмена изменений", lambda: _new("widgets.win_settings", "CancelChangesWin", _lng("unsaved_changes_confirm"))),
-        ("Подключение SMB", lambda: _new("widgets.win_smb", "WinSmb", mf)),
+        ("Подключение SMB", lambda: _new_smb_no_autoclose(mf)),
         ("О программе", lambda: _new("widgets.bar_macos", "AboutWin")),
 
         # серверы и файлы
