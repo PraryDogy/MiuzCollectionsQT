@@ -437,7 +437,117 @@ class SizesWin(UMainWindow):
 		return super().keyPressEvent(a0)
 
 
+class CatalogOrderWin(UMainWindow):
+	order_changed = pyqtSignal()
+	DEBOUNCE_MS = 1000
+	ROW_HEIGHT = 30   # совпадает с height у UListWidget::item в QSS
+
+	def __init__(self, parent=None):
+		super().__init__(parent)
+		self.set_always_on_top()
+		self.set_close_only()
+		self.setWindowTitle(Lng.catalog_sort)
+		self.central_layout.setSpacing(10)
+
+		card = DarkGroupBox()
+		self.central_layout.addWidget(card)
+		card_lay = QVBoxLayout(card)
+		card_lay.setContentsMargins(10, 10, 10, 10)
+		card_lay.setSpacing(10)
+		card_lay.setAlignment(Qt.AlignmentFlag.AlignTop)
+
+		title = TitleWidget(
+			title=Lng.catalog_sort,
+			descr=Lng.catalog_sort_descr,
+			sep=False
+		)
+		title.set_margins(5, 0, 5, 0)
+		card_lay.addWidget(title)
+
+		self.list_widget = UListWidget()
+		self.list_widget.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+		self.list_widget.setDragEnabled(True)
+		self.list_widget.setAcceptDrops(True)
+		self.list_widget.setDropIndicatorShown(True)
+		self.list_widget.setDragDropMode(QAbstractItemView.DragDropMode.InternalMove)
+		self.list_widget.setDefaultDropAction(Qt.DropAction.MoveAction)
+		self.list_widget.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+		card_lay.addWidget(self.list_widget)
+
+		for mf in Mf.items:
+			item = UListWidgetItem(parent=self.list_widget, text=mf.mf_alias)
+			item.setData(Qt.ItemDataRole.UserRole, mf.mf_alias)
+			self.list_widget.addItem(item)
+
+		self._fit_list_height()
+
+		self._timer = QTimer(self)
+		self._timer.setSingleShot(True)
+		self._timer.timeout.connect(self._commit)
+
+		model = self.list_widget.model()
+		model.rowsMoved.connect(self._schedule)
+		model.rowsInserted.connect(self._schedule)
+		model.rowsRemoved.connect(self._schedule)
+		model.rowsInserted.connect(self._fit_list_height)
+		model.rowsRemoved.connect(self._fit_list_height)
+
+		btn_wid = TransparentWidget()
+		self.central_layout.addWidget(btn_wid)
+		btn_lay = QHBoxLayout(btn_wid)
+		btn_lay.setContentsMargins(0, 0, 0, 0)
+		btn_lay.setSpacing(5)
+		btn_lay.addStretch()
+
+		close_btn = ActiveButton(Lng.close)
+		close_btn.clicked.connect(self.deleteLater)
+		btn_lay.addWidget(close_btn)
+
+		self.setFixedWidth(410)
+		self.set_fixed_height_wraps()
+
+	def _fit_list_height(self):
+		rows = max(self.list_widget.count(), 1)
+		frame = self.list_widget.frameWidth() * 2
+		padding = 4 * 2 + 2
+		self.list_widget.setFixedHeight(rows * self.ROW_HEIGHT + padding + frame)
+		self.set_fixed_height_wraps()
+
+	def _schedule(self, *args):
+		self._timer.start(self.DEBOUNCE_MS)
+
+	def _commit(self):
+		new_order = [
+			self.list_widget.item(i).data(Qt.ItemDataRole.UserRole)
+			for i in range(self.list_widget.count())
+		]
+		if new_order == [mf.mf_alias for mf in Mf.items]:
+			return
+
+		by_alias = {mf.mf_alias: mf for mf in Mf.items}
+		Mf.items[:] = [by_alias[alias] for alias in new_order if alias in by_alias]
+		Mf.write_json_data()
+		self.order_changed.emit()
+
+	def flush(self):
+		if self._timer.isActive():
+			self._timer.stop()
+			self._commit()
+
+	def closeEvent(self, a0):
+		self.flush()
+		return super().closeEvent(a0)
+
+	def keyPressEvent(self, a0):
+		if a0.key() == Qt.Key.Key_Escape:
+			self.deleteLater()
+			return
+		return super().keyPressEvent(a0)
+
+
 class NonRebootableSettings(LightGroupBox):
+	catalog_order_changed = pyqtSignal()
+
 	def __init__(self):
 		super().__init__()
 		main_layout = QVBoxLayout(self)
@@ -450,6 +560,12 @@ class NonRebootableSettings(LightGroupBox):
 
 		main_layout.addWidget(USep())
 
+		order_wid = RowArrowWidget(Lng.catalog_sort, Static.COLOR_ICONS / "sort.svg")
+		order_wid.clicked.connect(self.show_order_win)
+		main_layout.addWidget(order_wid)
+
+		main_layout.addWidget(USep())
+
 		show_files_wid = RowArrowWidget(Lng.show_system_files, Static.COLOR_ICONS / "finder.svg")
 		show_files_wid.clicked.connect(show_files_cmd)
 		main_layout.addWidget(show_files_wid)
@@ -459,6 +575,12 @@ class NonRebootableSettings(LightGroupBox):
 		erase_data_wid = RowArrowWidget(Lng.erase_data, Static.COLOR_ICONS / "red_trash.svg")
 		erase_data_wid.clicked.connect(self.erase_all_data)
 		main_layout.addWidget(erase_data_wid)
+
+	def show_order_win(self, *args):
+		self.order_win = CatalogOrderWin()
+		self.order_win.order_changed.connect(self.catalog_order_changed.emit)
+		self.order_win.center_to_parent(self.window())
+		self.order_win.show()
 
 	def erase_all_data(self, *args):
 
@@ -668,6 +790,7 @@ class AboutWid(LightGroupBox):
 class GeneralSettings(DarkGroupBox):
 	changed = pyqtSignal()
 	restart_scaner = pyqtSignal()
+	catalogs_reordered = pyqtSignal()
 	saved = pyqtSignal()
 
 	def __init__(self):
@@ -685,7 +808,9 @@ class GeneralSettings(DarkGroupBox):
 		self.rebootable_settings.changed.connect(self.changed.emit)
 		v_lay.addWidget(self.rebootable_settings)
 
-		v_lay.addWidget(NonRebootableSettings())
+		non_rebootable = NonRebootableSettings()
+		non_rebootable.catalog_order_changed.connect(self.catalogs_reordered.emit)
+		v_lay.addWidget(non_rebootable)
 
 		self.themes = ThemesWidget()
 		v_lay.addWidget(self.themes)
@@ -1269,9 +1394,7 @@ class WinSettings(UMainWindow):
 	restart_scaner = pyqtSignal()
 	mf_created = pyqtSignal(object)
 	catalogs_reordered = pyqtSignal()   # главному окну: порядок каталогов изменён
-	ORDER_KEY = "order"                 # данные пункта «Сортировка каталогов»
 	WIDTH = 700
-	HEIGHT = 570
 
 	def __init__(self):
 		super().__init__()
@@ -1280,7 +1403,6 @@ class WinSettings(UMainWindow):
 		self.set_close_only()
 		self.setWindowTitle(Lng.settings)
 		self.setFixedWidth(self.WIDTH)
-		self.setFixedHeight(self.HEIGHT)
 
 		self.current_page = None
 		self.current_idx = 0
@@ -1325,24 +1447,18 @@ class WinSettings(UMainWindow):
 		self.left_menu.setCurrentRow(0)
 		self.init_right_side()
 
+		self.adjustSize()
+		self.setFixedHeight(self.height())
+
 	def _build_left_menu(self):
 		self.left_menu.clear()
 
-		# строка 0 — общие настройки (data = None)
 		self.main_settings_item = UListWidgetItem(parent=self.left_menu, text=Lng.general)
 		self.main_settings_item.setIcon(QIcon(str(gray("settings 1.svg"))))
 		self.main_settings_item.setData(Qt.ItemDataRole.UserRole, None)
 		self.left_menu.addItem(self.main_settings_item)
 		register(self.main_settings_item, "settings 1.svg")
 
-		# строка 1 — сортировка каталогов (data = ORDER_KEY)
-		self.order_item = UListWidgetItem(parent=self.left_menu, text=Lng.catalog_sort)
-		self.order_item.setIcon(QIcon(str(gray("sort.svg"))))
-		self.order_item.setData(Qt.ItemDataRole.UserRole, self.ORDER_KEY)
-		self.left_menu.addItem(self.order_item)
-		register(self.order_item, "sort.svg")
-
-		# остальные строки — каталоги (data = Mf)
 		for mf in Mf.items:
 			item = UListWidgetItem(self.left_menu, text=mf.mf_alias)
 			item.setIcon(QIcon(str(Static.COLOR_ICONS / "image_folder.svg")))
@@ -1401,15 +1517,8 @@ class WinSettings(UMainWindow):
 		if data is None:
 			r_wid = GeneralSettings()
 			r_wid.restart_scaner.connect(self.restart_scaner.emit)
+			r_wid.catalogs_reordered.connect(self.catalogs_reordered.emit)
 			r_wid.saved.connect(self._on_page_saved)
-
-		elif isinstance(data, str) and data == self.ORDER_KEY:
-			r_wid = MfOrderPage()
-			r_wid.order_changed.connect(self._on_order_changed)
-			self.current_page = r_wid
-			self.right_lay.insertWidget(0, r_wid)
-			return  # у страницы нет changed/saved, дальше общий путь не нужен
-
 		else:
 			r_wid = MfSettings(data)
 			r_wid.mf_removed.connect(lambda: self._on_mf_removed(data))
@@ -1450,8 +1559,7 @@ class WinSettings(UMainWindow):
 		# self.close()
 
 	def clear_right_side(self):
-		self._flush_page()
-		wids = (GeneralSettings, MfSettings, MfOrderPage)
+		wids = (GeneralSettings, MfSettings)
 		right_wid = self.right_wid.findChild(wids)
 		if right_wid is not None:
 			right_wid.deleteLater()
