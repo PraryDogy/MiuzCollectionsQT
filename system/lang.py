@@ -829,6 +829,6 @@ class Lng:
 	)
 
 	catalog_sort_descr = (
-		"Перетащите каталоги, чтобы изменить порядок",
-		"Drag catalogs to change their order",
+		"Перетащите, чтобы изменить порядок",
+		"Drag to change their order",
 	)

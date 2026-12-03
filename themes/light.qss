@@ -1047,7 +1047,7 @@ PathFoundOverlay[state="ok"] {
 }
 
 /* Сортировка каталогов: список внутри карточки */
-MfOrderPage UListWidget {
+CatalogOrderWin UListWidget {
     background: #ffffff;
     border: 1px solid #d9e1ea;
     border-radius: 8px;
