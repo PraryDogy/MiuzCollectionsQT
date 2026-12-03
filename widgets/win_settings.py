@@ -452,14 +452,14 @@ class CatalogOrderWin(UMainWindow):
 		card = DarkGroupBox()
 		self.central_layout.addWidget(card)
 		card_lay = QVBoxLayout(card)
-		card_lay.setContentsMargins(10, 10, 10, 10)
-		card_lay.setSpacing(10)
-		card_lay.setAlignment(Qt.AlignmentFlag.AlignTop)
+		card_lay.setContentsMargins(5, 5, 5, 5)
+		card_lay.setSpacing(5)
 
 		title = TitleWidget(
 			title=Lng.catalog_sort,
 			descr=Lng.catalog_sort_descr,
-			sep=False
+			title_svg=Static.GRAY_ICONS / "sort 2.svg",
+			sep=True
 		)
 		title.set_margins(5, 0, 5, 0)
 		card_lay.addWidget(title)
@@ -503,8 +503,10 @@ class CatalogOrderWin(UMainWindow):
 		close_btn.clicked.connect(self.deleteLater)
 		btn_lay.addWidget(close_btn)
 
-		self.setFixedWidth(410)
+		self.setFixedWidth(350)
 		self.set_fixed_height_wraps()
+		if self.height() <= 120:
+			self.setFixedHeight(120)
 
 	def _fit_list_height(self):
 		rows = max(self.list_widget.count(), 1)
