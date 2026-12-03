@@ -39,7 +39,7 @@ class WinSmb(UMainWindow):
 		wrapper_lay.setSpacing(0)
 
 		self.title_widget = TitleWidget(
-			title=Lng.catalog_unavailable,
+			title=Lng.no_connection,
 			sep=True
 		)
 		self.title_widget.set_margins(5, 0, 5, 0)
@@ -47,7 +47,7 @@ class WinSmb(UMainWindow):
 
 		wrapper_lay.addSpacing(5)
 
-		name = TransparentLabel(f"{Lng.catalog_name} : {mf.mf_alias}")
+		name = TransparentLabel(f"{Lng.catalog} : {mf.mf_alias}")
 		name.setContentsMargins(5, 0, 5, 0)
 		wrapper_lay.addWidget(name)
 
@@ -60,6 +60,8 @@ class WinSmb(UMainWindow):
 
 		self.path_widget = MfPathWidget(mf)
 		wrapper_lay.addWidget(self.path_widget)
+
+		# self.path_widget.findChild(TitleWidget).deleteLater()
 
 		btns_wid = TransparentWidget()
 		self.central_layout.addWidget(btns_wid)
