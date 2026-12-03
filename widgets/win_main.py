@@ -606,7 +606,7 @@ class WinMain(UMainWindow):
 				icon="blue",
 			)
 			self.allert.center_to_parent(self)
-			self.allert.show()
+			QTimer.singleShot(500, self.allert.show)
 
 	def on_repair_done(self, clean_type: str):
 		self.allert = AllertWin(Lng.reindex_warning, "blue", "blue")

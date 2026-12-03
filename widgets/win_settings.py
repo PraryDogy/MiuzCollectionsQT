@@ -1483,7 +1483,7 @@ class WinSettings(UMainWindow):
 			"blue"
 		)
 		self.allert.center_to_parent(self)
-		self.allert.show()
+		QTimer.singleShot(500, self.allert.show)
 
 		self.mf_created.emit(mf)
 
