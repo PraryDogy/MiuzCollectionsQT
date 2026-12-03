@@ -404,8 +404,8 @@ class WinMain(UMainWindow):
 		self.left_menu.init_ui()
 		self.load_st_grid()
 
-		if not RootProbe.is_available(mf.mf_path):
-			self.open_win_smb(mf)
+		# if not RootProbe.is_available(mf.mf_path):
+		# 	self.open_win_smb(mf)
 
 	@with_conn
 	def on_tree_clicked(self, data: tuple):
