@@ -832,3 +832,12 @@ class Lng:
 		"Перетащите, чтобы изменить порядок",
 		"Drag to change their order",
 	)
+	sort_alphabetically = (
+		"По алфавиту",
+		"Alphabetical",
+	)
+
+	catalog_sort_applied = (
+		"Сортировка каталогов применена",
+		"Catalog order applied",
+	)

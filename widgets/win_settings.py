@@ -438,8 +438,7 @@ class SizesWin(UMainWindow):
 
 
 class CatalogOrderWin(UMainWindow):
-	order_changed = pyqtSignal()
-	DEBOUNCE_MS = 1000
+	order_saved = pyqtSignal()
 	ROW_HEIGHT = 30   # совпадает с height у UListWidget::item в QSS
 
 	def __init__(self, parent=None):
@@ -463,7 +462,6 @@ class CatalogOrderWin(UMainWindow):
 		)
 		title.set_margins(5, 0, 5, 0)
 		card_lay.addWidget(title)
-
 		card_lay.addSpacing(5)
 
 		self.list_widget = UListWidget()
@@ -477,73 +475,65 @@ class CatalogOrderWin(UMainWindow):
 		self.list_widget.setMinimumHeight(100)
 		card_lay.addWidget(self.list_widget)
 
-		for mf in Mf.items:
-			item = UListWidgetItem(parent=self.list_widget, text=mf.mf_alias)
-			item.setData(Qt.ItemDataRole.UserRole, mf.mf_alias)
-			self.list_widget.addItem(item)
-
-		self._fit_list_height()
-
-		self._timer = QTimer(self)
-		self._timer.setSingleShot(True)
-		self._timer.timeout.connect(self._commit)
-
-		model = self.list_widget.model()
-		model.rowsMoved.connect(self._schedule)
-		model.rowsInserted.connect(self._schedule)
-		model.rowsRemoved.connect(self._schedule)
-		model.rowsInserted.connect(self._fit_list_height)
-		model.rowsRemoved.connect(self._fit_list_height)
+		# черновик порядка: alias в порядке отображения, Mf.items не трогаем до «Сохранить»
+		self._fill_list([mf.mf_alias for mf in Mf.items])
 
 		btn_wid = TransparentWidget()
 		self.central_layout.addWidget(btn_wid)
 		btn_lay = QHBoxLayout(btn_wid)
 		btn_lay.setContentsMargins(0, 0, 0, 0)
 		btn_lay.setSpacing(5)
+
+		autosort_btn = UPushButton(Lng.sort_alphabetically)
+		autosort_btn.clicked.connect(self._sort_alphabetically)
+		btn_lay.addWidget(autosort_btn)
+
 		btn_lay.addStretch()
 
-		close_btn = ActiveButton(Lng.close)
-		close_btn.clicked.connect(self.deleteLater)
-		btn_lay.addWidget(close_btn)
+		cancel_btn = UPushButton(Lng.cancel)
+		cancel_btn.clicked.connect(self.close)
+		btn_lay.addWidget(cancel_btn)
+
+		save_btn = ActiveButton(Lng.save)
+		save_btn.clicked.connect(self._save)
+		btn_lay.addWidget(save_btn)
 
 		self.setFixedWidth(350)
 		self.set_fixed_height_wraps()
 
-	def _fit_list_height(self):
-		rows = max(self.list_widget.count(), 1)
-		frame = self.list_widget.frameWidth() * 2
-		padding = 4 * 2 + 2
-		self.list_widget.setFixedHeight(rows * self.ROW_HEIGHT + padding + frame)
-		self.set_fixed_height_wraps()
+	def _fill_list(self, aliases: list[str]):
+		self.list_widget.clear()
+		for alias in aliases:
+			item = UListWidgetItem(parent=self.list_widget, text=alias)
+			item.setData(Qt.ItemDataRole.UserRole, alias)
+			self.list_widget.addItem(item)
 
-	def _schedule(self, *args):
-		self._timer.start(self.DEBOUNCE_MS)
-
-	def _commit(self):
-		new_order = [
+	def _current_aliases(self) -> list[str]:
+		return [
 			self.list_widget.item(i).data(Qt.ItemDataRole.UserRole)
 			for i in range(self.list_widget.count())
 		]
-		if new_order == [mf.mf_alias for mf in Mf.items]:
-			return
 
+	def _sort_alphabetically(self):
+		self._fill_list(sorted(self._current_aliases(), key=str.lower))
+
+	def _save(self):
+		new_order = self._current_aliases()
 		by_alias = {mf.mf_alias: mf for mf in Mf.items}
 		Mf.items[:] = [by_alias[alias] for alias in new_order if alias in by_alias]
 		Mf.write_json_data()
-		self.order_changed.emit()
 
-	def flush(self):
-		if self._timer.isActive():
-			self._timer.stop()
-			self._commit()
+		self.order_saved.emit()
+		self.close()
 
-	def closeEvent(self, a0):
-		self.flush()
-		return super().closeEvent(a0)
+		self.allert = AllertWin(Lng.catalog_sort_applied, "blue", "blue")
+		self.allert.ok_clicked.connect(self.allert.deleteLater)
+		self.allert.center_to_parent(self.window())
+		self.allert.show()
 
 	def keyPressEvent(self, a0):
 		if a0.key() == Qt.Key.Key_Escape:
-			self.deleteLater()
+			self.close()
 			return
 		return super().keyPressEvent(a0)
 
@@ -582,7 +572,7 @@ class NonRebootableSettings(LightGroupBox):
 
 	def show_order_win(self, *args):
 		self.order_win = CatalogOrderWin()
-		self.order_win.order_changed.connect(self.catalog_order_changed.emit)
+		self.order_win.order_saved.connect(self.catalog_order_changed.emit)
 		self.order_win.center_to_parent(self.window())
 		self.order_win.show()
 
@@ -1521,7 +1511,7 @@ class WinSettings(UMainWindow):
 		if data is None:
 			r_wid = GeneralSettings()
 			r_wid.restart_scaner.connect(self.restart_scaner.emit)
-			r_wid.catalogs_reordered.connect(self.catalogs_reordered.emit)
+			r_wid.catalogs_reordered.connect(self._on_catalogs_reordered)
 			r_wid.saved.connect(self._on_page_saved)
 		else:
 			r_wid = MfSettings(data)
@@ -1627,6 +1617,15 @@ class WinSettings(UMainWindow):
 	def _on_close_confirmed(self):
 		self.has_unsaved = False
 		self.close()
+
+	def _on_catalogs_reordered(self):
+		# порядок Mf.items уже записан: перестраиваем меню каталогов, сохраняя выбранную строку
+		self.left_menu.blockSignals(True)
+		self._build_left_menu()
+		self.left_menu.setCurrentRow(self.current_idx)
+		self.left_menu.blockSignals(False)
+
+		self.catalogs_reordered.emit()
 
 	def save_settings_cmd(self):
 		if not self.has_unsaved:
