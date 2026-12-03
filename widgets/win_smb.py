@@ -54,7 +54,7 @@ class WinSmb(UMainWindow):
 		self.path_description = TransparentLabel(f"{Lng.location}: {mf.mf_path}")
 		self.path_description.setContentsMargins(5, 0, 5, 0)
 		self.path_description.set_elide(True)
-		wrapper_lay.addWidget(self.path_description)
+		# wrapper_lay.addWidget(self.path_description)
 
 		wrapper_lay.addSpacing(10)
 

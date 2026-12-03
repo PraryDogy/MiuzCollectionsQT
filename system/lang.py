@@ -76,8 +76,8 @@ class Lng:
 		"Specify a catalog path to continue.",
 	)
 	catalog_folder = (
-		"Папка каталога",
-		"Catalog folder"
+		"Расположение каталога",
+		"Catalog location"
 	)
 	general = ("Основные", "General")
 	at_least_one_folder_required = (
