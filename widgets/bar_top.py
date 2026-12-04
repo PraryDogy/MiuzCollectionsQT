@@ -2,20 +2,21 @@
 from PyQt6.QtCore import QByteArray, QSize, Qt, pyqtSignal
 from PyQt6.QtGui import QAction, QIcon, QKeyEvent
 from PyQt6.QtSvgWidgets import QSvgWidget
-from PyQt6.QtWidgets import QHBoxLayout
+from PyQt6.QtWidgets import QHBoxLayout, QGridLayout, QStyle
 
 from cfg import Dynamic, Static
 from system.icon_cache import gray, register
 from system.items import Mf
 from system.lang import Lng
+from system.themes import TreeTheme
 from system.utils import Utils
 
 from ._base_widgets import (SvgBg, TitleBar, TransparentFrame,
-                            TransparentLabel, TransparentWidget, ULineEdit,
-                            UMenu, UPushButton)
+							TransparentLabel, TransparentWidget, ULineEdit,
+							UMenu, UPushButton)
 from .win_servers import ServersWin
 from .win_text_search import WinTextSearch
-from system.themes import TreeTheme
+
 
 class SearchWidLineEdit(ULineEdit):
 	reload_thumbnails = pyqtSignal()
@@ -96,8 +97,16 @@ class CatalogWidget(TransparentWidget):
 	mf_open = pyqtSignal(Mf)
 	mf_new = pyqtSignal()
 
+	MAX_BTN_WIDTH = 200  # максимальная ширина кнопки
+	MIN_BTN_WIDTH = 80   # минимальная ширина, чтобы кнопка не схлопывалась в точку
+	ICON_SIZE = 15
+	ICON_GAP = 6         # отступ между иконкой и текстом
+	ARROW_AREA = 20      # место под стрелку меню
+
 	def __init__(self):
 		super().__init__()
+		self.setFixedWidth(300)
+		self._full_text = ""
 		self.image_folder_icon = QIcon(str(Static.COLOR_ICONS / "image_folder.svg"))
 		self.new_folder_icon = QIcon(str(Static.COLOR_ICONS / "new_folder.svg"))
 
@@ -105,20 +114,13 @@ class CatalogWidget(TransparentWidget):
 		self.h_lay.setContentsMargins(0, 0, 0, 0)
 		self.h_lay.setSpacing(0)
 
-		self.title = TransparentLabel(Lng.catalog)
-		self.title.set_style("gray", "regular", "regular")
-		self.h_lay.addWidget(self.title)
-
-		self.h_lay.addSpacing(10)
-
 		self.button = UPushButton("")
-		self.button.setFixedWidth(110)
-		self.button.setIconSize(QSize(15, 15))
 		self.button.setIcon(self.image_folder_icon)
-		self.h_lay.addWidget(self.button)
+		self.button.setIconSize(QSize(self.ICON_SIZE, self.ICON_SIZE))
+		self.h_lay.addWidget(self.button, alignment=Qt.AlignmentFlag.AlignLeft)
 
 		self.button_menu = UMenu(parent=self)
-		self.button_menu.setMaximumWidth(200)
+		self.button_menu.setMaximumWidth(290)
 		self.button.setMenu(self.button_menu)
 
 		self.rebuild_menu()
@@ -131,9 +133,7 @@ class CatalogWidget(TransparentWidget):
 			action = QAction(i.mf_alias, self.button_menu)
 			action.setIcon(self.image_folder_icon)
 			action.setIconVisibleInMenu(True)
-			action.triggered.connect(
-				lambda e, mf=i: self.mf_open_cmd(mf)
-			)
+			action.triggered.connect(lambda checked=False, mf=i: self.mf_open_cmd(mf))
 			self.button_menu.addAction(action)
 
 		self.button_menu.addSeparator()
@@ -144,7 +144,7 @@ class CatalogWidget(TransparentWidget):
 		new_folder_action.triggered.connect(self.mf_new_cmd)
 		self.button_menu.addAction(new_folder_action)
 
-		# текст кнопки показывает текущий каталог
+		# кнопка показывает текущий каталог
 		self.catalog_btn_text(Mf.current_mf.mf_alias)
 
 	def mf_new_cmd(self):
@@ -155,12 +155,34 @@ class CatalogWidget(TransparentWidget):
 		self.mf_open.emit(mf)
 
 	def catalog_btn_text(self, text: str):
-		metrics = self.button.fontMetrics()
-		# запас под иконку, стрелку меню и внутренние отступы кнопки
-		available = self.button.width() - 60
-		shown = metrics.elidedText(text, Qt.TextElideMode.ElideMiddle, max(available, 20))
-		self.button.setText(shown)
-		self.button.setToolTip(text)
+		self._full_text = text
+		self._fit_button()
+
+	def _fit_button(self):
+		"""Подгоняет ширину кнопки под текст. Если текст не помещается в максимум, элидит его по середине."""
+		btn = self.button
+
+		# natural width с полным текстом: стиль, иконка, отступы и стрелка меню учтены самой кнопкой
+		btn.setText(self._full_text)
+		natural = btn.sizeHint().width()
+
+		if natural <= self.MAX_BTN_WIDTH:
+			width = max(natural, self.MIN_BTN_WIDTH)
+			shown = self._full_text
+		else:
+			# ширина «обвязки» без текста: иконка, отступы, стрелка
+			btn.setText("")
+			chrome = btn.sizeHint().width()
+
+			width = self.MAX_BTN_WIDTH
+			text_area = max(width - chrome, 20)
+			shown = btn.fontMetrics().elidedText(
+				self._full_text, Qt.TextElideMode.ElideMiddle, text_area
+			)
+
+		btn.setText(shown)
+		btn.setFixedWidth(width)
+		btn.setToolTip(self._full_text)
 
 
 class BarTop(TransparentFrame):
@@ -173,53 +195,72 @@ class BarTop(TransparentFrame):
 	def __init__(self):
 		super().__init__()
 
-		self.h_layout = QHBoxLayout(self)
-		# маргины настроим в главном окне
-		self.h_layout.setContentsMargins(0, 0, 0, 0)
-		self.h_layout.setSpacing(0)
+		self.grid = QGridLayout(self)
+		self.grid.setContentsMargins(0, 0, 0, 0)
+		self.grid.setSpacing(0)
+
+		# --- левая часть: отступ под светофор и каталог ---
+		left = TransparentWidget()
+		left_lay = QHBoxLayout(left)
+		left_lay.setContentsMargins(8, 0, 0, 0)  # отступ от кнопок окна
+		left_lay.setSpacing(0)
 
 		self.catalog_widget = CatalogWidget()
 		self.catalog_widget.mf_open.connect(self.mf_open.emit)
 		self.catalog_widget.mf_new.connect(self.mf_new.emit)
-		self.h_layout.addWidget(self.catalog_widget)
+		left_lay.addWidget(self.catalog_widget, alignment=Qt.AlignmentFlag.AlignLeft)
+		left_lay.addStretch()
 
-		self.h_layout.addStretch()
+		# --- центр: поиск по картинке и поиск по тексту ---
+		center = TransparentWidget()
+		center_lay = QHBoxLayout(center)
+		center_lay.setContentsMargins(0, 0, 0, 0)
+		center_lay.setSpacing(0)
 
-		# --- Кнопка поиска по картинке ---
 		self.img_search_btn = SvgBg(gray("camera.svg"), 28, 14)
 		self.img_search_btn.clicked_.connect(self.open_img_search_win.emit)
-		self.h_layout.addWidget(self.img_search_btn)
-
+		center_lay.addWidget(self.img_search_btn)
 		register(self.img_search_btn.svg_widget, "camera.svg")
 
-		self.h_layout.addSpacing(5)
+		center_lay.addSpacing(5)
 
-		# --- Виджет поиска ---
 		self.search_wid = SearchWidLineEdit()
 		self.search_wid.reload_thumbnails.connect(self.start_text_search.emit)
-		self.h_layout.addWidget(self.search_wid)
+		center_lay.addWidget(self.search_wid)
 
-		# мы добавляем пустышку по длине виджета кнопок окна,
-		# чтобы был истинный центр
-		self.h_layout.addSpacing(TitleBar.TRAFFIC_LIGHT_WIDTH)
+		# --- правая часть: подключения и настройки, прижаты к правому краю ---
+		right = TransparentWidget()
+		right_lay = QHBoxLayout(right)
+		right_lay.setContentsMargins(0, 0, 0, 0)
+		right_lay.setSpacing(0)
 
-		self.h_layout.addStretch(0)
+		right_lay.addStretch()
 
-		# --- Кнопка подключения к серверам ---
 		self.connect_btn = SvgBg(gray("connections.svg"), 28, 14)
 		self.connect_btn.clicked_.connect(self.open_server_window)
-		self.h_layout.addWidget(self.connect_btn)
-
+		right_lay.addWidget(self.connect_btn)
 		register(self.connect_btn.svg_widget, "connections.svg")
 
-		self.h_layout.addSpacing(5)
+		right_lay.addSpacing(5)
 
-		# --- Кнопка настроек ---
 		self.settings_btn = SvgBg(gray("settings.svg"), 28, 14)
 		self.settings_btn.clicked_.connect(self.open_settings_win.emit)
-		self.h_layout.addWidget(self.settings_btn)
-
+		right_lay.addWidget(self.settings_btn)
 		register(self.settings_btn.svg_widget, "settings.svg")
+
+		# боковые колонки должны быть одинаковой ширины, иначе центр уедет
+		side_width = max(left.minimumSizeHint().width(), right.minimumSizeHint().width())
+		left.setMinimumWidth(side_width)
+		right.setMinimumWidth(side_width)
+
+		self.grid.addWidget(left, 0, 0)
+		self.grid.addWidget(center, 0, 1, alignment=Qt.AlignmentFlag.AlignCenter)
+		self.grid.addWidget(right, 0, 2)
+
+		# одинаковый коэффициент растяжения у боковых колонок даёт точный центр
+		self.grid.setColumnStretch(0, 1)
+		self.grid.setColumnStretch(1, 0)
+		self.grid.setColumnStretch(2, 1)
 
 		self.setFixedHeight(30)
 		for i in (self.img_search_btn, self.connect_btn, self.settings_btn):
