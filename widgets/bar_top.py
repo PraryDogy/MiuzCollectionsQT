@@ -2,7 +2,7 @@
 from PyQt6.QtCore import QByteArray, QSize, Qt, pyqtSignal
 from PyQt6.QtGui import QAction, QIcon, QKeyEvent
 from PyQt6.QtSvgWidgets import QSvgWidget
-from PyQt6.QtWidgets import QHBoxLayout, QGridLayout, QStyle
+from PyQt6.QtWidgets import QHBoxLayout, QGridLayout, QSizePolicy
 
 from cfg import Dynamic, Static
 from system.icon_cache import gray, register
@@ -225,6 +225,8 @@ class BarTop(TransparentFrame):
 		center_lay.addSpacing(5)
 
 		self.search_wid = SearchWidLineEdit()
+		self.search_wid.setMinimumWidth(SearchWidLineEdit.ww * 2)  # 324 px, как максимум в классе
+		self.search_wid.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
 		self.search_wid.reload_thumbnails.connect(self.start_text_search.emit)
 		center_lay.addWidget(self.search_wid)
 
