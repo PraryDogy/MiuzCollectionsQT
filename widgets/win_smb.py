@@ -161,7 +161,7 @@ class WinSmb(UMainWindow):
 		self.allert.confirm_btn.setText(Lng.ok)
 		self.allert.ok_clicked.connect(self.allert.deleteLater)
 		self.allert.center_to_parent(self)
-		self.allert.show()
+		QTimer.singleShot(300, self.allert.show)
 
 		self._finish(restart=True)
 
