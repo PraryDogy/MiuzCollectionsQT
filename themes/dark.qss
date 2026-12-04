@@ -230,7 +230,7 @@ UPushButton:pressed {
 UPushButton::menu-indicator {
     width: 12px;
     height: 12px;
-    image: url("./icons/gray/arrow_down.svg");
+    image: url("./icons/gray/arrow_down_menu.svg");
 }
 
 /* Основное действие: единственная кнопка с полным акцентом */
@@ -367,7 +367,7 @@ USpinBox::up-arrow {
 USpinBox::down-arrow {
     width: 9px;
     height: 9px;
-    image: url("./icons/gray/arrow_down.svg");
+    image: url("./icons/gray/arrow_down_menu.svg");
 }
 
 SearchWidLineEdit {
