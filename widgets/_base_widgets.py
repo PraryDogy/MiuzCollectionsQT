@@ -81,9 +81,10 @@ class TextMixin:
 			weight: Literal["regular", "bold"],
 			underline: bool = False
 	):
-		font = self.font()
-		font.setUnderline(underline)
-		self.setFont(font)
+		if underline:
+			font = self.font()
+			font.setUnderline(underline)
+			self.setFont(font)
 		for k, v in {"state": color, "text_size": size, "text_weight": weight}.items():
 			self.setProperty(k, v)
 		self.style().unpolish(self)
