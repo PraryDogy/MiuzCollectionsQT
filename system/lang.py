@@ -752,8 +752,8 @@ class Lng:
 		"Choose another image"
 	)
 	press_choose_catalog = (
-		"Нажмите, чтобы выбрать папку",   # ru
-		"Click to choose a folder", 
+		"Нажмите, чтобы найти каталог",   # ru
+		"Click to find a catalog", 
 	)
 	new_mf_confirm = (
 		"Проверьте данные каталога. Имя нельзя будет изменить после сохранения. "

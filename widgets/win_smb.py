@@ -54,14 +54,11 @@ class WinSmb(UMainWindow):
 		self.path_description = TransparentLabel(f"{Lng.location}: {mf.mf_path}")
 		self.path_description.setContentsMargins(5, 0, 5, 0)
 		self.path_description.set_elide(True)
-		# wrapper_lay.addWidget(self.path_description)
 
 		wrapper_lay.addSpacing(10)
 
 		self.path_widget = MfPathWidget(mf)
 		wrapper_lay.addWidget(self.path_widget)
-		title_ = self.path_widget.findChild(TitleWidget)
-		title_.set_text(title=Lng.find_catalog)
 
 		btns_wid = TransparentWidget()
 		self.central_layout.addWidget(btns_wid)
