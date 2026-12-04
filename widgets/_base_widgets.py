@@ -1158,9 +1158,9 @@ class ArrowActionWidget(LightHoverGroupBox):
 		self.setCursor(Qt.CursorShape.PointingHandCursor)
 		self.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Maximum)
 
-		main_lay = QHBoxLayout(self)
-		main_lay.setContentsMargins(10, 5, 10, 5)
-		main_lay.setSpacing(10)
+		self.main_lay = QHBoxLayout(self)
+		self.main_lay.setContentsMargins(10, 5, 10, 5)
+		self.main_lay.setSpacing(10)
 
 		content = TransparentWidget()
 		self.text_lay = QVBoxLayout(content)
@@ -1171,8 +1171,8 @@ class ArrowActionWidget(LightHoverGroupBox):
 		self.start_btn = QSvgWidget(str(gray("arrow_right.svg")))
 		self.start_btn.setFixedSize(15, 15)
 
-		main_lay.addWidget(content, 1)
-		main_lay.addWidget(self.start_btn, 0, Qt.AlignmentFlag.AlignVCenter)
+		self.main_lay.addWidget(content, 1)
+		self.main_lay.addWidget(self.start_btn, 0, Qt.AlignmentFlag.AlignVCenter)
 
 	def mouseReleaseEvent(self, event):
 		if event.button() == Qt.MouseButton.LeftButton and self.rect().contains(event.pos()):
@@ -1315,78 +1315,6 @@ class SvgBg(TransparentLabel):
 		super().mouseReleaseEvent(event)
 
 
-class ChoosePathWidget(TransparentFrame):
-	def __init__(self, parent=None):
-		super().__init__(parent)
-		# мышь проходит сквозь строку к MfPathWidget
-		self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
-
-		lay = QHBoxLayout(self)
-		lay.setContentsMargins(0, 0, 10, 0)
-		lay.setSpacing(10)
-
-		# полоска статуса слева, цвет задаётся через QSS по свойству state
-		self.accent = TransparentFrame()
-		self.accent.setFixedWidth(8)
-		self.accent.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Expanding)
-		self.accent.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
-		lay.addWidget(self.accent)
-
-		text_wrapper = TransparentWidget()
-		text_wrapper.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
-		lay.addWidget(text_wrapper, 1)
-		text_lay = QVBoxLayout(text_wrapper)
-		text_lay.setContentsMargins(0, 5, 0, 5)
-		text_lay.setSpacing(0)
-
-		self.status_label = TransparentLabel("")
-		self.status_label.set_style("regular", "regular", "bold")
-		self.status_label.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
-		text_lay.addWidget(self.status_label)
-
-		self.path_label = TransparentLabel("")
-		self.path_label.set_style("regular", "regular", "regular")
-		self.path_label.set_elide(True)
-		self.path_label.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
-		text_lay.addWidget(self.path_label)
-
-		self.set_state("warn")
-
-	def set_hovered(self, value: bool):
-		"""Вызывается из MfPathWidget: наведение на весь блок, а не на строку."""
-		new_value = "true" if value else "false"
-		if self.property("hovered") == new_value:
-			return
-		self.setProperty("hovered", new_value)
-		for w in (self, self.status_label, self.path_label):
-			w.style().unpolish(w)
-			w.style().polish(w)
-		self.update()
-
-	def set_state(self, state: str):
-		"""state: 'ok' или 'warn'. Меняет цвет полоски через QSS."""
-		if self.property("state") == state:
-			return
-		self.setProperty("state", state)
-		self.accent.setProperty("state", state)
-		for w in (self, self.accent):
-			w.style().unpolish(w)
-			w.style().polish(w)
-		self.update()
-
-	def set_bad(self):
-		self.status_label.setText(Lng.no_catalog_path)
-		self.status_label.set_state("warn")
-		self.path_label.setText(Lng.press_choose_catalog)
-		self.set_state("warn")
-
-	def set_good(self, path: str, lng: str):
-		self.status_label.setText(lng)
-		self.status_label.set_state("ok")
-		self.path_label.setText(path)
-		self.set_state("ok")
-
-
 class PathFoundOverlay(TransparentFrame):
 	"""Временная плашка поверх карточки пути: «Каталог найден»."""
 	SHOW_MS = 1500
@@ -1432,6 +1360,8 @@ class MfPathWidget(ArrowActionWidget):
 	changed = pyqtSignal()
 	user_busy = pyqtSignal(bool)
 
+	ACCENT_WIDTH = 8
+
 	def __init__(self, mf: Mf = None):
 		super().__init__(
 			title=Lng.catalog_folder,
@@ -1444,23 +1374,41 @@ class MfPathWidget(ArrowActionWidget):
 
 		self.found_overlay = PathFoundOverlay(self)
 
-		self.status = ChoosePathWidget()
-		self.text_lay.addWidget(self.status)
+		self.accent = TransparentFrame()
+		self.accent.setObjectName("StatusAccent")
+		self.accent.setFixedWidth(self.ACCENT_WIDTH)
+		self.accent.setProperty("state", "warn")
+		self.main_lay.insertWidget(0, self.accent)
+
+		bottom_text_wrapper = TransparentWidget()
+		self.text_lay.addWidget(bottom_text_wrapper)
+		bottom_text_lay = QVBoxLayout(bottom_text_wrapper)
+		bottom_text_lay.setContentsMargins(0, 0, 0, 0)
+		bottom_text_lay.setSpacing(0)
+
+		self.status_label = TransparentLabel("")
+		self.status_label.set_style("regular", "regular", "bold")
+		bottom_text_lay.addWidget(self.status_label)
+
+		self.path_label = TransparentLabel("")
+		self.path_label.set_style("regular", "regular", "regular")
+		self.path_label.set_elide(True)
+		bottom_text_lay.addWidget(self.path_label)
 
 		self.update_ui()
+
+	def _set_accent_state(self, state: str):
+		if self.accent.property("state") == state:
+			return
+		self.accent.setProperty("state", state)
+		self.accent.style().unpolish(self.accent)
+		self.accent.style().polish(self.accent)
+		self.accent.update()
 
 	def mouseReleaseEvent(self, event):
 		if event.button() == Qt.MouseButton.LeftButton and self.rect().contains(event.pos()):
 			self.dialog_dir()
 		super().mouseReleaseEvent(event)
-
-	def enterEvent(self, a0):
-		super().enterEvent(a0)
-		self.status.set_hovered(True)
-
-	def leaveEvent(self, a0):
-		super().leaveEvent(a0)
-		self.status.set_hovered(False)
 
 	def _path_exists(self) -> bool:
 		return bool(self.draft_mf_path) and RootProbe.is_available(self.draft_mf_path)
@@ -1468,10 +1416,16 @@ class MfPathWidget(ArrowActionWidget):
 	def update_ui(self):
 		if self._path_exists():
 			self.setToolTip(self.draft_mf_path)
-			self.status.set_good(self.draft_mf_path, lng=Lng.ok_catalog_path)
+			self.status_label.setText(Lng.ok_catalog_path)
+			self.status_label.set_state("ok")
+			self.path_label.setText(self.draft_mf_path)
+			self._set_accent_state("ok")
 		else:
 			self.setToolTip(Lng.find_catalog)
-			self.status.set_bad()
+			self.status_label.setText(Lng.no_catalog_path)
+			self.status_label.set_state("warn")
+			self.path_label.setText(Lng.press_choose_catalog)
+			self._set_accent_state("warn")
 
 	def update_path(self, new_path: str):
 		"""Единый метод обновления пути из любых событий"""

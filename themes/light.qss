@@ -854,30 +854,6 @@ QToolTip {
 
 
 /* =====================================================================
-   ВЫБОР ПУТИ
-   Состояние (warn / ok) передаётся иконкой в коде, не цветом зоны.
-   ===================================================================== */
-
-ChoosePathWidget {
-    background: transparent;
-    border: none;
-}
-
-ChoosePathWidget > TransparentFrame {
-    background: transparent;
-    border: none;
-}
-
-ChoosePathWidget > TransparentFrame[state="ok"] {
-    background: #10b981;
-}
-
-ChoosePathWidget > TransparentFrame[state="warn"] {
-    background: #d9a520;
-}
-
-
-/* =====================================================================
    ЗАГОЛОВКИ СТРАНИЦ
    ===================================================================== */
 
@@ -1050,4 +1026,18 @@ CatalogOrderWin UListWidget {
     background: #ffffff;
     border: 1px solid #d9e1ea;
     border-radius: 8px;
+}
+
+
+
+#StatusAccent {
+    border: none;
+}
+#StatusAccent[state="ok"] {
+    background: #4CAF50;   /* ваш зелёный */
+    border-radius: 4px;
+}
+#StatusAccent[state="warn"] {
+    background: #FFC107;   /* ваш жёлтый */
+    border-radius: 4px;
 }
