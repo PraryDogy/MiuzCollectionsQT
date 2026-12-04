@@ -119,8 +119,7 @@ class CatalogWidget(TransparentWidget):
 		self.h_lay.addWidget(tit)
 
 		self.button = UPushButton("")
-		self.button.setIcon(self.image_folder_icon)
-		self.button.setIconSize(QSize(self.ICON_SIZE, self.ICON_SIZE))
+		self.button.setIcon(QIcon(gray("folder.svg")))
 		self.h_lay.addWidget(self.button, alignment=Qt.AlignmentFlag.AlignLeft)
 
 		self.button_menu = UMenu(parent=self)
@@ -135,16 +134,12 @@ class CatalogWidget(TransparentWidget):
 
 		for i in Mf.items:
 			action = QAction(i.mf_alias, self.button_menu)
-			action.setIcon(self.image_folder_icon)
-			action.setIconVisibleInMenu(True)
 			action.triggered.connect(lambda checked=False, mf=i: self.mf_open_cmd(mf))
 			self.button_menu.addAction(action)
 
 		self.button_menu.addSeparator()
 
 		new_folder_action = QAction(Lng.new_catalog, self.button_menu)
-		new_folder_action.setIcon(self.new_folder_icon)
-		new_folder_action.setIconVisibleInMenu(True)
 		new_folder_action.triggered.connect(self.mf_new_cmd)
 		self.button_menu.addAction(new_folder_action)
 
