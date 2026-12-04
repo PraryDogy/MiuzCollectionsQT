@@ -177,11 +177,10 @@ ThumbMiuzBlueTextWidget {
     font-size: 11px;
 }
 
-_TitleTextLabel {
+#TitleLabel {
     font-weight: bold;
     font-size: 20px;
 }
-
 
 /* Чёрные области: просмотр изображений, превью поиска */
 WinImgViewGraphics,

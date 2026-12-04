@@ -183,8 +183,7 @@ ThumbMiuzBlueTextWidget {
     font-size: 11px;
 }
 
-_TitleTextLabel {
-    color: #1f2933;
+#TitleLabel {
     font-weight: bold;
     font-size: 20px;
 }

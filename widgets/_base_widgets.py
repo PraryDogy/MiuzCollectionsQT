@@ -1026,28 +1026,6 @@ class ConfirmWin(AllertWin):
 		self.central_layout.addWidget(self.cancel_btn)
 
 
-class _TitleTextLabel(TransparentLabel):
-	def __init__(self, text="", parent=None):
-		super().__init__(text, parent)
-
-
-class TitleTextWidget(TransparentWidget):
-	def __init__(self, text: str, svg: Path | None = None):
-		super().__init__()
-		self.h_layout = QHBoxLayout(self)
-		self.h_layout.setSpacing(10)
-		self.h_layout.setContentsMargins(0, 0, 0, 0)
-
-		self.svg_widget = None
-		if svg is not None:
-			self.svg_widget = QSvgWidget(str(svg))
-			self.svg_widget.setFixedSize(23, 23)
-			self.h_layout.addWidget(self.svg_widget)
-
-		self.text_widget = _TitleTextLabel(text)
-		self.h_layout.addWidget(self.text_widget)
-
-
 class TitleWidget(TransparentWidget):
 	def __init__(self, title: str, descr: str = None, title_svg: Path | None = None, sep: bool = True):
 		super().__init__()
@@ -1060,13 +1038,28 @@ class TitleWidget(TransparentWidget):
 		self.v_lay.setContentsMargins(0, 0, 0, 0)
 		self.v_lay.setSpacing(5)
 
-		self.title_widget = TitleTextWidget(title, title_svg)
-		self.v_lay.addWidget(self.title_widget)
+		# строка заголовка: [иконка] [текст] [кнопки...]
+		self.title_lay = QHBoxLayout()
+		self.title_lay.setSpacing(10)
+		self.title_lay.setContentsMargins(0, 0, 0, 0)
+
+		self.svg_widget = None
+		if title_svg is not None:
+			self.svg_widget = QSvgWidget(str(title_svg))
+			self.svg_widget.setFixedSize(23, 23)
+			self.title_lay.addWidget(self.svg_widget)
+
+		self.title_label = TransparentLabel(title)
+		self.title_label.setObjectName("TitleLabel")
+		self.title_lay.addWidget(self.title_label)
+
+		self.v_lay.addLayout(self.title_lay)
 
 		if sep:
 			self.sep = USep()
 			self.v_lay.addWidget(self.sep)
 
+		self.description_widget = None
 		if descr:
 			self.description_widget = WrapLabel(self, descr)
 			self.description_widget.set_style("regular", "regular", "regular")
@@ -1079,11 +1072,17 @@ class TitleWidget(TransparentWidget):
 		return self.v_lay.totalHeightForWidth(width)
 
 	def add_title_button(self, widget: TransparentButton):
-		self.title_widget.h_layout.addStretch()
-		self.title_widget.h_layout.addWidget(widget)
+		self.title_lay.addStretch()
+		self.title_lay.addWidget(widget)
 
 	def set_margins(self, l, t, r, b):
 		self.v_lay.setContentsMargins(l, t, r, b)
+
+	def set_text(self, title: str = None, descr: str = None):
+		if title is not None:
+			self.title_label.setText(title)
+		if descr is not None and self.description_widget is not None:
+			self.description_widget.setText(descr)
 
 
 # если переименовываешь, не забудь qss
