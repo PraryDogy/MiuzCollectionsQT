@@ -214,6 +214,11 @@ class TransparentLabel(TextMixin, QLabel):
 		if self._elide_enabled:
 			self._update_text()
 
+	def set_underline(self, on: bool = True):
+		font = self.font()
+		font.setUnderline(on)
+		self.setFont(font)
+
 	def sizeHint(self):
 		hint = super().sizeHint()
 		if self._elide_enabled:
@@ -1395,6 +1400,7 @@ class MfPathWidget(ArrowActionWidget):
 		self.path_label = TransparentLabel("")
 		self.path_label.set_style("regular", "regular", "regular")
 		self.path_label.set_elide(True)
+		self.path_label.set_underline(True)
 		bottom_text_lay.addWidget(self.path_label)
 
 		self.update_ui()
