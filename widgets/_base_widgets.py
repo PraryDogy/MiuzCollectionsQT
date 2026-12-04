@@ -78,8 +78,12 @@ class TextMixin:
 			self: QLabel | QTextEdit,
 			color: Literal["regular", "gray"],
 			size: Literal["regular", "small", "big"],
-			weight: Literal["regular", "bold"]
+			weight: Literal["regular", "bold"],
+			underline: bool = False
 	):
+		font = self.font()
+		font.setUnderline(underline)
+		self.setFont(font)
 		for k, v in {"state": color, "text_size": size, "text_weight": weight}.items():
 			self.setProperty(k, v)
 		self.style().unpolish(self)
@@ -1398,7 +1402,7 @@ class MfPathWidget(ArrowActionWidget):
 		bottom_text_lay.addWidget(self.status_label)
 
 		self.path_label = TransparentLabel("")
-		self.path_label.set_style("regular", "regular", "regular")
+		self.path_label.set_style("regular", "regular", "regular", True)
 		self.path_label.set_elide(True)
 		bottom_text_lay.addWidget(self.path_label)
 
