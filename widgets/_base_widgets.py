@@ -1395,15 +1395,15 @@ class MfPathWidget(ArrowActionWidget):
 		bottom_text_wrapper = TransparentWidget()
 		self.text_lay.addWidget(bottom_text_wrapper)
 		bottom_text_lay = QVBoxLayout(bottom_text_wrapper)
-		bottom_text_lay.setContentsMargins(0, 0, 0, 0)
+		bottom_text_lay.setContentsMargins(0, 0, 0, 2)
 		bottom_text_lay.setSpacing(0)
 
-		self.status_label = TransparentLabel("")
-		self.status_label.set_style("regular", "regular", "bold")
-		bottom_text_lay.addWidget(self.status_label)
+		# self.status_label = TransparentLabel("")
+		# self.status_label.set_style("regular", "regular", "bold")
+		# bottom_text_lay.addWidget(self.status_label)
 
 		self.path_label = TransparentLabel("")
-		self.path_label.set_style("regular", "regular", "regular", True)
+		self.path_label.set_style("regular", "regular", "bold", True)
 		self.path_label.set_elide(True)
 		bottom_text_lay.addWidget(self.path_label)
 
@@ -1428,14 +1428,14 @@ class MfPathWidget(ArrowActionWidget):
 	def update_ui(self):
 		if self._path_exists():
 			self.setToolTip(self.draft_mf_path)
-			self.status_label.setText(Lng.ok_catalog_path)
-			self.status_label.set_state("ok")
+			# self.status_label.setText(Lng.ok_catalog_path)
+			# self.status_label.set_state("ok")
 			self.path_label.setText(self.draft_mf_path)
 			self._set_accent_state("ok")
 		else:
 			self.setToolTip(Lng.find_catalog)
-			self.status_label.setText(Lng.no_catalog_path)
-			self.status_label.set_state("warn")
+			# self.status_label.setText(Lng.no_catalog_path)
+			# self.status_label.set_state("warn")
 			self.path_label.setText(Lng.press_choose_catalog)
 			self._set_accent_state("warn")
 
