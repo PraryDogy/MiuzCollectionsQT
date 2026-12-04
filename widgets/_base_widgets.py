@@ -1428,7 +1428,6 @@ class PathFoundOverlay(TransparentFrame):
 		e.accept()
 
 
-
 class MfPathWidget(ArrowActionWidget):
 	changed = pyqtSignal()
 	user_busy = pyqtSignal(bool)
