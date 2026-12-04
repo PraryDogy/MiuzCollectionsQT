@@ -1197,10 +1197,19 @@ class MfSettings(DarkGroupBox):
 		main_lay.setSpacing(10)
 		self.main_lay = main_lay
 
-		title = f"{Lng.settings} \"{self.mf.mf_alias}\""
-		self.title_label = TitleWidget(title=title, sep=False)
-		self.title_label.set_margins(2, 0, 2, 0)
-		self.main_lay.addWidget(self.title_label)
+
+		title_wrapper = TransparentWidget()
+		self.main_lay.addWidget(title_wrapper)
+		title_lay = QHBoxLayout(title_wrapper)
+		title_lay.setContentsMargins(2, 0, 2, 0)
+		title_lay.setSpacing(10)
+
+		title_mf = TransparentLabel(mf.mf_alias)
+		title_mf.set_style("regular", "big", "bold")
+		title_mf.set_elide(True, ignore_width=False)
+		title_lay.addWidget(title_mf)
+
+		title_lay.addStretch(1)
 
 		self.path_widget = MfPathWidget(mf=self.mf)
 		main_lay.addWidget(self.path_widget)
