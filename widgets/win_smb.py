@@ -40,7 +40,8 @@ class WinSmb(UMainWindow):
 
 		self.title_widget = TitleWidget(
 			title=Lng.no_connection,
-			sep=True
+			sep=True,
+			title_svg=Static.COLOR_ICONS / "stop.svg"
 		)
 		self.title_widget.set_margins(5, 0, 5, 0)
 		wrapper_lay.addWidget(self.title_widget)
@@ -68,12 +69,13 @@ class WinSmb(UMainWindow):
 
 		if Servers.items:
 			self.servers_btn = UPushButton(Lng.connections)
-			# self.servers_btn.setIcon(QIcon(str(gray("connections.svg"))))
+			self.servers_btn.setIcon(QIcon(str(gray("connections.svg"))))
 			self.servers_btn.clicked.connect(self.open_servers)
 			btns_lay.addWidget(self.servers_btn)
 
 		else:
 			search_btn = UPushButton(Lng.find_catalog)
+			search_btn.setIcon(QIcon(str(gray("magnifier.svg"))))
 			search_btn.clicked.connect(lambda: self.path_widget.dialog_dir())
 			btns_lay.addWidget(search_btn)
 
