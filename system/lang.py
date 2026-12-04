@@ -384,7 +384,7 @@ class Lng:
 		"MIUZ Diamonds"
 	)
 	choose_period = ("Выбрать период", "Choose period")
-	find_catalog = ("Выбрать папку", "Choose folder")
+	find_catalog = ("Найти каталог", "Find folder")
 	choose_folder = ("Выбрать папку", "Choose folder")
 	chosen_folder = ("Выбранная папка", "Chosen folder")
 	no_catalog_path = ("Папка не выбрана", "Folder not selected")

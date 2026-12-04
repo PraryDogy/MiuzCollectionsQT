@@ -61,7 +61,7 @@ class WinSmb(UMainWindow):
 		self.path_widget = MfPathWidget(mf)
 		wrapper_lay.addWidget(self.path_widget)
 		title_ = self.path_widget.findChild(TitleWidget)
-		title_
+		title_.set_text(title=Lng.find_catalog)
 
 		btns_wid = TransparentWidget()
 		self.central_layout.addWidget(btns_wid)
