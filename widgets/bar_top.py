@@ -105,7 +105,7 @@ class CatalogWidget(TransparentWidget):
 
 	def __init__(self):
 		super().__init__()
-		self.setFixedWidth(300)
+		self.setSizePolicy(QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Fixed)
 		self._full_text = ""
 		self.image_folder_icon = QIcon(str(Static.COLOR_ICONS / "image_folder.svg"))
 		self.new_folder_icon = QIcon(str(Static.COLOR_ICONS / "new_folder.svg"))
@@ -225,7 +225,7 @@ class BarTop(TransparentFrame):
 		center_lay.addSpacing(5)
 
 		self.search_wid = SearchWidLineEdit()
-		self.search_wid.setMinimumWidth(SearchWidLineEdit.ww * 2)  # 324 px, как максимум в классе
+		self.search_wid.setMaximumWidth(300)  # шире не растягивается
 		self.search_wid.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
 		self.search_wid.reload_thumbnails.connect(self.start_text_search.emit)
 		center_lay.addWidget(self.search_wid)
@@ -256,12 +256,14 @@ class BarTop(TransparentFrame):
 		right.setMinimumWidth(side_width)
 
 		self.grid.addWidget(left, 0, 0)
-		self.grid.addWidget(center, 0, 1, alignment=Qt.AlignmentFlag.AlignCenter)
+		self.grid.addWidget(center, 0, 1)  # без alignment: ячейка растягивает блок
 		self.grid.addWidget(right, 0, 2)
+		center.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
+		center.setMaximumWidth(28 + 5 + 300)  # камера + отступ + поле
 
 		# одинаковый коэффициент растяжения у боковых колонок даёт точный центр
 		self.grid.setColumnStretch(0, 1)
-		self.grid.setColumnStretch(1, 0)
+		self.grid.setColumnStretch(1, 2)
 		self.grid.setColumnStretch(2, 1)
 
 		self.setFixedHeight(30)
