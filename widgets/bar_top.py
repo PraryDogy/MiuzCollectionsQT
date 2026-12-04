@@ -112,7 +112,11 @@ class CatalogWidget(TransparentWidget):
 
 		self.h_lay = QHBoxLayout(self)
 		self.h_lay.setContentsMargins(0, 0, 0, 0)
-		self.h_lay.setSpacing(0)
+		self.h_lay.setSpacing(10)
+
+		tit = TransparentLabel(Lng.catalog)
+		tit.set_style("gray", "regular", "regular")
+		self.h_lay.addWidget(tit)
 
 		self.button = UPushButton("")
 		self.button.setIcon(self.image_folder_icon)
