@@ -134,8 +134,12 @@ class CatalogWidget(TransparentWidget):
 
 		for i in Mf.items:
 			action = QAction(i.mf_alias, self.button_menu)
+			action.setCheckable(True)
 			action.triggered.connect(lambda checked=False, mf=i: self.mf_open_cmd(mf))
 			self.button_menu.addAction(action)
+
+			if Mf.current_mf.mf_alias == i.mf_alias:
+				action.setChecked(True)
 
 		self.button_menu.addSeparator()
 
@@ -152,6 +156,7 @@ class CatalogWidget(TransparentWidget):
 	def mf_open_cmd(self, mf: Mf):
 		self.catalog_btn_text(mf.mf_alias)
 		self.mf_open.emit(mf)
+		self.rebuild_menu()
 
 	def catalog_btn_text(self, text: str):
 		self._full_text = text
