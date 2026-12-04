@@ -1153,7 +1153,7 @@ class ArrowActionWidget(LightHoverGroupBox):
 	"""Карточка с заголовком, описанием и стрелкой. Испускает clicked по клику в любом месте карточки."""
 	clicked = pyqtSignal()
 
-	def __init__(self, title: str, description: str, icon: Path, parent=None):
+	def __init__(self, title: str, description: str, icon: Path = None, parent=None):
 		super().__init__(parent=parent)
 		self.setCursor(Qt.CursorShape.PointingHandCursor)
 		self.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Maximum)
@@ -1166,7 +1166,9 @@ class ArrowActionWidget(LightHoverGroupBox):
 		self.text_lay = QVBoxLayout(content)
 		self.text_lay.setContentsMargins(0, 0, 0, 0)
 		self.text_lay.setSpacing(7)
-		self.text_lay.addWidget(TitleWidget(title, description, icon, sep=False))
+
+		self.title_widget = TitleWidget(title, description, icon, sep=False)
+		self.text_lay.addWidget(self.title_widget)
 
 		self.start_btn = QSvgWidget(str(gray("arrow_right.svg")))
 		self.start_btn.setFixedSize(15, 15)
@@ -1366,7 +1368,7 @@ class MfPathWidget(ArrowActionWidget):
 		super().__init__(
 			title=Lng.catalog_folder,
 			description=Lng.catalog_path_descr,
-			icon=gray("folder.svg"),
+			# icon=gray("folder.svg"),
 		)
 		self.setAcceptDrops(True)
 		self.mf = mf
