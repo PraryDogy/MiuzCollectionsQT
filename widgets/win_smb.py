@@ -68,9 +68,14 @@ class WinSmb(UMainWindow):
 
 		if Servers.items:
 			self.servers_btn = UPushButton(Lng.connections)
-			self.servers_btn.setIcon(QIcon(str(gray("connections.svg"))))
+			# self.servers_btn.setIcon(QIcon(str(gray("connections.svg"))))
 			self.servers_btn.clicked.connect(self.open_servers)
 			btns_lay.addWidget(self.servers_btn)
+
+		else:
+			search_btn = UPushButton(Lng.find_catalog)
+			search_btn.clicked.connect(lambda: self.path_widget.dialog_dir())
+			btns_lay.addWidget(search_btn)
 
 		btns_lay.addStretch()
 
@@ -101,7 +106,6 @@ class WinSmb(UMainWindow):
 
 		# set_path не испускает changed и сам вызывает update_ui() -> зелёный статус
 		self.path_widget.set_path(check)
-		self.title_widget.title_widget.text_widget.setText(Lng.catalog_available)
 		self.path_description.setText(f"{Lng.location}: {check}")
 		return True
 
