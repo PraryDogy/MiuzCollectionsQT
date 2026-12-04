@@ -1376,7 +1376,7 @@ class MfPathWidget(ArrowActionWidget):
 
 	def __init__(self, mf: Mf = None):
 		super().__init__(
-			title=Lng.catalog_folder,
+			title="",
 			description=Lng.catalog_path_descr,
 			# icon=gray("folder.svg"),
 		)
@@ -1428,14 +1428,12 @@ class MfPathWidget(ArrowActionWidget):
 	def update_ui(self):
 		if self._path_exists():
 			self.setToolTip(self.draft_mf_path)
-			# self.status_label.setText(Lng.ok_catalog_path)
-			# self.status_label.set_state("ok")
+			self.title_widget.set_text(title=Lng.catalog_folder)
 			self.path_label.setText(self.draft_mf_path)
 			self._set_accent_state("ok")
 		else:
 			self.setToolTip(Lng.find_catalog)
-			# self.status_label.setText(Lng.no_catalog_path)
-			# self.status_label.set_state("warn")
+			self.title_widget.set_text(title=Lng.catalog_unavailable)
 			self.path_label.setText(Lng.press_choose_catalog)
 			self._set_accent_state("warn")
 
