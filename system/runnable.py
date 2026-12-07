@@ -1,6 +1,9 @@
+import json  # добавь в импорты
 import os
 import shutil
+import sqlite3
 import traceback
+import zipfile
 from dataclasses import dataclass
 from datetime import date, datetime
 from pathlib import Path
@@ -15,6 +18,8 @@ from PyQt6.QtGui import QColor, QImage, QPainter, QPainterPath
 from sqlalchemy import literal
 
 from cfg import Dynamic, JsonData, Static
+from system.database import Dbase, Dirs, Thumbs
+from system.items import Mf, Strings
 
 from .database import HIST_BINS, Dbase, Dirs, Properties, Thumbs
 from .items import DataItem, ImageArrayItem, Mf, ReadableDateItem
@@ -997,3 +1002,246 @@ class NewThumbnailsLoader(URunnable):
 
 	def create_dict(self, res: list[tuple]):
 		return build_data_items(res, self.readable_date)
+
+
+
+class CatalogImportError(Exception):
+	"""Ошибка, которую можно показать пользователю как есть."""
+
+
+class CatalogImporter(URunnable):
+	"""
+	Импорт каталога из zip в фоне.
+	Порядок: распаковка -> проверка архива -> проверка БД и миниатюр -> слияние.
+	Изменения в приложении начинаются только после всех проверок.
+	Сигналы:
+	- finished_(Mf): импорт прошёл, возвращает каталог;
+	- error_(str): текст ошибки для пользователя.
+	"""
+
+	class Sigs(QObject):
+		finished_ = pyqtSignal(object)
+		error_ = pyqtSignal(str)
+
+	def __init__(self, zip_path: Path):
+		super().__init__()
+		self.sigs = CatalogImporter.Sigs()
+		self.zip_path = Path(zip_path)
+		self.temp_folder = Static.APP_DATA_DIR / "_IMPORT_TEMP"
+		self.remote_data: dict = {}
+		self.mf: Mf | None = None
+		self.is_new = False
+
+	def task(self):
+		mf = None
+		try:
+			mf = self._import()
+		except CatalogImportError as e:
+			self.sigs.error_.emit(str(e))
+		except Exception:
+			print(traceback.format_exc())
+			self.sigs.error_.emit("Не удалось импортировать каталог")
+		finally:
+			self.cleanup()
+		if mf is not None:
+			self.sigs.finished_.emit(mf)
+
+	def _import(self) -> Mf:
+		self.prepare()
+		self.extract_zip()
+		self.read_remote_mf_json()
+		self.verify_db_and_thumbs()
+		self.mf, self.is_new = self.resolve_mf()
+		self.merge_db()
+		self.apply_mf()
+		return self.mf
+
+	def prepare(self):
+		if self.temp_folder.exists():
+			shutil.rmtree(self.temp_folder)
+		self.temp_folder.mkdir(parents=True)
+
+	def extract_zip(self):
+		try:
+			zf = zipfile.ZipFile(self.zip_path, "r")
+		except zipfile.BadZipFile:
+			raise CatalogImportError("Файл не является zip-архивом")
+
+		with zf:
+			bad_member = zf.testzip()
+			if bad_member is not None:
+				raise CatalogImportError(f"Архив повреждён: {bad_member}")
+
+			names = set(zf.namelist())
+			required = {Static.MF_JSON.name, Static.DB_FILE.name}
+			missing = required - names
+			if missing:
+				raise CatalogImportError(
+					"В архиве нет нужных файлов: " + ", ".join(sorted(missing))
+				)
+
+			target = self.temp_folder.resolve()
+			for member in zf.infolist():
+				# защита от путей вида ../ внутри архива
+				dest = (target / member.filename).resolve()
+				if target not in dest.parents and dest != target:
+					raise CatalogImportError(f"Небезопасный путь в архиве: {member.filename}")
+
+			zf.extractall(target)
+
+	def read_remote_mf_json(self):
+		mf_json = self.temp_folder / Static.MF_JSON.name
+		try:
+			with open(mf_json, encoding="utf-8") as file:
+				data = json.load(file)
+		except (OSError, ValueError):
+			raise CatalogImportError("Файл mf.json не читается")
+
+		# та же проверка, что и при старте приложения
+		cleaned, error = Mf._check_item(data)
+		if error:
+			raise CatalogImportError(f"Некорректный mf.json: {error}")
+		self.remote_data = cleaned
+
+	def verify_db_and_thumbs(self):
+		db_path = self.temp_folder / Static.DB_FILE.name
+		alias = self.remote_data[Strings.mf_alias]
+
+		try:
+			con = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
+		except sqlite3.Error:
+			raise CatalogImportError("База данных в архиве не открывается")
+
+		try:
+			if con.execute("PRAGMA quick_check").fetchone()[0] != "ok":
+				raise CatalogImportError("База данных в архиве повреждена")
+
+			tables = {r[0] for r in con.execute(
+				"SELECT name FROM sqlite_master WHERE type='table'"
+			)}
+			if not {"thumbs", "dirs"} <= tables:
+				raise CatalogImportError("В базе архива нет нужных таблиц")
+
+			# все строки должны относиться к каталогу из mf.json
+			brands = {r[0] for r in con.execute(
+				"SELECT brand FROM thumbs UNION SELECT brand FROM dirs"
+			)}
+			if brands - {alias}:
+				raise CatalogImportError("В базе архива есть записи другого каталога")
+
+			thumb_paths = [r[0] for r in con.execute(
+				"SELECT short_hash FROM thumbs WHERE short_hash IS NOT NULL AND short_hash != ''"
+			)]
+		finally:
+			con.close()
+
+		# каждая миниатюра из БД должна лежать в архиве внутри hashdir
+		hashdir_name = Static.HASHDIR.name
+		missing_count = 0
+		for rel in thumb_paths:
+			clean = rel.strip(os.sep)
+			if not clean.startswith(hashdir_name + os.sep):
+				missing_count += 1
+				continue
+			if not (self.temp_folder / clean).is_file():
+				missing_count += 1
+
+		if missing_count:
+			raise CatalogImportError(
+				f"В архиве не хватает файлов миниатюр: {missing_count}"
+			)
+
+	def resolve_mf(self) -> tuple[Mf, bool]:
+		"""Возвращает (Mf, новый ли он). Новый Mf пока не добавлен в Mf.items."""
+		alias = self.remote_data[Strings.mf_alias]
+
+		for item in Mf.items:
+			if item.mf_alias.lower() == alias.lower():
+				return item, False
+
+		paths = list(self.remote_data[Strings.mf_paths])
+		if not os.path.isdir(paths[0]):
+			raise CatalogImportError(f"Папка каталога не найдена: {paths[0]}")
+
+		new_mf = Mf(
+			mf_alias=alias,
+			mf_paths=paths,
+			mf_stop_list=list(self.remote_data[Strings.mf_stop_list]),
+			mf_current_path=None,
+		)
+		return new_mf, True
+
+	def merge_db(self):
+		local_alias = self.mf.mf_alias
+		remote_engine = sqlalchemy.create_engine(
+			f"sqlite:///{self.temp_folder / Static.DB_FILE.name}"
+		)
+		try:
+			with remote_engine.connect() as remote:
+				thumb_rows = [dict(r) for r in remote.execute(
+					sqlalchemy.select(Thumbs.table)
+				).mappings().all()]
+				dir_rows = [dict(r) for r in remote.execute(
+					sqlalchemy.select(Dirs.table)
+				).mappings().all()]
+		finally:
+			remote_engine.dispose()
+
+		with Dbase.main_engine.begin() as local:
+			existing_thumbs = {
+				r.short_src for r in local.execute(
+					sqlalchemy.select(Thumbs.rel_img_path)
+					.where(Thumbs.mf_alias == local_alias)
+				).all()
+			}
+			existing_dirs = {
+				r.short_src for r in local.execute(
+					sqlalchemy.select(Dirs.rel_dir_path)
+					.where(Dirs.mf_alias == local_alias)
+				).all()
+			}
+
+			new_thumbs = []
+			for row in thumb_rows:
+				if row["short_src"] in existing_thumbs:
+					continue
+				row = {k: v for k, v in row.items() if k != "id"}
+				row["brand"] = local_alias
+				row["short_hash"] = self._import_thumb(row["short_hash"], row["short_src"])
+				new_thumbs.append(row)
+
+			new_dirs = []
+			for row in dir_rows:
+				if row["short_src"] in existing_dirs:
+					continue
+				row = {k: v for k, v in row.items() if k != "id"}
+				row["brand"] = local_alias
+				new_dirs.append(row)
+
+			if new_thumbs:
+				local.execute(sqlalchemy.insert(Thumbs.table), new_thumbs)
+			if new_dirs:
+				local.execute(sqlalchemy.insert(Dirs.table), new_dirs)
+
+	def _import_thumb(self, remote_rel: str, rel_img_path: str) -> str:
+		"""Копирует миниатюру под локальный alias и возвращает новый rel_thumb_path."""
+		src = self.temp_folder / remote_rel.strip(os.sep)
+		dst = Path(self.mf.create_abs_thumb_path(rel_img_path))
+		# существующий файл не трогаем: имя миниатюры выводится из пути изображения
+		if not dst.exists():
+			shutil.copy2(src, dst)
+		return Mf.get_rel_thumb_path(str(dst))
+
+	def apply_mf(self):
+		# пути каталога у существующего Mf не меняем, объединяем только стоп-лист
+		remote_stops = self.remote_data[Strings.mf_stop_list]
+		self.mf.mf_stop_list = list(dict.fromkeys(
+			s for s in self.mf.mf_stop_list + remote_stops if s
+		))
+		if self.is_new:
+			Mf.items.append(self.mf)
+		Mf.write_json_data()
+
+	def cleanup(self):
+		if self.temp_folder.exists():
+			shutil.rmtree(self.temp_folder, ignore_errors=True)
