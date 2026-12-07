@@ -12,14 +12,13 @@ from PyQt6 import sip
 from PyQt6.QtCore import QEvent, QObject, QSize, Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import QAction, QContextMenuEvent, QIcon, QImage, QPixmap
 from PyQt6.QtSvgWidgets import QSvgWidget
-from PyQt6.QtWidgets import (QAbstractItemView, QApplication, QFileDialog,
-                             QGridLayout, QHBoxLayout, QLineEdit, QSizePolicy,
+from PyQt6.QtWidgets import (QAbstractItemView, QApplication, QGridLayout, QHBoxLayout, QLineEdit, QSizePolicy,
                              QSpacerItem, QSplitter, QVBoxLayout)
 
-from cfg import Dynamic, JsonData, Static, Themes
+from cfg import JsonData, Static, Themes
 from system.database import DB_SCHEMA_VERSION, METADATA, Dbase, Dirs, Thumbs
 from system.icon_cache import gray, refresh, register
-from system.items import Mf, Strings
+from system.items import Mf
 from system.lang import Lng
 from system.multiprocess import ProcessWorker
 from system.runnable import (HashDirSize, HashDirSizeItem, MfCleaner,
@@ -33,7 +32,7 @@ from ._base_widgets import (ActiveButton, AllertWin, ArrowActionWidget,
                             SaveChangesWidget, TitleWidget, TransparentFrame,
                             TransparentLabel, TransparentWidget, UListWidget,
                             UListWidgetItem, UMainWindow, UMenu, UPushButton,
-                            USep, USpinBox, UTableWidget)
+                            USep, USpinBox)
 from .win_new_mf import NewMfWin
 
 
@@ -1541,144 +1540,6 @@ class MfOrderPage(DarkGroupBox):
 		self.order_changed.emit()
 
 
-class CatalogImporter(QObject):
-	finished = pyqtSignal(object)
-
-	def __init__(self, zip_path: Path):
-		super().__init__()
-		self.zip_path = Path(zip_path)
-		self.temp_folder = Static.APP_DATA_DIR / "_IMPORT_TEMP"
-		self.remote_data: dict = {}
-		self.mf: Mf | None = None
-
-	def start(self) -> Mf:
-		try:
-			self.prepare()
-			self.extract_zip()
-			self.read_remote_mf_json()
-			self.mf = self.resolve_local_mf()
-			self.merge_mf_json()
-			self.merge_db()
-			self.finished.emit(self.mf)
-			return self.mf
-		finally:
-			self.cleanup()
-
-	def prepare(self):
-		if self.temp_folder.exists():
-			shutil.rmtree(self.temp_folder)
-		self.temp_folder.mkdir(parents=True)
-
-	def extract_zip(self):
-		target = self.temp_folder.resolve()
-		with zipfile.ZipFile(self.zip_path, "r") as zf:
-			for member in zf.infolist():
-				dest = (target / member.filename).resolve()
-				if target not in dest.parents and dest != target:
-					raise ValueError(f"Небезопасный путь в архиве: {member.filename}")
-			zf.extractall(target)
-
-	def read_remote_mf_json(self):
-		with open(self.temp_folder / Static.MF_JSON.name, encoding="utf-8") as file:
-			self.remote_data = json.load(file)
-
-	def resolve_local_mf(self) -> Mf:
-		"""Ищем Mf с таким же alias. Если нет, создаём новый: путь потом задаст пользователь."""
-		remote_alias = self.remote_data[Strings.mf_alias]
-		paths = self.remote_data[Strings.mf_paths]
-		stop_list = self.remote_data[Strings.mf_stop_list]
-
-		for item in Mf.items:
-			if item.mf_alias.lower() == remote_alias.lower():
-				return item
-
-		# новой Mf путь пока не известен: создаём с пустым mf_paths, UI должен попросить путь
-		new_mf = Mf(
-			mf_alias=remote_alias,
-			mf_paths=paths,
-			mf_stop_list=stop_list,
-		)
-		Mf.items.append(new_mf)
-		return new_mf
-
-	def merge_mf_json(self):
-		remote_stops = self.remote_data.get(Strings.mf_stop_list, [])
-		self.mf.mf_stop_list = list(dict.fromkeys(
-			s for s in self.mf.mf_stop_list + remote_stops if s
-		))
-		Mf.write_json_data()
-
-	def merge_db(self):
-		local_alias = self.mf.mf_alias
-		remote_engine = sqlalchemy.create_engine(
-			f"sqlite:///{self.temp_folder / Static.DB_FILE.name}"
-		)
-		try:
-			with remote_engine.connect() as remote:
-				thumb_rows = [dict(r) for r in remote.execute(
-					sqlalchemy.select(Thumbs.table)
-				).mappings().all()]
-				dir_rows = [dict(r) for r in remote.execute(
-					sqlalchemy.select(Dirs.table)
-				).mappings().all()]
-		finally:
-			remote_engine.dispose()
-
-		with Dbase.main_engine.begin() as local:
-			existing_thumbs = {
-				r.short_src for r in local.execute(
-					sqlalchemy.select(Thumbs.rel_img_path)
-					.where(Thumbs.mf_alias == local_alias)
-				).all()
-			}
-			existing_dirs = {
-				r.short_src for r in local.execute(
-					sqlalchemy.select(Dirs.rel_dir_path)
-					.where(Dirs.mf_alias == local_alias)
-				).all()
-			}
-
-			new_thumbs = []
-			for row in thumb_rows:
-				if row["short_src"] in existing_thumbs:
-					continue
-				row = {k: v for k, v in row.items() if k != "id"}
-				row["brand"] = local_alias
-				new_rel = self._import_thumb(row["short_hash"], row["short_src"])
-				if new_rel is None:
-					continue
-				row["short_hash"] = new_rel
-				new_thumbs.append(row)
-
-			new_dirs = []
-			for row in dir_rows:
-				if row["short_src"] in existing_dirs:
-					continue
-				row = {k: v for k, v in row.items() if k != "id"}
-				row["brand"] = local_alias
-				new_dirs.append(row)
-
-			if new_thumbs:
-				local.execute(sqlalchemy.insert(Thumbs.table), new_thumbs)
-			if new_dirs:
-				local.execute(sqlalchemy.insert(Dirs.table), new_dirs)
-
-	def _import_thumb(self, remote_rel: str | None, rel_img_path: str) -> str | None:
-		if not remote_rel:
-			return None
-		src = self.temp_folder / remote_rel.strip(os.sep)
-		if not src.is_file():
-			return None
-		dst = Path(self.mf.create_abs_thumb_path(rel_img_path))
-		if not dst.exists():
-			shutil.copy2(src, dst)
-		return Mf.get_rel_thumb_path(str(dst))
-
-	def cleanup(self):
-		if self.temp_folder.exists():
-			shutil.rmtree(self.temp_folder)
-
-
 class WinSettings(UMainWindow):
 	closed = pyqtSignal()
 	mf_removed = pyqtSignal()
@@ -1721,10 +1582,6 @@ class WinSettings(UMainWindow):
 		self.save_widget.add_left_button(self.new_catalog_btn)
 		register(self.new_catalog_btn, "crest.svg")
 
-		self.import_catalog = UPushButton("импорт")
-		self.import_catalog.clicked.connect(self.import_cmd)
-		self.save_widget.add_left_button(self.import_catalog)
-
 		self.left_menu = UListWidget()
 		self.left_menu.clicked.connect(self.left_menu_click)
 		self.splitter.addWidget(self.left_menu)
@@ -1749,18 +1606,6 @@ class WinSettings(UMainWindow):
 	def import_finished(self, mf: Mf):
 		self._build_left_menu()
 		self._on_new_mf_created(mf)
-
-	def import_cmd(self):
-		path, _ = QFileDialog.getOpenFileName(
-			self,
-			"Импорт каталога",
-			os.path.expanduser("~/Downloads"),
-			"Zip-архив (*.zip)",
-		)
-		if path:
-			self.importer = CatalogImporter(path)
-			self.importer.finished.connect(self.import_finished)
-			self.importer.start()
 
 	def _build_left_menu(self):
 		self.left_menu.clear()

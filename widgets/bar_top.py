@@ -1,5 +1,5 @@
 
-from PyQt6.QtCore import QByteArray, QSize, Qt, pyqtSignal
+from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtGui import QAction, QIcon, QKeyEvent
 from PyQt6.QtSvgWidgets import QSvgWidget
 from PyQt6.QtWidgets import QHBoxLayout, QGridLayout, QSizePolicy
@@ -8,10 +8,8 @@ from cfg import Dynamic, Static
 from system.icon_cache import gray, register
 from system.items import Mf
 from system.lang import Lng
-from system.themes import TreeTheme
-from system.utils import Utils
 
-from ._base_widgets import (SvgBg, TitleBar, TransparentFrame,
+from ._base_widgets import (SvgBg, TransparentFrame,
 							TransparentLabel, TransparentWidget, ULineEdit,
 							UMenu, UPushButton)
 from .win_servers import ServersWin

@@ -4,7 +4,6 @@ from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from datetime import datetime
 from multiprocessing import Queue
-from time import sleep
 from typing import Callable, Literal
 
 import sqlalchemy

@@ -18,7 +18,7 @@ from system.runnable import (AppsScanner, SmoothSignals, SmoothThumbsTask,
 							 ThumbnailsLoader, UThreadPool)
 from system.utils import Utils
 
-from ._base_widgets import (FlowLayout, SvgBg, TagWidget, TransparentFrame,
+from ._base_widgets import (FlowLayout, TagWidget, TransparentFrame,
 							TransparentLabel, TransparentWidget, UMenu,
 							UPushButton, UScrollVerticalArea, USep)
 from .actions import (CollageAction, CopyFiles, CopyPath, GoToThumbnail,

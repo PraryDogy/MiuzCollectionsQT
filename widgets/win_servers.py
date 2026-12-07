@@ -1,7 +1,5 @@
-import json
 import subprocess
 from dataclasses import dataclass
-from pathlib import Path
 
 from PyQt6.QtCore import QSize, Qt, pyqtSignal
 from PyQt6.QtGui import QAction, QIcon

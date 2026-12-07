@@ -13,13 +13,12 @@ from PyQt6.QtWidgets import (QApplication, QGraphicsOpacityEffect,
 from typing_extensions import Literal
 
 from cfg import Static
-from system.icon_cache import gray
 from system.items import DataItem, ImageArrayItem, Mf, RootProbe
 from system.lang import Lng
 from system.multiprocess import ProcessWorker, ImageArrayItemLoader
 from system.runnable import ImgArrayQImage, UThreadPool
 
-from ._base_widgets import UMainWindow, UMenu, TransparentFrame, TransparentWidget
+from ._base_widgets import UMainWindow, UMenu, TransparentWidget
 from .actions import CopyPath, RevealInFinder, Save, SetFav, WinInfoAction
 
 

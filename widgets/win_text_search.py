@@ -4,7 +4,7 @@ from PyQt6.QtCore import QSize, Qt, pyqtSignal
 from PyQt6.QtGui import QIcon, QTextCursor
 from PyQt6.QtWidgets import QHBoxLayout, QVBoxLayout
 
-from cfg import Dynamic, Static
+from cfg import Dynamic
 from system.icon_cache import gray
 from system.lang import Lng
 
