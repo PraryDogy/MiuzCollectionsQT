@@ -1730,11 +1730,14 @@ class WinSettings(UMainWindow):
 		self.setFixedHeight(self.height())
 
 	def import_cmd(self):
-		dialog = QFileDialog()
-		dialog.setDirectory(os.path.expanduser("~/Downloads"))
-		url = dialog.getExistingDirectory()
-		if url:
-			self.importer = CatalogImporter(url)
+		path, _ = QFileDialog.getOpenFileName(
+			self,
+			"Импорт каталога",
+			os.path.expanduser("~/Downloads"),
+			"Zip-архив (*.zip)",
+		)
+		if path:
+			self.importer = CatalogImporter(path)
 			self.importer.start()
 
 	def _build_left_menu(self):
