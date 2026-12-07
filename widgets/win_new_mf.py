@@ -280,6 +280,7 @@ class NewMfWin(UMainWindow):
 
 	def _show_error(self):
 		self.allert = AllertWin(Lng.import_error, "regular", "red")
+		self.allert.confirm_btn.setText(Lng.close)
 		self.allert.center_to_parent(self)
 		self.allert.show()
 
