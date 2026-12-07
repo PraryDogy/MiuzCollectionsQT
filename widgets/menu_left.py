@@ -63,14 +63,20 @@ class MenuLeft(UTreeWidget):
 		self._build_gen += 1
 		gen = self._build_gen
 
-		# корень — обычная строка верхнего уровня, без детей-обёртки
-		root_item = MenuLeftTreeWidgetItem(self, Lng.all_images.upper(), os.sep)
+		# при смене Mf или обновлении всегда начинаем с корня
+		self.rel_selected_path = os.sep
+
+		root_item = MenuLeftTreeWidgetItem(self, Lng.all_images, os.sep)
 		root_item.setIcon(0, self.base_folder_icon)
 
 		font = root_item.font(0)
 		font.setBold(True)
-		# font.setUnderline(True)
 		root_item.setFont(0, font)
+
+		self.root_item = root_item
+		self.items = {os.sep: root_item}
+		self.abs_selected_path = root_item.abs_path
+		self.setCurrentItem(root_item)
 
 		task = DbDirsLoader(Mf.current_mf)
 		task.sigs.finished_.connect(
