@@ -860,3 +860,11 @@ class Lng:
 		"Успешно",
 		"Success"
 	)
+	import_progress = (
+		"Импорт каталога, пожалуйста подождите",
+		"Importing catalog, please wait",
+	)
+	import_error = (
+		"Ошибка импорта",
+		"Import error",
+	)

@@ -253,7 +253,7 @@ class NewMfWin(UMainWindow):
 		if not zip_path:
 			return
 
-		self.progress_win = ProgressAllertWin("Распаковка каталога…", "regular", "blue")
+		self.progress_win = ProgressAllertWin(Lng.import_progress, "regular", "blue")
 		self.progress_win.center_to_parent(self)
 		self.progress_win.show()
 
@@ -274,12 +274,16 @@ class NewMfWin(UMainWindow):
 		self.import_result = ("ok", mf)
 		self._try_show_result()
 
-	def _on_import_error(self, text: str):
-		self.import_result = ("error", text)
+	def _on_import_error(self):
+		self.import_result = ("error", None)
 		self._try_show_result()
 
+	def _show_error(self):
+		self.allert = AllertWin(Lng.import_error, "regular", "red")
+		self.allert.center_to_parent(self)
+		self.allert.show()
+
 	def _try_show_result(self):
-		# результат показываем, когда прошла секунда и задача завершилась
 		if not (self.min_time_passed and self.import_result):
 			return
 
@@ -291,18 +295,13 @@ class NewMfWin(UMainWindow):
 		if kind == "ok":
 			self._show_done(value)
 		else:
-			self._show_error(value)
+			self._show_error()
 
 	def _show_done(self, mf: Mf):
 		self.confirm = ConfirmWin(Lng.done, "blue", "green")
 		self.confirm.ok_clicked.connect(lambda: self._finish_import(mf))
 		self.confirm.center_to_parent(self)
 		self.confirm.show()
-
-	def _show_error(self, text: str):
-		self.allert = AllertWin(text, "regular", "red")
-		self.allert.center_to_parent(self)
-		self.allert.show()
 
 	def _finish_import(self, mf: Mf):
 		self.has_unsaved = False  # импорт уже записан, спрашивать о несохранённом не нужно

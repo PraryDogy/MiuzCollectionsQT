@@ -1006,7 +1006,7 @@ class NewThumbnailsLoader(URunnable):
 
 
 class CatalogImportError(Exception):
-	"""Ошибка, которую можно показать пользователю как есть."""
+	"""Ожидаемая ошибка импорта. Текст наружу не уходит, причина только в консоли."""
 
 
 class CatalogImporter(URunnable):
@@ -1016,12 +1016,12 @@ class CatalogImporter(URunnable):
 	Изменения в приложении начинаются только после всех проверок.
 	Сигналы:
 	- finished_(Mf): импорт прошёл, возвращает каталог;
-	- error_(str): текст ошибки для пользователя.
+	- error_(): импорт не удался, причина в консоли.
 	"""
 
 	class Sigs(QObject):
 		finished_ = pyqtSignal(object)
-		error_ = pyqtSignal(str)
+		error_ = pyqtSignal()
 
 	def __init__(self, zip_path: Path):
 		super().__init__()
@@ -1037,10 +1037,11 @@ class CatalogImporter(URunnable):
 		try:
 			mf = self._import()
 		except CatalogImportError as e:
-			self.sigs.error_.emit(str(e))
+			print(f"CatalogImporter: {e}")
+			self.sigs.error_.emit()
 		except Exception:
 			print(traceback.format_exc())
-			self.sigs.error_.emit("Не удалось импортировать каталог")
+			self.sigs.error_.emit()
 		finally:
 			self.cleanup()
 		if mf is not None:
@@ -1065,27 +1066,24 @@ class CatalogImporter(URunnable):
 		try:
 			zf = zipfile.ZipFile(self.zip_path, "r")
 		except zipfile.BadZipFile:
-			raise CatalogImportError("Файл не является zip-архивом")
+			raise CatalogImportError("not a zip archive")
 
 		with zf:
 			bad_member = zf.testzip()
 			if bad_member is not None:
-				raise CatalogImportError(f"Архив повреждён: {bad_member}")
+				raise CatalogImportError(f"corrupted member: {bad_member}")
 
-			names = set(zf.namelist())
 			required = {Static.MF_JSON.name, Static.DB_FILE.name}
-			missing = required - names
+			missing = required - set(zf.namelist())
 			if missing:
-				raise CatalogImportError(
-					"В архиве нет нужных файлов: " + ", ".join(sorted(missing))
-				)
+				raise CatalogImportError(f"missing files: {sorted(missing)}")
 
 			target = self.temp_folder.resolve()
 			for member in zf.infolist():
 				# защита от путей вида ../ внутри архива
 				dest = (target / member.filename).resolve()
 				if target not in dest.parents and dest != target:
-					raise CatalogImportError(f"Небезопасный путь в архиве: {member.filename}")
+					raise CatalogImportError(f"unsafe path: {member.filename}")
 
 			zf.extractall(target)
 
@@ -1094,13 +1092,13 @@ class CatalogImporter(URunnable):
 		try:
 			with open(mf_json, encoding="utf-8") as file:
 				data = json.load(file)
-		except (OSError, ValueError):
-			raise CatalogImportError("Файл mf.json не читается")
+		except (OSError, ValueError) as e:
+			raise CatalogImportError(f"mf.json unreadable: {e}")
 
 		# та же проверка, что и при старте приложения
 		cleaned, error = Mf._check_item(data)
 		if error:
-			raise CatalogImportError(f"Некорректный mf.json: {error}")
+			raise CatalogImportError(f"invalid mf.json: {error}")
 		self.remote_data = cleaned
 
 	def verify_db_and_thumbs(self):
@@ -1109,25 +1107,24 @@ class CatalogImporter(URunnable):
 
 		try:
 			con = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
-		except sqlite3.Error:
-			raise CatalogImportError("База данных в архиве не открывается")
+		except sqlite3.Error as e:
+			raise CatalogImportError(f"db not opened: {e}")
 
 		try:
 			if con.execute("PRAGMA quick_check").fetchone()[0] != "ok":
-				raise CatalogImportError("База данных в архиве повреждена")
+				raise CatalogImportError("db quick_check failed")
 
 			tables = {r[0] for r in con.execute(
 				"SELECT name FROM sqlite_master WHERE type='table'"
 			)}
 			if not {"thumbs", "dirs"} <= tables:
-				raise CatalogImportError("В базе архива нет нужных таблиц")
+				raise CatalogImportError(f"db tables missing, found: {sorted(tables)}")
 
-			# все строки должны относиться к каталогу из mf.json
 			brands = {r[0] for r in con.execute(
 				"SELECT brand FROM thumbs UNION SELECT brand FROM dirs"
 			)}
 			if brands - {alias}:
-				raise CatalogImportError("В базе архива есть записи другого каталога")
+				raise CatalogImportError(f"foreign brands in db: {sorted(brands - {alias})}")
 
 			thumb_paths = [r[0] for r in con.execute(
 				"SELECT short_hash FROM thumbs WHERE short_hash IS NOT NULL AND short_hash != ''"
@@ -1137,18 +1134,19 @@ class CatalogImporter(URunnable):
 
 		# каждая миниатюра из БД должна лежать в архиве внутри hashdir
 		hashdir_name = Static.HASHDIR.name
-		missing_count = 0
+		missing_files = []
 		for rel in thumb_paths:
 			clean = rel.strip(os.sep)
 			if not clean.startswith(hashdir_name + os.sep):
-				missing_count += 1
+				missing_files.append(clean)
 				continue
 			if not (self.temp_folder / clean).is_file():
-				missing_count += 1
+				missing_files.append(clean)
 
-		if missing_count:
+		if missing_files:
 			raise CatalogImportError(
-				f"В архиве не хватает файлов миниатюр: {missing_count}"
+				f"thumbs missing in archive: {len(missing_files)}, "
+				f"first: {missing_files[:5]}"
 			)
 
 	def resolve_mf(self) -> tuple[Mf, bool]:
@@ -1161,7 +1159,7 @@ class CatalogImporter(URunnable):
 
 		paths = list(self.remote_data[Strings.mf_paths])
 		if not os.path.isdir(paths[0]):
-			raise CatalogImportError(f"Папка каталога не найдена: {paths[0]}")
+			raise CatalogImportError(f"catalog folder not found: {paths[0]}")
 
 		new_mf = Mf(
 			mf_alias=alias,
