@@ -141,7 +141,7 @@ class WinCalendar(UMainWindow):
 		_title_widget = TitleWidget("", title_svg=Static.COLOR_ICONS / "calendar.svg")
 		_title_widget.v_lay.setSpacing(10)
 		self.wrapper_layout.addWidget(_title_widget)
-		self.dynamic_label = _title_widget.title_widget.text_widget
+		self.dynamic_label = _title_widget.title_label
 
 		self.nav_widget = TransparentWidget()
 		self.wrapper_layout.addWidget(self.nav_widget)
