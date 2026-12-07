@@ -1180,57 +1180,30 @@ class MfStopListWidget(LightHoverGroupBox):
 		self.applied.emit()
 
 
-class ExportMf(LightGroupBox):
+class ExportMf(ArrowActionWidget):
 	applied = pyqtSignal()   # список применён и записан, сканер нужно перезапустить
 
 	def __init__(self, mf: Mf):
-		super().__init__()
-		self.mf = mf
-
-		self.setCursor(Qt.CursorShape.PointingHandCursor)
-		self.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Maximum)
-
-		main_lay = QHBoxLayout(self)
-		main_lay.setContentsMargins(10, 5, 10, 5)
-		main_lay.setSpacing(10)
-
-		content = TransparentWidget()
-		content_lay = QVBoxLayout(content)
-		content_lay.setContentsMargins(0, 0, 0, 0)
-		content_lay.setSpacing(5)
-
-		title_label = TitleWidget(
-			Lng.export,
-			Lng.export_descr,
-			# Static.COLOR_ICONS / "stop.svg",
-			sep=False
+		super().__init__(
+			title=Lng.export,
+			description=Lng.export_descr,
+			icon=Static.COLOR_ICONS / "red_warning.svg"
 		)
-		content_lay.addWidget(title_label)
+		self.mf = mf
+		self.clicked.connect(self.cmd)
 
-		self.add_button = QSvgWidget(str(gray("arrow_right.svg")))
-		self.add_button.setFixedSize(15, 15)
-
-		main_lay.addWidget(content)
-		main_lay.addWidget(self.add_button)
+	def export_cmd(self):
+		print("export")
 
 	def cmd(self):
-		print("finish")
-
-	def mouseReleaseEvent(self, event):
-		if event.button() == Qt.MouseButton.LeftButton:
 			self.confirm = ConfirmWin(
 				text=Lng.export_confirm,
 				confirm_btn="blue",
 				icon="blue"
 			)
-			self.confirm.ok_clicked.connect(self.cmd)
+			self.confirm.ok_clicked.connect(self.export_cmd)
 			self.confirm.center_to_parent(self.window())
 			self.confirm.show()
-		return super().mouseReleaseEvent(event)
-
-
-
-
 
 class MfSettings(DarkGroupBox):
 	changed = pyqtSignal()

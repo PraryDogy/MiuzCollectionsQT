@@ -102,8 +102,8 @@ class Lng:
 		"Export the catalog with all settings and indexed images.",
 	)
 	export_confirm = (
-		"Каталог будет экспортирован в \"Загрузки\" в формате zip",
-		"The catalog will be exported to Downloads as a zip file",
+		"Каталог будет экспортирован в \"Загрузки\" в формате zip.",
+		"The catalog will be exported to Downloads as a zip file.",
 	)
 	minutes = ("минут", "minutes")
 	search_interval = ("Интервал поиска новых изображений", "Interval for checking new images")
