@@ -1284,7 +1284,7 @@ class ExportMf(ArrowActionWidget):
 		super().__init__(
 			title=Lng.export,
 			description=Lng.export_descr,
-			icon=Static.COLOR_ICONS / "red_warning.svg"
+			icon=Static.COLOR_ICONS / "diskette.svg"
 		)
 		self.mf = mf
 		self.clicked.connect(self.cmd)
