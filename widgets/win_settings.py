@@ -3,6 +3,7 @@ import os
 import shutil
 import subprocess
 import sys
+import zipfile
 from functools import partial
 from pathlib import Path
 
@@ -1183,6 +1184,7 @@ class MfStopListWidget(LightHoverGroupBox):
 		self.applied.emit()
 
 
+
 class CatalogWorker:
 	def __init__(self, mf: Mf):
 		super().__init__()
@@ -1193,8 +1195,9 @@ class CatalogWorker:
 		self.prepare()
 		self.export_mf_json()
 		self.export_db()
-
-		self.finish()
+		self.crate_thumbnails()
+		zip_path = self.export_zip()
+		self.finish(zip_path)
 
 	def prepare(self):
 		if self.temp_folder.exists():
@@ -1202,11 +1205,9 @@ class CatalogWorker:
 		self.temp_folder.mkdir(exist_ok=True)
 
 	def export_mf_json(self):
-		filename = Static.MF_JSON.name
-		mf_file = self.temp_folder / filename
+		mf_file = self.temp_folder / Static.MF_JSON.name
 		with open(mf_file, "w", encoding="utf-8") as file:
-			data = self.mf.get_data()
-			json.dump(data, file, ensure_ascii=False, indent=4) 
+			json.dump(self.mf.get_data(), file, ensure_ascii=False, indent=4)
 
 	def export_db(self):
 		db_path = self.temp_folder / Static.DB_FILE.name
@@ -1217,38 +1218,64 @@ class CatalogWorker:
 		dst_engine = sqlalchemy.create_engine(f"sqlite:///{db_path}")
 
 		try:
-			# создаём все таблицы в новом файле, properties остаётся пустой
 			METADATA.create_all(dst_engine)
 
 			with src_engine.connect() as src:
 				thumb_rows = src.execute(
-					sqlalchemy.select(Thumbs.table)
-					.where(Thumbs.mf_alias == self.mf.mf_alias)
+					sqlalchemy.select(Thumbs.table).where(Thumbs.mf_alias == self.mf.mf_alias)
 				).mappings().all()
 
 				dir_rows = src.execute(
-					sqlalchemy.select(Dirs.table)
-					.where(Dirs.mf_alias == self.mf.mf_alias)
+					sqlalchemy.select(Dirs.table).where(Dirs.mf_alias == self.mf.mf_alias)
 				).mappings().all()
 
 			with dst_engine.begin() as dst:
 				if thumb_rows:
-					dst.execute(
-						sqlalchemy.insert(Thumbs.table),
-						[dict(row) for row in thumb_rows],
-					)
+					dst.execute(sqlalchemy.insert(Thumbs.table), [dict(r) for r in thumb_rows])
 				if dir_rows:
-					dst.execute(
-						sqlalchemy.insert(Dirs.table),
-						[dict(row) for row in dir_rows],
-					)
-				# та же версия схемы, чтобы при открытии не запускалась миграция
+					dst.execute(sqlalchemy.insert(Dirs.table), [dict(r) for r in dir_rows])
 				dst.execute(sqlalchemy.text(f"PRAGMA user_version = {DB_SCHEMA_VERSION}"))
 		finally:
 			dst_engine.dispose()
 
-	def finish(self):
-		subprocess.Popen(["open", self.temp_folder])
+	def crate_thumbnails(self):
+		db_path = self.temp_folder / Static.DB_FILE.name
+		engine = sqlalchemy.create_engine(f"sqlite:///{db_path}")
+		try:
+			with engine.connect() as conn:
+				rel_thumb_paths = conn.execute(
+					sqlalchemy.select(Thumbs.rel_thumb_path)
+				).scalars().all()
+		finally:
+			engine.dispose()
+
+		# пара (путь на диске, путь внутри архива)
+		self.thumbnails = []
+		for rel in rel_thumb_paths:
+			if not rel:
+				continue
+			rel_clean = rel.strip(os.sep)
+			abs_path = Static.APP_DATA_DIR / rel_clean
+			arcname = rel_clean
+			self.thumbnails.append((abs_path, arcname))
+
+	def export_zip(self) -> Path:
+		db_path = self.temp_folder / Static.DB_FILE.name
+		zip_path = Path.home() / "Downloads" / f"{self.mf.mf_alias}.zip"
+
+		with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+			zf.write(self.temp_folder / Static.MF_JSON.name, arcname=Static.MF_JSON.name)
+			zf.write(db_path, arcname=Static.DB_FILE.name)
+
+			for abs_path, arcname in self.thumbnails:
+				if abs_path.exists():
+					zf.write(abs_path, arcname=arcname)
+
+		shutil.rmtree(self.temp_folder)
+		return zip_path
+
+	def finish(self, zip_path: Path):
+		subprocess.Popen(["open", "-R", str(zip_path)])
 
 
 class ExportMf(ArrowActionWidget):
