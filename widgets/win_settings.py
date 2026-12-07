@@ -1286,7 +1286,7 @@ class ExportMf(ArrowActionWidget):
 
 	def __init__(self, mf: Mf):
 		super().__init__(
-			title=Lng.export,
+			title=Lng.export_catalog,
 			description=Lng.export_descr,
 			icon=Static.COLOR_ICONS / "diskette.svg"
 		)
