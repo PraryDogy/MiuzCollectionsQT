@@ -32,6 +32,9 @@ def restart_app():
 class ProgressAllertWin(AllertWin):
 	"""Информационное окно без кнопок: закрывается программно по завершении работы."""
 
+	def closeEvent(self, event):
+		event.ignore()
+
 	def _add_buttons(self):
 		# кнопку не добавляем: окно закроется само
 		pass
@@ -176,6 +179,8 @@ class NewMfWin(UMainWindow):
 
 		self.has_unsaved = False
 		self.discard_win = None
+		self.progress_win = None
+		self.importer = None
 
 		group_wrapper = DarkGroupBox()
 		self.central_layout.addWidget(group_wrapper)
@@ -195,7 +200,6 @@ class NewMfWin(UMainWindow):
 		)
 		title.set_margins(2, 0, 2, 0)
 		self.main_title_lay.addWidget(title)
-
 
 		self.mf_alias_widget = MfAliasWidget()
 		self.mf_alias_widget.auto_name_clicked.connect(self.autoname_cmd)
@@ -226,6 +230,19 @@ class NewMfWin(UMainWindow):
 
 		self.set_fixed_height_wraps()
 
+	def autoname_cmd(self):
+		if self.mf_path_widget.draft_mf_path:
+			base = os.path.basename(self.mf_path_widget.draft_mf_path)
+		else:
+			base = Lng.catalog
+		taken = {mf.mf_alias for mf in Mf.items}
+		name = base
+		n = 1
+		while name in taken:
+			name = f"{base} {n}"
+			n += 1
+		self.mf_alias_widget.set_mf_name(name)
+
 	def import_cmd(self):
 		zip_path, _ = QFileDialog.getOpenFileName(
 			self,
@@ -240,22 +257,52 @@ class NewMfWin(UMainWindow):
 		self.progress_win.center_to_parent(self)
 		self.progress_win.show()
 
+		self.min_time_passed = False
+		self.import_result = None
+		QTimer.singleShot(1000, self._on_min_time_passed)
+
 		self.importer = CatalogImporter(Path(zip_path))
 		self.importer.sigs.finished_.connect(self._on_import_finished)
 		self.importer.sigs.error_.connect(self._on_import_error)
 		UThreadPool.start(self.importer)
 
-	def _close_progress(self):
-		if getattr(self, "progress_win", None) is not None:
+	def _on_min_time_passed(self):
+		self.min_time_passed = True
+		self._try_show_result()
+
+	def _on_import_finished(self, mf: Mf):
+		self.import_result = ("ok", mf)
+		self._try_show_result()
+
+	def _on_import_error(self, text: str):
+		self.import_result = ("error", text)
+		self._try_show_result()
+
+	def _try_show_result(self):
+		# результат показываем, когда прошла секунда и задача завершилась
+		if not (self.min_time_passed and self.import_result):
+			return
+
+		if self.progress_win is not None:
 			self.progress_win.deleteLater()
 			self.progress_win = None
 
-	def _on_import_finished(self, mf: Mf):
-		self._close_progress()
+		kind, value = self.import_result
+		if kind == "ok":
+			self._show_done(value)
+		else:
+			self._show_error(value)
+
+	def _show_done(self, mf: Mf):
 		self.confirm = ConfirmWin(Lng.done, "blue", "green")
 		self.confirm.ok_clicked.connect(lambda: self._finish_import(mf))
 		self.confirm.center_to_parent(self)
 		self.confirm.show()
+
+	def _show_error(self, text: str):
+		self.allert = AllertWin(text, "regular", "red")
+		self.allert.center_to_parent(self)
+		self.allert.show()
 
 	def _finish_import(self, mf: Mf):
 		self.has_unsaved = False  # импорт уже записан, спрашивать о несохранённом не нужно
@@ -263,25 +310,6 @@ class NewMfWin(UMainWindow):
 		self.closed.emit()
 		self.deleteLater()
 		self.after_save()
-
-	def _on_import_error(self, text: str):
-		self._close_progress()
-		self.allert = AllertWin(text, "regular", "red")
-		self.allert.center_to_parent(self)
-		self.allert.show()
-
-	def autoname_cmd(self):
-		if self.mf_path_widget.draft_mf_path:
-			base = os.path.basename(self.mf_path_widget.draft_mf_path)
-		else:
-			base = Lng.catalog
-		taken = {mf.mf_alias for mf in Mf.items}
-		name = base
-		n = 1
-		while name in taken:
-			name = f"{base} {n}"
-			n += 1
-		self.mf_alias_widget.set_mf_name(name)
 
 	def _on_changed(self):
 
@@ -291,10 +319,8 @@ class NewMfWin(UMainWindow):
 
 		if self.mf_alias_widget.line_edit.text() or self.mf_path_widget.draft_mf_path:
 			self.has_unsaved = True
-			# self.save_changes_wid.show_warning()
 		else:
 			self.has_unsaved = False
-			# self.save_changes_wid.hide_warning()
 
 	def mf_path_widget_changed(self):
 		self._on_changed()
@@ -341,7 +367,7 @@ class NewMfWin(UMainWindow):
 			text=Lng.unsaved_changes_confirm,
 			confirm_btn="red",
 			icon="yellow"
-			)
+		)
 		self.confirm.confirm_btn.setText(Lng.do_not_save)
 		self.confirm.cancel_btn.setText(Lng.keep_editing)
 		self.confirm.ok_clicked.connect(self._on_discard_confirmed)
