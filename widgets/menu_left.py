@@ -48,6 +48,7 @@ class MenuLeft(UTreeWidget):
 
 		self.base_folder_icon = QIcon(str(Static.COLOR_ICONS / "base_folder.svg"))
 		self.base_stop_list_icon = QIcon(str(Static.COLOR_ICONS / "base_folder_stop_list.svg"))
+		self.home_icon = QIcon(str(Static.COLOR_ICONS / "home.svg"))
 
 	def need_hide_digits(self) -> bool:
 		return Mf.current_mf.mf_alias in JsonData.hide_digits_mf_lst
@@ -67,7 +68,7 @@ class MenuLeft(UTreeWidget):
 		self.rel_selected_path = os.sep
 
 		root_item = MenuLeftTreeWidgetItem(self, Lng.all_images, os.sep)
-		root_item.setIcon(0, self.base_folder_icon)
+		root_item.setIcon(0, self.home_icon)
 
 		font = root_item.font(0)
 		font.setBold(True)
