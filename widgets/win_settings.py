@@ -1725,7 +1725,7 @@ class WinSettings(UMainWindow):
 		self.init_right_side()
 
 		self.adjustSize()
-		self.setFixedHeight(self.height())
+		self.setFixedHeight(self.height() + 30)
 
 	def import_finished(self, mf: Mf):
 		self._build_left_menu()

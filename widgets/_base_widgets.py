@@ -1169,7 +1169,7 @@ class ArrowActionWidget(LightHoverGroupBox):
 		self.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Maximum)
 
 		self.main_lay = QHBoxLayout(self)
-		self.main_lay.setContentsMargins(10, 5, 10, 5)
+		self.main_lay.setContentsMargins(10, 10, 10, 10)
 		self.main_lay.setSpacing(10)
 
 		content = TransparentWidget()
