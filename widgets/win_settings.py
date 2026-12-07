@@ -1261,7 +1261,7 @@ class CatalogWorker:
 
 	def export_zip(self) -> Path:
 		db_path = self.temp_folder / Static.DB_FILE.name
-		zip_path = Path.home() / "Downloads" / f"{self.mf.mf_alias}.zip"
+		zip_path = Path.home() / "Downloads" / f"{Static.APP_NAME}-{self.mf.mf_alias}.zip"
 
 		with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
 			zf.write(self.temp_folder / Static.MF_JSON.name, arcname=Static.MF_JSON.name)
