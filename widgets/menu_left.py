@@ -63,9 +63,9 @@ class MenuLeft(UTreeWidget):
 		self._build_gen += 1
 		gen = self._build_gen
 
+		# корень — обычная строка верхнего уровня, без детей-обёртки
 		root_item = MenuLeftTreeWidgetItem(self, Mf.current_mf.mf_alias, os.sep)
 		root_item.setIcon(0, self.base_folder_icon)
-		self.addTopLevelItem(root_item)
 
 		task = DbDirsLoader(Mf.current_mf)
 		task.sigs.finished_.connect(
@@ -89,25 +89,22 @@ class MenuLeft(UTreeWidget):
 		self._rebuild()
 
 	def _rebuild(self):
-		"""
-		Перестраивает дочерние элементы корня по кэшу путей.
-		Стоп-папка остаётся в дереве с особой иконкой, а её поддерево не создаётся.
-		"""
 		root = self.root_item
 		if root is None:
 			return
 
-		root.takeChildren()
+		# убираем все строки верхнего уровня, кроме корня
+		for i in reversed(range(self.topLevelItemCount())):
+			if self.topLevelItem(i) is not root:
+				self.takeTopLevelItem(i)
 
 		stop_list = set(Mf.current_mf.mf_stop_list)
 		hide_digits = self.need_hide_digits()
 
-		# группируем пути по родителю один раз
 		children_of: dict[str, list[tuple[str, str]]] = {}
 		for path in self._paths:
 			parent = os.path.dirname(path) or os.sep
 			name = os.path.basename(path)
-			# скрываем числовые префиксы только у папок верхнего уровня
 			if hide_digits and path.count(os.sep) == 1:
 				name = self.strip_to_first_letter(name)
 			children_of.setdefault(parent, []).append((name, path))
@@ -118,19 +115,18 @@ class MenuLeft(UTreeWidget):
 
 		while stack:
 			parent_path = stack.pop()
-			# поддерево стоп-папки не создаём
 			if parent_path in self.stop_paths:
 				continue
 
-			parent_item = self.items[parent_path]
+			# дети корня — строки верхнего уровня, остальные — дети своих папок
+			parent_widget = self if parent_path == os.sep else self.items[parent_path]
 			kids = children_of.get(parent_path, [])
 			kids.sort(key=lambda kid: self.strip_to_first_letter(kid[0]).lower())
 
 			for name, path in kids:
 				is_stop = path in stop_list
 
-				# UTreeWidgetItem(parent, ...) сам добавляет себя к родителю
-				child = MenuLeftTreeWidgetItem(parent_item, name, path)
+				child = MenuLeftTreeWidgetItem(parent_widget, name, path)
 				if is_stop:
 					child.setIcon(0, self.base_stop_list_icon)
 					self.stop_paths.add(path)
@@ -140,7 +136,6 @@ class MenuLeft(UTreeWidget):
 				self.items[path] = child
 				stack.append(path)
 
-		root.setExpanded(True)
 		self.expand_to_path(self.rel_selected_path)
 		self._refresh_geometry()
 
@@ -189,7 +184,6 @@ class MenuLeft(UTreeWidget):
 
 		def collapse_all_cmd():
 			self.collapseAll()
-			self.root_item.setExpanded(True)
 			self.setCurrentItem(self.root_item)
 
 		def add_stop_list_cmd():
