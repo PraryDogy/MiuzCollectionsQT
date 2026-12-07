@@ -29,6 +29,20 @@ def restart_app():
 	QApplication.exit(0)
 
 
+class ProgressAllertWin(AllertWin):
+	"""Информационное окно без кнопок: закрывается программно по завершении работы."""
+
+	def _add_buttons(self):
+		# кнопку не добавляем: окно закроется само
+		pass
+
+	def keyPressEvent(self, event):
+		# Esc не закрывает окно во время работы, отмена не предусмотрена
+		if event.key() == Qt.Key.Key_Escape:
+			return
+		super().keyPressEvent(event)
+
+
 class MfAliasWidget(LightGroupBox):
 	changed = pyqtSignal()
 	auto_name_clicked = pyqtSignal()
@@ -222,12 +236,22 @@ class NewMfWin(UMainWindow):
 		if not zip_path:
 			return
 
+		self.progress_win = ProgressAllertWin("Распаковка каталога…", "regular", "blue")
+		self.progress_win.center_to_parent(self)
+		self.progress_win.show()
+
 		self.importer = CatalogImporter(Path(zip_path))
 		self.importer.sigs.finished_.connect(self._on_import_finished)
 		self.importer.sigs.error_.connect(self._on_import_error)
 		UThreadPool.start(self.importer)
 
+	def _close_progress(self):
+		if getattr(self, "progress_win", None) is not None:
+			self.progress_win.deleteLater()
+			self.progress_win = None
+
 	def _on_import_finished(self, mf: Mf):
+		self._close_progress()
 		self.confirm = ConfirmWin(Lng.done, "blue", "green")
 		self.confirm.ok_clicked.connect(lambda: self._finish_import(mf))
 		self.confirm.center_to_parent(self)
@@ -241,6 +265,7 @@ class NewMfWin(UMainWindow):
 		self.after_save()
 
 	def _on_import_error(self, text: str):
+		self._close_progress()
 		self.allert = AllertWin(text, "regular", "red")
 		self.allert.center_to_parent(self)
 		self.allert.show()
