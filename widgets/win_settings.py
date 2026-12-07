@@ -1581,7 +1581,7 @@ class CatalogImporter:
 		new_mf = Mf(
 			mf_alias=remote_alias,
 			mf_paths=paths,
-			mf_stop_list=[],
+			mf_stop_list=stop_list,
 		)
 		Mf.items.append(new_mf)
 		return new_mf
