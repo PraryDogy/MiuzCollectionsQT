@@ -429,7 +429,7 @@ class GridModeWidget(UPushButton):
 		self.actions_ = {}
 		for square, text in self.MODES.items():
 			act = QAction(text, self.menu_)
-			act.setCheckable(True)
+			# act.setCheckable(True)
 			act.triggered.connect(lambda _, s=square: self.change_mode(s))
 			self.menu_.addAction(act)
 			self.actions_[square] = act
