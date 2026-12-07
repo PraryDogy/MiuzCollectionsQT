@@ -1185,6 +1185,39 @@ class ExportMf(LightGroupBox):
 
 	def __init__(self, mf: Mf):
 		super().__init__()
+		self.mf = mf
+
+		self.setCursor(Qt.CursorShape.PointingHandCursor)
+		self.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Maximum)
+
+		main_lay = QHBoxLayout(self)
+		main_lay.setContentsMargins(10, 5, 10, 5)
+		main_lay.setSpacing(10)
+
+		content = TransparentWidget()
+		content_lay = QVBoxLayout(content)
+		content_lay.setContentsMargins(0, 0, 0, 0)
+		content_lay.setSpacing(5)
+
+		title_label = TitleWidget(
+			Lng.ignore_list,
+			Lng.ignore_list_descr_short,
+			# Static.COLOR_ICONS / "stop.svg",
+			sep=False
+		)
+		content_lay.addWidget(title_label)
+
+		self.add_button = QSvgWidget(str(gray("arrow_right.svg")))
+		self.add_button.setFixedSize(15, 15)
+
+		main_lay.addWidget(content)
+		main_lay.addWidget(self.add_button)
+
+
+
+	def mouseReleaseEvent(self, event):
+		print(123)
+		return super().mouseReleaseEvent(event)
 
 
 

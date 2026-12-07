@@ -96,6 +96,15 @@ class Lng:
 	ok = ("ОК", "OK")
 	alias = ("Имя", "Name")
 	ignore_list = ("Игнор лист", "Ignore list")
+	export = ("Экспорт", "Export")
+	export_descr = (
+		"Экспорт каталога со всеми настройками и индексированными изображениями.",
+		"Export the catalog with all settings and indexed images.",
+	)
+	export_confirm = (
+		"Каталог будет экспортирован в \"Загрузки\" в формате zip",
+		"The catalog will be exported to Downloads as a zip file",
+	)
 	minutes = ("минут", "minutes")
 	search_interval = ("Интервал поиска новых изображений", "Interval for checking new images")
 	show_system_files = ("Системные файлы в Finder", "System files in Finder")
