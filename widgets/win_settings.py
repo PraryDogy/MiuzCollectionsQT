@@ -1180,6 +1180,16 @@ class MfStopListWidget(LightHoverGroupBox):
 		self.applied.emit()
 
 
+class ExportMf(LightGroupBox):
+	applied = pyqtSignal()   # список применён и записан, сканер нужно перезапустить
+
+	def __init__(self, mf: Mf):
+		super().__init__()
+
+
+
+
+
 class MfSettings(DarkGroupBox):
 	changed = pyqtSignal()
 	mf_removed = pyqtSignal()
@@ -1221,6 +1231,9 @@ class MfSettings(DarkGroupBox):
 		self.repair_widget = MfRepairWidget()
 		self.repair_widget.clicked.connect(self.open_repair_win)
 		main_lay.addWidget(self.repair_widget)
+
+		self.export_widget = ExportMf(self.mf)
+		main_lay.addWidget(self.export_widget)
 
 		if len(Mf.items) > 1:
 			self.remove_folder = MfRemoveWidget()
