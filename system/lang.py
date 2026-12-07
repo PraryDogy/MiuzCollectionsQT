@@ -393,6 +393,7 @@ class Lng:
 	period = ("Период", "Period")
 	selected_dates = ("Выбранные даты", "Selected dates")
 	all_time = ("За все время", "All time")
+	all_images = ("Все изображения", "All images")
 	from_text = ("С", "From")
 	to_text = ("По", "To")
 	not_selected = ("Не выбрано", "Not set")

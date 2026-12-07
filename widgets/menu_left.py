@@ -64,7 +64,7 @@ class MenuLeft(UTreeWidget):
 		gen = self._build_gen
 
 		# корень — обычная строка верхнего уровня, без детей-обёртки
-		root_item = MenuLeftTreeWidgetItem(self, Mf.current_mf.mf_alias, os.sep)
+		root_item = MenuLeftTreeWidgetItem(self, Lng.all_images, os.sep)
 		root_item.setIcon(0, self.base_folder_icon)
 
 		task = DbDirsLoader(Mf.current_mf)
