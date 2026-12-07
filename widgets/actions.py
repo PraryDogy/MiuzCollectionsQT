@@ -108,6 +108,6 @@ class GoToThumbnail(QAction):
 class CollageAction(QAction):
 	def __init__(self, parent: QMenu):
 		super().__init__(
-			text=Lng.collage,
+			text=Lng.show_together,
 			parent=parent
 		)

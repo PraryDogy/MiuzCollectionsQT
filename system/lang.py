@@ -362,9 +362,9 @@ class Lng:
 		"Сортировка по алфавиту",
 		"Alphabetical sorting"
 	)
-	collage = (
-		"Коллаж",
-		"Collage"
+	show_together = (
+		"Показать вместе",
+		"Show together"
 	)
 
 	app_lang = (

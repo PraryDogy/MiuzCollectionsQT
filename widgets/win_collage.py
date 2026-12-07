@@ -20,7 +20,7 @@ class WinCollage(UMainWindow):
 		self.set_close_only()
 		self.resize(700, 700)
 		self.setMinimumSize(400, 400)
-		self.setWindowTitle(Lng.collage)
+		self.setWindowTitle(Lng.show_together)
 		self.show_titlebar_sep()
 
 		self.pixmaps: list[QPixmap] = [
