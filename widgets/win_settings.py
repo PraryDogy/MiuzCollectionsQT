@@ -1570,6 +1570,8 @@ class CatalogImporter:
 	def resolve_local_mf(self) -> Mf:
 		"""Ищем Mf с таким же alias. Если нет, создаём новый: путь потом задаст пользователь."""
 		remote_alias = self.remote_data[Strings.mf_alias]
+		paths = self.remote_data[Strings.mf_paths]
+		stop_list = self.remote_data[Strings.mf_stop_list]
 
 		for item in Mf.items:
 			if item.mf_alias.lower() == remote_alias.lower():
@@ -1578,7 +1580,7 @@ class CatalogImporter:
 		# новой Mf путь пока не известен: создаём с пустым mf_paths, UI должен попросить путь
 		new_mf = Mf(
 			mf_alias=remote_alias,
-			mf_paths=[],
+			mf_paths=paths,
 			mf_stop_list=[],
 		)
 		Mf.items.append(new_mf)
