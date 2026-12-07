@@ -64,8 +64,13 @@ class MenuLeft(UTreeWidget):
 		gen = self._build_gen
 
 		# корень — обычная строка верхнего уровня, без детей-обёртки
-		root_item = MenuLeftTreeWidgetItem(self, Lng.all_images, os.sep)
+		root_item = MenuLeftTreeWidgetItem(self, Lng.all_images.upper(), os.sep)
 		root_item.setIcon(0, self.base_folder_icon)
+
+		font = root_item.font(0)
+		font.setBold(True)
+		# font.setUnderline(True)
+		root_item.setFont(0, font)
 
 		task = DbDirsLoader(Mf.current_mf)
 		task.sigs.finished_.connect(
@@ -244,18 +249,19 @@ class MenuLeft(UTreeWidget):
 				digits.triggered.connect(hide_digits_cmd)
 			menu.addAction(digits)
 
-		menu.addSeparator()
+		if item:
+			menu.addSeparator()
 
-		copy_path = QAction(Lng.copy_dirpath, menu)
-		copy_path.triggered.connect(lambda: self.copy_path.emit([item.abs_path, ]))
-		menu.addAction(copy_path)
+			copy_path = QAction(Lng.copy_dirpath, menu)
+			copy_path.triggered.connect(lambda: self.copy_path.emit([item.abs_path, ]))
+			menu.addAction(copy_path)
 
-		reveal = QAction(Lng.reveal_in_finder, menu)
-		reveal.triggered.connect(lambda: self.reveal.emit([item.abs_path, ]))
-		menu.addAction(reveal)
+			reveal = QAction(Lng.reveal_in_finder, menu)
+			reveal.triggered.connect(lambda: self.reveal.emit([item.abs_path, ]))
+			menu.addAction(reveal)
 
 		# корень Mf нельзя добавить в стоп-лист
-		if rel_path != os.sep:
+		if item and rel_path != os.sep:
 			menu.addSeparator()
 			if rel_path in Mf.current_mf.mf_stop_list:
 				rem_stop_list = QAction(Lng.remove_from_ignore_list, menu)
