@@ -664,14 +664,15 @@ TagWidget[style="yellow"]:hover {
 }
 
 TagWidget[style="red"] {
-    background: #fee2e2;
-    border: 1px solid #ef4444;
-    color: #991b1b;
+    background: #4a2026;
+    border: 1px solid #7a3340;
+    color: #e8a9b1;
 }
 
 TagWidget[style="red"]:hover {
-    background: #fecaca;
-    border: 1px solid #f87171;
+    background: #5a2730;
+    border: 1px solid #934352;
+    color: #f2c0c7;
 }
 
 TagWidget[style="transparent"] {
