@@ -1184,7 +1184,9 @@ class MfStopListWidget(LightHoverGroupBox):
 		self.applied.emit()
 
 
-class CatalogWorker:
+class CatalogWorker(QObject):
+	finished = pyqtSignal(Path)
+
 	def __init__(self, mf: Mf):
 		super().__init__()
 		self.mf = mf
@@ -1197,6 +1199,7 @@ class CatalogWorker:
 		self.crate_thumbnails()
 		zip_path = self.export_zip()
 		self.finish(zip_path)
+		self.finished.emit(zip_path)
 
 	def prepare(self):
 		if self.temp_folder.exists():
@@ -1274,6 +1277,7 @@ class CatalogWorker:
 		return zip_path
 
 	def finish(self, zip_path: Path):
+		return
 		subprocess.Popen(["open", "-R", str(zip_path)])
 
 
@@ -1291,17 +1295,32 @@ class ExportMf(ArrowActionWidget):
 
 	def export_cmd(self):
 		self.worker = CatalogWorker(self.mf)
+		self.worker.finished.connect(self.on_export_finished)
 		self.worker.start()
 
+	def reveal_zip(self, zip_path: Path):
+		subprocess.Popen(["open", "-R",  str(zip_path)])
+
+	def _on_export_finished(self, zip_path: Path):
+		self.confirm = ConfirmWin(Lng.done, "blue", "green")
+		self.confirm.confirm_btn.setText(Lng.reveal_in_finder)
+		self.confirm.cancel_btn.setText(Lng.close)
+		self.confirm.ok_clicked.connect(lambda: self.reveal_zip(zip_path))
+		self.confirm.center_to_parent(self.window())
+		self.confirm.show()
+
+	def on_export_finished(self, zip_path: Path):
+		QTimer.singleShot(500, lambda: self._on_export_finished(zip_path))
+
 	def cmd(self):
-			self.confirm = ConfirmWin(
-				text=Lng.export_confirm,
-				confirm_btn="blue",
-				icon="blue"
-			)
-			self.confirm.ok_clicked.connect(self.export_cmd)
-			self.confirm.center_to_parent(self.window())
-			self.confirm.show()
+		self.confirm = ConfirmWin(
+			text=Lng.export_confirm,
+			confirm_btn="blue",
+			icon="blue"
+		)
+		self.confirm.ok_clicked.connect(self.export_cmd)
+		self.confirm.center_to_parent(self.window())
+		self.confirm.show()
 
 
 class MfSettings(DarkGroupBox):
