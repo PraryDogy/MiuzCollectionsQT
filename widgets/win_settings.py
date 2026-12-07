@@ -1,3 +1,4 @@
+import json
 import os
 import shutil
 import subprocess
@@ -6,12 +7,12 @@ from functools import partial
 from pathlib import Path
 
 from PyQt6 import sip
-from PyQt6.QtCore import QEvent, QSize, Qt, pyqtSignal, QTimer
+from PyQt6.QtCore import QEvent, QSize, Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import QAction, QContextMenuEvent, QIcon, QImage, QPixmap
 from PyQt6.QtSvgWidgets import QSvgWidget
-from PyQt6.QtWidgets import (QApplication, QGridLayout, QHBoxLayout, QLineEdit,
-                             QSizePolicy, QSpacerItem, QSplitter,
-                             QAbstractItemView, QVBoxLayout)
+from PyQt6.QtWidgets import (QAbstractItemView, QApplication, QGridLayout,
+                             QHBoxLayout, QLineEdit, QSizePolicy, QSpacerItem,
+                             QSplitter, QVBoxLayout)
 
 from cfg import Dynamic, JsonData, Static, Themes
 from system.icon_cache import gray, refresh, register
@@ -1180,6 +1181,31 @@ class MfStopListWidget(LightHoverGroupBox):
 		self.applied.emit()
 
 
+class CatalogWorker:
+	def __init__(self, mf: Mf):
+		super().__init__()
+		self.mf = mf
+		self.temp_folder = Static.APP_DATA_DIR / "_EXPORT_TEMP"
+
+	def start(self):
+		self.prepare()
+		self.export_mf_json()
+
+	def prepare(self):
+		if self.temp_folder.exists():
+			shutil.rmtree(self.temp_folder)
+		self.temp_folder.mkdir(exist_ok=True)
+
+	def export_mf_json(self):
+		filename = Static.MF_JSON.name
+		mf_file = self.temp_folder / filename
+		with open(mf_file, "w", encoding="utf-8") as file:
+			data = self.mf.get_data()
+			json.dump(data, file, ensure_ascii=False, indent=4)
+
+		subprocess.Popen(["open", self.temp_folder])
+
+
 class ExportMf(ArrowActionWidget):
 	applied = pyqtSignal()   # список применён и записан, сканер нужно перезапустить
 
@@ -1193,7 +1219,8 @@ class ExportMf(ArrowActionWidget):
 		self.clicked.connect(self.cmd)
 
 	def export_cmd(self):
-		print("export")
+		self.worker = CatalogWorker(self.mf)
+		self.worker.start()
 
 	def cmd(self):
 			self.confirm = ConfirmWin(
