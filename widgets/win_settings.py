@@ -1200,8 +1200,8 @@ class ExportMf(LightGroupBox):
 		content_lay.setSpacing(5)
 
 		title_label = TitleWidget(
-			Lng.ignore_list,
-			Lng.ignore_list_descr_short,
+			Lng.export,
+			Lng.export_descr,
 			# Static.COLOR_ICONS / "stop.svg",
 			sep=False
 		)
@@ -1213,10 +1213,19 @@ class ExportMf(LightGroupBox):
 		main_lay.addWidget(content)
 		main_lay.addWidget(self.add_button)
 
-
+	def cmd(self):
+		print("finish")
 
 	def mouseReleaseEvent(self, event):
-		print(123)
+		if event.button() == Qt.MouseButton.LeftButton:
+			self.confirm = ConfirmWin(
+				text=Lng.export_confirm,
+				confirm_btn="blue",
+				icon="blue"
+			)
+			self.confirm.ok_clicked.connect(self.cmd)
+			self.confirm.center_to_parent(self.window())
+			self.confirm.show()
 		return super().mouseReleaseEvent(event)
 
 
