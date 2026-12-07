@@ -9,12 +9,12 @@ from pathlib import Path
 
 import sqlalchemy
 from PyQt6 import sip
-from PyQt6.QtCore import QEvent, QSize, Qt, QTimer, pyqtSignal
+from PyQt6.QtCore import QEvent, QObject, QSize, Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import QAction, QContextMenuEvent, QIcon, QImage, QPixmap
 from PyQt6.QtSvgWidgets import QSvgWidget
-from PyQt6.QtWidgets import (QAbstractItemView, QApplication, QGridLayout,
-                             QHBoxLayout, QLineEdit, QSizePolicy, QSpacerItem,
-                             QSplitter, QVBoxLayout, QFileDialog)
+from PyQt6.QtWidgets import (QAbstractItemView, QApplication, QFileDialog,
+                             QGridLayout, QHBoxLayout, QLineEdit, QSizePolicy,
+                             QSpacerItem, QSplitter, QVBoxLayout)
 
 from cfg import Dynamic, JsonData, Static, Themes
 from system.database import DB_SCHEMA_VERSION, METADATA, Dbase, Dirs, Thumbs
@@ -1522,16 +1522,11 @@ class MfOrderPage(DarkGroupBox):
 		self.order_changed.emit()
 
 
-import json
-import shutil
-import zipfile
-from pathlib import Path
+class CatalogImporter(QObject):
+	finished = pyqtSignal(object)
 
-import sqlalchemy
-
-
-class CatalogImporter:
 	def __init__(self, zip_path: Path):
+		super().__init__()
 		self.zip_path = Path(zip_path)
 		self.temp_folder = Static.APP_DATA_DIR / "_IMPORT_TEMP"
 		self.remote_data: dict = {}
@@ -1545,6 +1540,7 @@ class CatalogImporter:
 			self.mf = self.resolve_local_mf()
 			self.merge_mf_json()
 			self.merge_db()
+			self.finished.emit(self.mf)
 			return self.mf
 		finally:
 			self.cleanup()
@@ -1731,6 +1727,10 @@ class WinSettings(UMainWindow):
 		self.adjustSize()
 		self.setFixedHeight(self.height())
 
+	def import_finished(self, mf: Mf):
+		self._build_left_menu()
+		self._on_new_mf_created(mf)
+
 	def import_cmd(self):
 		path, _ = QFileDialog.getOpenFileName(
 			self,
@@ -1740,6 +1740,7 @@ class WinSettings(UMainWindow):
 		)
 		if path:
 			self.importer = CatalogImporter(path)
+			self.importer.finished.connect(self.import_finished)
 			self.importer.start()
 
 	def _build_left_menu(self):
