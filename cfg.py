@@ -128,6 +128,16 @@ class Dynamic:
     img_search_thumb_paths: set[str] = set()
     search_words_list: list[str] = []
 
+    @classmethod
+    def reset_filters(cls):
+        cls.py_date_start = None
+        cls.py_date_end = None
+        cls.word_tags_list = []
+        cls.favs_tag_enabled = False
+        cls.no_subfolders_tag_enabled = False
+        cls.img_search_thumb_paths = set()
+        cls.search_words_list = []
+
 class JsonData:
     app_ver = Static.APP_VERSION
     lng_index = 0

@@ -2,29 +2,29 @@ import os
 import re
 
 from PyQt6.QtCore import (QMimeData, QPoint, QRect, QSize, Qt, QTimer, QUrl,
-                          pyqtSignal)
+						  pyqtSignal)
 from PyQt6.QtGui import (QAction, QColor, QContextMenuEvent, QDrag, QFont,
-                         QFontMetrics, QIcon, QImage, QKeyEvent, QMouseEvent,
-                         QPainter, QPixmap, QResizeEvent)
+						 QFontMetrics, QIcon, QImage, QKeyEvent, QMouseEvent,
+						 QPainter, QPixmap, QResizeEvent)
 from PyQt6.QtSvgWidgets import QSvgWidget
 from PyQt6.QtWidgets import (QApplication, QGridLayout, QHBoxLayout,
-                             QRubberBand, QVBoxLayout)
+							 QRubberBand, QVBoxLayout)
 
 from cfg import Dynamic, JsonData, Static
 from system.icon_cache import gray, register
 from system.items import DataItem, Mf
 from system.lang import Lng
 from system.runnable import (AppsScanner, SmoothSignals, SmoothThumbsTask,
-                             ThumbnailsLoader, UThreadPool)
+							 ThumbnailsLoader, UThreadPool)
 from system.utils import Utils
 
 from ._base_widgets import (FlowLayout, SvgBg, TagWidget, TransparentFrame,
-                            TransparentLabel, TransparentWidget, UMenu,
-                            UPushButton, UScrollVerticalArea, USep)
+							TransparentLabel, TransparentWidget, UMenu,
+							UPushButton, UScrollVerticalArea, USep)
 from .actions import (CollageAction, CopyFiles, CopyPath, GoToThumbnail,
-                      OpenInView, PasteFiles, RemoveFiles, RevealInFinder,
-                      Save, ScanerRestart, SetFav, UpdateThumbAction,
-                      WinInfoAction)
+					  OpenInView, PasteFiles, RemoveFiles, RevealInFinder,
+					  Save, ScanerRestart, SetFav, UpdateThumbAction,
+					  WinInfoAction)
 from .win_filters import DatesWidget
 
 CONTROLS_MARGIN = 10
@@ -615,6 +615,7 @@ class TagsWidget(TransparentWidget):
 	open_word_search = pyqtSignal()
 	clear_img_search = pyqtSignal()
 	open_img_search = pyqtSignal()
+	reset_all_filters = pyqtSignal()
 
 	def __init__(self, parent=None):
 		super().__init__(parent)
@@ -622,6 +623,18 @@ class TagsWidget(TransparentWidget):
 		self.flow_layout = FlowLayout(self, spacing=7)
 		self.flow_layout.setContentsMargins(CONTROLS_MARGIN, 0, CONTROLS_MARGIN, 0)
 		self._create_tags()
+
+	@staticmethod
+	def _has_filters() -> bool:
+		return any((
+			Dynamic.py_date_start,
+			Dynamic.py_date_end,
+			Dynamic.word_tags_list,
+			Dynamic.favs_tag_enabled,
+			Dynamic.no_subfolders_tag_enabled,
+			Dynamic.search_words_list,
+			Dynamic.img_search_thumb_paths
+		))
 
 	def _create_tags(self):
 		if Dynamic.search_words_list:
@@ -661,6 +674,22 @@ class TagsWidget(TransparentWidget):
 				tag.clicked.connect(self.open_filters_win.emit)
 				self.flow_layout.addWidget(tag)
 
+		if self._has_filters():
+			tag = TagWidget(
+				text=Lng.reset_all,
+				l_svg=gray("restore.svg")
+			)
+			tag.set_qss_style(tag.qss_red)
+			tag.clicked.connect(self.reset_all_filters.emit)
+			self.flow_layout.addWidget(tag)
+
+	def refresh(self):
+		while self.flow_layout.count():
+			item = self.flow_layout.takeAt(0)
+			if item.widget():
+				item.widget().deleteLater()
+		self._create_tags()
+
 	def hasHeightForWidth(self):
 		return True
 
@@ -697,7 +726,6 @@ class Grid(UScrollVerticalArea):
 	open_word_search = pyqtSignal()
 	clear_img_search = pyqtSignal()
 	open_img_search = pyqtSignal()
-
 
 	def __init__(self):
 		super().__init__()
@@ -767,27 +795,26 @@ class Grid(UScrollVerticalArea):
 		self.scroll_layout.addWidget(self.grid_controls_widget)
 		self.scroll_layout.addSpacing(10)
 
-		has_filters = any((
-			Dynamic.py_date_start,
-			Dynamic.py_date_end,
-			Dynamic.word_tags_list,
-			Dynamic.favs_tag_enabled,
-			Dynamic.no_subfolders_tag_enabled,
-			Dynamic.search_words_list,
-			Dynamic.img_search_thumb_paths
-		))
+		# блок тегов создаём всегда, а показываем только при наличии фильтров
+		self.tags_block = TransparentFrame()
+		tags_lay = QVBoxLayout(self.tags_block)
+		tags_lay.setContentsMargins(0, 0, 0, 0)
+		tags_lay.setSpacing(0)
+		tags_lay.addWidget(USep())
+		tags_lay.addSpacing(10)
 
-		if has_filters:
-			self.scroll_layout.addWidget(USep())
-			self.scroll_layout.addSpacing(10)
-			self.tags_widget = TagsWidget()
-			self.tags_widget.open_filters_win.connect(self.open_filters_win.emit)
-			self.tags_widget.load_st_grid.connect(self.load_st_grid.emit)
-			self.tags_widget.open_img_search.connect(self.open_img_search.emit)
-			self.tags_widget.open_word_search.connect(self.open_word_search.emit)
-			self.tags_widget.clear_img_search.connect(self.clear_img_search.emit)
-			self.tags_widget.clear_word_search.connect(self.clear_word_search.emit)
-			self.scroll_layout.addWidget(self.tags_widget)
+		self.tags_widget = TagsWidget()
+		self.tags_widget.open_filters_win.connect(self.open_filters_win.emit)
+		self.tags_widget.load_st_grid.connect(self.load_st_grid.emit)
+		self.tags_widget.open_img_search.connect(self.open_img_search.emit)
+		self.tags_widget.open_word_search.connect(self.open_word_search.emit)
+		self.tags_widget.clear_img_search.connect(self.clear_img_search.emit)
+		self.tags_widget.clear_word_search.connect(self.clear_word_search.emit)
+		self.tags_widget.reset_all_filters.connect(self._reset_all_filters)
+		tags_lay.addWidget(self.tags_widget)
+
+		self.scroll_layout.addWidget(self.tags_block)
+		self._update_tags_visibility()
 
 		self.grid_wid = TransparentFrame()
 		self.scroll_layout.addWidget(self.grid_wid)
@@ -799,6 +826,15 @@ class Grid(UScrollVerticalArea):
 		self.verticalScrollBar().valueChanged.connect(self.checkScrollValue)
 
 	# --- Приложения ---
+
+	def _update_tags_visibility(self):
+		self.tags_block.setVisible(TagsWidget._has_filters())
+
+	def _reset_all_filters(self):
+		Dynamic.reset_filters()
+		self.tags_widget.refresh()
+		self._update_tags_visibility()
+		self.load_st_grid.emit()
 
 	def _on_apps_found(self, apps: dict[str, str]):
 		# слот вызывается в GUI-потоке (сигнал пришёл из пула через очередь)
