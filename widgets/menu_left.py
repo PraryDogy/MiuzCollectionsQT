@@ -209,22 +209,7 @@ class MenuLeft(UTreeWidget):
 			self.removed_from_stop_list.emit()
 			self._rebuild()
 
-		item: MenuLeftTreeWidgetItem = self.itemAt(a0.pos())
-		menu = UMenu(parent=self)
-
-		rel_path = os.sep
-		if item:
-			rel_path = item.rel_path  # относительный, как в mf_stop_list
-			self.rel_selected_path = rel_path
-			self.abs_selected_path = item.abs_path
-			view = QAction(Lng.open, menu)
-			view.triggered.connect(
-				lambda: self.on_tree_clicked.emit((self.abs_selected_path, self.rel_selected_path))
-			)
-			menu.addAction(view)
-			menu.addSeparator()
-
-		if self.rel_selected_path == os.sep:
+		def add_root_actions(menu):
 			update = QAction(Lng.update_grid, menu)
 			update.triggered.connect(self.init_ui)
 			menu.addAction(update)
@@ -249,19 +234,40 @@ class MenuLeft(UTreeWidget):
 				digits.triggered.connect(hide_digits_cmd)
 			menu.addAction(digits)
 
-		if item:
+		item: MenuLeftTreeWidgetItem | None = self.itemAt(a0.pos())
+		menu = UMenu(parent=self)
+
+		# клик по пустому месту: всегда одно и то же меню, без работы с выбранной папкой
+		if item is None:
+			add_root_actions(menu)
+			menu.show_menu_under_cursor(a0)
+			return
+
+		rel_path = item.rel_path  # относительный, как в mf_stop_list
+		self.rel_selected_path = rel_path
+		self.abs_selected_path = item.abs_path
+
+		view = QAction(Lng.open, menu)
+		view.triggered.connect(
+			lambda: self.on_tree_clicked.emit((item.abs_path, item.rel_path))
+		)
+		menu.addAction(view)
+		menu.addSeparator()
+
+		if rel_path == os.sep:
+			add_root_actions(menu)
 			menu.addSeparator()
 
-			copy_path = QAction(Lng.copy_dirpath, menu)
-			copy_path.triggered.connect(lambda: self.copy_path.emit([item.abs_path, ]))
-			menu.addAction(copy_path)
+		copy_path = QAction(Lng.copy_dirpath, menu)
+		copy_path.triggered.connect(lambda: self.copy_path.emit([item.abs_path, ]))
+		menu.addAction(copy_path)
 
-			reveal = QAction(Lng.reveal_in_finder, menu)
-			reveal.triggered.connect(lambda: self.reveal.emit([item.abs_path, ]))
-			menu.addAction(reveal)
+		reveal = QAction(Lng.reveal_in_finder, menu)
+		reveal.triggered.connect(lambda: self.reveal.emit([item.abs_path, ]))
+		menu.addAction(reveal)
 
 		# корень Mf нельзя добавить в стоп-лист
-		if item and rel_path != os.sep:
+		if rel_path != os.sep:
 			menu.addSeparator()
 			if rel_path in Mf.current_mf.mf_stop_list:
 				rem_stop_list = QAction(Lng.remove_from_ignore_list, menu)
