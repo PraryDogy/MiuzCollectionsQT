@@ -6,6 +6,7 @@ import sys
 from functools import partial
 from pathlib import Path
 
+import sqlalchemy
 from PyQt6 import sip
 from PyQt6.QtCore import QEvent, QSize, Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import QAction, QContextMenuEvent, QIcon, QImage, QPixmap
@@ -15,6 +16,7 @@ from PyQt6.QtWidgets import (QAbstractItemView, QApplication, QGridLayout,
                              QSplitter, QVBoxLayout)
 
 from cfg import Dynamic, JsonData, Static, Themes
+from system.database import DB_SCHEMA_VERSION, METADATA, Dbase, Dirs, Thumbs
 from system.icon_cache import gray, refresh, register
 from system.items import Mf
 from system.lang import Lng
@@ -1190,6 +1192,9 @@ class CatalogWorker:
 	def start(self):
 		self.prepare()
 		self.export_mf_json()
+		self.export_db()
+
+		self.finish()
 
 	def prepare(self):
 		if self.temp_folder.exists():
@@ -1201,8 +1206,48 @@ class CatalogWorker:
 		mf_file = self.temp_folder / filename
 		with open(mf_file, "w", encoding="utf-8") as file:
 			data = self.mf.get_data()
-			json.dump(data, file, ensure_ascii=False, indent=4)
+			json.dump(data, file, ensure_ascii=False, indent=4) 
 
+	def export_db(self):
+		db_path = self.temp_folder / Static.DB_FILE.name
+		if db_path.exists():
+			db_path.unlink()
+
+		src_engine = Dbase.main_engine
+		dst_engine = sqlalchemy.create_engine(f"sqlite:///{db_path}")
+
+		try:
+			# создаём все таблицы в новом файле, properties остаётся пустой
+			METADATA.create_all(dst_engine)
+
+			with src_engine.connect() as src:
+				thumb_rows = src.execute(
+					sqlalchemy.select(Thumbs.table)
+					.where(Thumbs.mf_alias == self.mf.mf_alias)
+				).mappings().all()
+
+				dir_rows = src.execute(
+					sqlalchemy.select(Dirs.table)
+					.where(Dirs.mf_alias == self.mf.mf_alias)
+				).mappings().all()
+
+			with dst_engine.begin() as dst:
+				if thumb_rows:
+					dst.execute(
+						sqlalchemy.insert(Thumbs.table),
+						[dict(row) for row in thumb_rows],
+					)
+				if dir_rows:
+					dst.execute(
+						sqlalchemy.insert(Dirs.table),
+						[dict(row) for row in dir_rows],
+					)
+				# та же версия схемы, чтобы при открытии не запускалась миграция
+				dst.execute(sqlalchemy.text(f"PRAGMA user_version = {DB_SCHEMA_VERSION}"))
+		finally:
+			dst_engine.dispose()
+
+	def finish(self):
 		subprocess.Popen(["open", self.temp_folder])
 
 
@@ -1231,6 +1276,7 @@ class ExportMf(ArrowActionWidget):
 			self.confirm.ok_clicked.connect(self.export_cmd)
 			self.confirm.center_to_parent(self.window())
 			self.confirm.show()
+
 
 class MfSettings(DarkGroupBox):
 	changed = pyqtSignal()
