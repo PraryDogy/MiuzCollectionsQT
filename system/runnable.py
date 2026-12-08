@@ -1,4 +1,4 @@
-import json  # добавь в импорты
+import json
 import os
 import re
 import shutil
@@ -21,12 +21,20 @@ from sqlalchemy import literal
 
 from cfg import Dynamic, JsonData, Static
 from system.database import Dbase, Dirs, Thumbs
-from system.items import Mf, Strings
 
 from .database import HIST_BINS, Dbase, Dirs, Properties, Thumbs
-from .items import DataItem, ImageArrayItem, Mf, ReadableDateItem
+from .items import DataItem, ImageArrayItem, Mf, ReadableDateItem, Strings
 from .stop_list import StopList
 from .utils import Utils
+
+
+_BAD_CHARS = re.compile(r'[\\/:*?"<>|\x00-\x1f]')
+_FOLDER_RE = re.compile(r"^(?P<alias>.+)-(?P<h>[0-9a-f]{2})$")
+_THUMB_RE = re.compile(r"^[0-9a-f]{32}\.jpg$")
+
+
+class CatalogImportError(Exception):
+	"""Ожидаемая ошибка импорта. Текст наружу не уходит, причина только в консоли."""
 
 
 def build_data_items(res: list[tuple], readable_date: ReadableDateItem) -> list[DataItem]:
@@ -90,7 +98,7 @@ class UThreadPool:
 		cls.pool = QThreadPool.globalInstance()
 
 	@classmethod
-	def start(cls, runnable: URunnable):
+	def start(cls, runnable: QRunnable):
 		cls.pool.start(runnable)
 
 
@@ -336,7 +344,7 @@ class MfCleaner(URunnable):
 		super().__init__()
 
 		if clean_type not in ["remove_mf", "simple_repair", "full_repair"]:
-			raise Exception ("mf cleaner wrong clean type")
+			raise Exception("mf cleaner wrong clean type")
 
 		self.sigs = MfCleaner.Sigs()
 		self.mf = mf
@@ -441,7 +449,7 @@ class DbDirsLoader(URunnable):
 	def task(self):
 		try:
 			res = self._task()
-		except Exception as e:
+		except Exception:
 			print(traceback.format_exc())
 			res = []
 		self.sigs.finished_.emit(res)
@@ -605,7 +613,7 @@ class OrphanCleaner(URunnable):
 				abs_path = os.path.join(root, name)
 				disk_thumbs[Mf.get_rel_thumb_path(abs_path)] = abs_path
 
-				# 2. Записи БД: id, путь миниатюры, alias каталога
+		# 2. Записи БД: id, путь миниатюры, alias каталога
 		with Dbase.main_engine.connect() as conn:
 			db_rows = conn.execute(
 				sqlalchemy.select(Thumbs.id, Thumbs.rel_thumb_path, Thumbs.mf_alias)
@@ -1006,58 +1014,58 @@ class NewThumbnailsLoader(URunnable):
 		return build_data_items(res, self.readable_date)
 
 
+# ==========================================
+# Импорт каталога: этап 1 (подготовка) и этап 2 (слияние)
+# ==========================================
 
-class CatalogImportError(Exception):
-	"""Ожидаемая ошибка импорта. Текст наружу не уходит, причина только в консоли."""
+@dataclass
+class ImportSession:
+	"""Распакованный и проверенный архив. Ждёт выбора имени и слияния."""
+	zip_path: Path
+	temp_folder: Path
+	remote_data: dict
+
+	@property
+	def alias(self) -> str:
+		return self.remote_data[Strings.mf_alias]
+
+	def cleanup(self):
+		shutil.rmtree(self.temp_folder, ignore_errors=True)
 
 
-class CatalogImporter(URunnable):
-	"""
-	Импорт каталога из zip в фоне.
-	Порядок: распаковка -> проверка архива -> проверка БД и миниатюр -> слияние.
-	Изменения в приложении начинаются только после всех проверок.
-	Сигналы:
-	- finished_(Mf): импорт прошёл, возвращает каталог;
-	- error_(): импорт не удался, причина в консоли.
-	"""
+class CatalogPreparer(URunnable):
+	"""Этап 1: распаковка и все проверки. В приложении ничего не меняет."""
 
 	class Sigs(QObject):
-		finished_ = pyqtSignal(object)
+		prepared = pyqtSignal(object)   # ImportSession
 		error_ = pyqtSignal()
 
 	def __init__(self, zip_path: Path):
 		super().__init__()
-		self.sigs = CatalogImporter.Sigs()
+		self.sigs = CatalogPreparer.Sigs()
 		self.zip_path = Path(zip_path)
 		self.temp_folder = Static.APP_DATA_DIR / "_IMPORT_TEMP"
 		self.remote_data: dict = {}
-		self.mf: Mf | None = None
-		self.is_new = False
 
 	def task(self):
-		mf = None
 		try:
-			mf = self._import()
+			self.prepare()
+			self.extract_zip()
+			self.read_remote_mf_json()
+			self.verify_db_and_thumbs()
 		except CatalogImportError as e:
-			print(f"CatalogImporter: {e}")
-			self.sigs.error_.emit()
+			print(f"CatalogPreparer: {e}")
+			self._fail()
+			return
 		except Exception:
 			print(traceback.format_exc())
-			self.sigs.error_.emit()
-		finally:
-			self.cleanup()
-		if mf is not None:
-			self.sigs.finished_.emit(mf)
+			self._fail()
+			return
+		self.sigs.prepared.emit(ImportSession(self.zip_path, self.temp_folder, self.remote_data))
 
-	def _import(self) -> Mf:
-		self.prepare()
-		self.extract_zip()
-		self.read_remote_mf_json()
-		self.verify_db_and_thumbs()
-		self.mf, self.is_new = self.resolve_mf()
-		self.merge_db()
-		self.apply_mf()
-		return self.mf
+	def _fail(self):
+		shutil.rmtree(self.temp_folder, ignore_errors=True)
+		self.sigs.error_.emit()
 
 	def prepare(self):
 		if self.temp_folder.exists():
@@ -1097,7 +1105,6 @@ class CatalogImporter(URunnable):
 		except (OSError, ValueError) as e:
 			raise CatalogImportError(f"mf.json unreadable: {e}")
 
-		# та же проверка, что и при старте приложения
 		cleaned, error = Mf._check_item(data)
 		if error:
 			raise CatalogImportError(f"invalid mf.json: {error}")
@@ -1134,7 +1141,6 @@ class CatalogImporter(URunnable):
 		finally:
 			con.close()
 
-		# каждая миниатюра из БД должна лежать в архиве внутри hashdir
 		hashdir_name = Static.HASHDIR.name
 		missing_files = []
 		for rel in thumb_paths:
@@ -1151,28 +1157,65 @@ class CatalogImporter(URunnable):
 				f"first: {missing_files[:5]}"
 			)
 
-	def resolve_mf(self) -> tuple[Mf, bool]:
-		"""Возвращает (Mf, новый ли он). Новый Mf пока не добавлен в Mf.items."""
-		alias = self.remote_data[Strings.mf_alias]
 
-		for item in Mf.items:
-			if item.mf_alias.lower() == alias.lower():
-				return item, False
+class CatalogImporter(URunnable):
+	"""
+	Этап 2: слияние под уже выбранным именем.
+	Mf.items здесь не меняется: готовый Mf отдаётся через finished_,
+	а добавляется в список в GUI-потоке.
+	"""
+
+	class Sigs(QObject):
+		finished_ = pyqtSignal(object)   # Mf
+		error_ = pyqtSignal()
+
+	def __init__(self, session: ImportSession, alias: str):
+		super().__init__()
+		self.sigs = CatalogImporter.Sigs()
+		self.session = session
+		self.alias = alias.strip()
+		self.temp_folder = session.temp_folder
+		self.remote_data = session.remote_data
+		self.mf: Mf | None = None
+
+	def task(self):
+		mf = None
+		try:
+			mf = self._import()
+		except CatalogImportError as e:
+			print(f"CatalogImporter: {e}")
+			self.sigs.error_.emit()
+		except Exception:
+			print(traceback.format_exc())
+			self.sigs.error_.emit()
+		finally:
+			self.session.cleanup()
+		if mf is not None:
+			self.sigs.finished_.emit(mf)
+
+	def _import(self) -> Mf:
+		self.resolve_mf()
+		self.merge_db()
+		self.write_stop_list()
+		return self.mf
+
+	def resolve_mf(self):
+		if Mf.is_alias_taken(self.alias):
+			raise CatalogImportError(f"alias already taken: {self.alias}")
 
 		paths = list(self.remote_data[Strings.mf_paths])
 		if not os.path.isdir(paths[0]):
 			raise CatalogImportError(f"catalog folder not found: {paths[0]}")
 
-		new_mf = Mf(
-			mf_alias=alias,
+		self.mf = Mf(
+			mf_alias=self.alias,
 			mf_paths=paths,
-			mf_stop_list=list(self.remote_data[Strings.mf_stop_list]),
+			mf_stop_list=[s for s in self.remote_data[Strings.mf_stop_list] if s],
 			mf_current_path=None,
 		)
-		return new_mf, True
 
 	def merge_db(self):
-		local_alias = self.mf.mf_alias
+		"""Переносит строки thumbs и dirs под новый alias и копирует миниатюры."""
 		remote_engine = sqlalchemy.create_engine(
 			f"sqlite:///{self.temp_folder / Static.DB_FILE.name}"
 		)
@@ -1187,278 +1230,217 @@ class CatalogImporter(URunnable):
 		finally:
 			remote_engine.dispose()
 
+		new_thumbs = []
+		for row in thumb_rows:
+			row = {k: v for k, v in row.items() if k != "id"}
+			row["brand"] = self.alias
+			row["short_hash"] = self._import_thumb(row["short_hash"], row["short_src"])
+			new_thumbs.append(row)
+
+		new_dirs = []
+		for row in dir_rows:
+			row = {k: v for k, v in row.items() if k != "id"}
+			row["brand"] = self.alias
+			new_dirs.append(row)
+
 		with Dbase.main_engine.begin() as local:
-			existing_thumbs = {
-				r.short_src for r in local.execute(
-					sqlalchemy.select(Thumbs.rel_img_path)
-					.where(Thumbs.mf_alias == local_alias)
-				).all()
-			}
-			existing_dirs = {
-				r.short_src for r in local.execute(
-					sqlalchemy.select(Dirs.rel_dir_path)
-					.where(Dirs.mf_alias == local_alias)
-				).all()
-			}
-
-			new_thumbs = []
-			for row in thumb_rows:
-				if row["short_src"] in existing_thumbs:
-					continue
-				row = {k: v for k, v in row.items() if k != "id"}
-				row["brand"] = local_alias
-				row["short_hash"] = self._import_thumb(row["short_hash"], row["short_src"])
-				new_thumbs.append(row)
-
-			new_dirs = []
-			for row in dir_rows:
-				if row["short_src"] in existing_dirs:
-					continue
-				row = {k: v for k, v in row.items() if k != "id"}
-				row["brand"] = local_alias
-				new_dirs.append(row)
-
 			if new_thumbs:
 				local.execute(sqlalchemy.insert(Thumbs.table), new_thumbs)
 			if new_dirs:
 				local.execute(sqlalchemy.insert(Dirs.table), new_dirs)
 
 	def _import_thumb(self, remote_rel: str, rel_img_path: str) -> str:
-		"""Копирует миниатюру под локальный alias и возвращает новый rel_thumb_path."""
+		"""Копирует миниатюру под новый alias и возвращает новый rel_thumb_path."""
 		src = self.temp_folder / remote_rel.strip(os.sep)
 		dst = Path(self.mf.create_abs_thumb_path(rel_img_path))
-		# существующий файл не трогаем: имя миниатюры выводится из пути изображения
 		if not dst.exists():
 			shutil.copy2(src, dst)
 		return Mf.get_rel_thumb_path(str(dst))
 
-	def apply_mf(self):
-		# пути каталога у существующего Mf не меняем, объединяем только стоп-лист
-		remote_stops = self.remote_data[Strings.mf_stop_list]
-		self.mf.mf_stop_list = list(dict.fromkeys(
-			s for s in self.mf.mf_stop_list + remote_stops if s
-		))
-		if self.is_new:
-			Mf.items.append(self.mf)
-		Mf.write_json_data()
-
-	def cleanup(self):
-		if self.temp_folder.exists():
-			shutil.rmtree(self.temp_folder, ignore_errors=True)
+	def write_stop_list(self):
+		self.mf.mf_stop_list = [s for s in self.mf.mf_stop_list if s]
 
 
-_BAD_CHARS = re.compile(r'[\\/:*?"<>|\x00-\x1f]')
-_FOLDER_RE = re.compile(r"^(?P<alias>.+)-(?P<h>[0-9a-f]{2})$")
-_THUMB_RE = re.compile(r"^[0-9a-f]{32}\.jpg$")
-
+# ==========================================
+# Переименование alias архива
+# ==========================================
 
 class MfRenamerSignals(QObject):
-    finished = pyqtSignal(bool, str)   # ok, сообщение
+	finished = pyqtSignal(bool, str)   # ok, сообщение
 
 
 class MfRenamer(URunnable):
-    """
-    Переименование alias архива.
+	"""
+	Переименование alias архива. Меняет только диск и БД.
+	Mf в памяти и mf.json обновляет GUI-поток по сигналу finished.
 
-    Порядок:
-      1. собрать папки миниатюр: из БД (родители short_hash) + по имени (строгий шаблон)
-      2. переименовать папки на диске
-      3. обновить thumbs.short_hash и brand, dirs.brand в одной транзакции
-      4. записать mf.json
+	Порядок:
+	  1. собрать папки миниатюр: из БД (родители short_hash) + по имени (строгий шаблон)
+	  2. переименовать папки на диске
+	  3. обновить thumbs.short_hash и brand, dirs.brand в одной транзакции
 
-    Если шаг 4 падает, откатываются шаги 3 и 2.
-    """
+	Если шаг 3 падает, откатываются шаги 2.
+	"""
 
-    def __init__(self, old_alias: str, new_alias: str):
-        super().__init__()
-        self.old_alias = old_alias
-        self.new_alias = new_alias.strip()
-        self.signals = MfRenamerSignals()
-        self.setAutoDelete(True)
+	def __init__(self, old_alias: str, new_alias: str):
+		super().__init__()
+		self.old_alias = old_alias
+		self.new_alias = new_alias.strip()
+		self.signals = MfRenamerSignals()
+		self.setAutoDelete(True)
 
-    def task(self):
-        try:
-            ok, msg = self._rename()
-        except Exception as e:
-            ok, msg = False, f"неожиданная ошибка: {e}"
-        self.signals.finished.emit(ok, msg)
+	def task(self):
+		try:
+			ok, msg = self._rename()
+		except Exception as e:
+			print(traceback.format_exc())
+			ok, msg = False, f"неожиданная ошибка: {e}"
+		self.signals.finished.emit(ok, msg)
 
-    # --- проверки ---
+	def _validate(self, mf: Mf) -> str | None:
+		new = self.new_alias
+		if not new:
+			return "новый alias пустой"
+		if _BAD_CHARS.search(new):
+			return "alias содержит недопустимые символы"
+		if new == self.old_alias:
+			return "alias не изменился"
+		if Mf.is_alias_taken(new, exclude=mf):
+			return f"alias {new!r} уже занят другим архивом"
+		return None
 
-    def _validate(self, mf: Mf) -> str | None:
-        new = self.new_alias
-        if not new:
-            return "новый alias пустой"
-        if _BAD_CHARS.search(new):
-            return "alias содержит недопустимые символы"
-        if new == self.old_alias:
-            return "alias не изменился"
-        low = new.lower()
-        for other in Mf.items:
-            if other is not mf and other.mf_alias.lower() == low:
-                return f"alias {new!r} уже занят другим архивом"
-        return None
+	@staticmethod
+	def _folder_alias_ok(folder_name: str, alias: str) -> bool:
+		m = _FOLDER_RE.match(folder_name)
+		return m is not None and m.group("alias") == alias
 
-    # --- сбор папок ---
+	def _db_rows(self) -> list[tuple[int, str]]:
+		"""(id, short_hash) всех миниатюр архива. Пустые hash пропускаются."""
+		with Dbase.main_engine.connect() as conn:
+			stmt = sqlalchemy.select(Thumbs.id, Thumbs.rel_thumb_path).where(
+				Thumbs.mf_alias == self.old_alias,
+				Thumbs.rel_thumb_path.is_not(None),
+			)
+			return [(r[0], r[1]) for r in conn.execute(stmt).all()]
 
-    @staticmethod
-    def _folder_alias_ok(folder_name: str, alias: str) -> bool:
-        m = _FOLDER_RE.match(folder_name)
-        return m is not None and m.group("alias") == alias
+	def _collect_folders(self, rows: list[tuple[int, str]]) -> tuple[set[str], list[str]]:
+		"""
+		Возвращает (папки из БД, папки только по имени).
+		Папки по имени берутся только если все файлы в них похожи на миниатюры.
+		"""
+		db_folders: set[str] = set()
+		for _, short_hash in rows:
+			parts = short_hash.split("/")
+			if len(parts) >= 2 and self._folder_alias_ok(parts[-2], self.old_alias):
+				db_folders.add(parts[-2])
+			else:
+				print(f"rename: короткий путь миниатюры не разобран: {short_hash}")
 
-    def _db_rows(self) -> list[tuple[int, str]]:
-        """(id, short_hash) всех миниатюр архива. Пустые hash пропускаются."""
-        with Dbase.main_engine.connect() as conn:
-            stmt = sqlalchemy.select(Thumbs.id, Thumbs.rel_thumb_path).where(
-                Thumbs.mf_alias == self.old_alias,
-                Thumbs.rel_thumb_path.is_not(None),
-            )
-            return [(r[0], r[1]) for r in conn.execute(stmt).all()]
+		name_only: list[str] = []
+		hashdir = Static.HASHDIR
+		if hashdir.exists():
+			for p in hashdir.iterdir():
+				if not p.is_dir() or not self._folder_alias_ok(p.name, self.old_alias):
+					continue
+				if p.name in db_folders:
+					continue
+				bad = [f.name for f in p.iterdir() if not _THUMB_RE.match(f.name)]
+				if bad:
+					print(f"rename: папка {p.name} пропущена, чужие файлы: {bad[:5]}")
+					continue
+				name_only.append(p.name)
+				print(f"rename: папка {p.name} найдена только по имени")
 
-    def _collect_folders(self, rows: list[tuple[int, str]]) -> tuple[set[str], list[str]]:
-        """
-        Возвращает (папки из БД, папки только по имени).
-        Папки по имени берутся только если все файлы в них похожи на миниатюры.
-        """
-        db_folders: set[str] = set()
-        for _, short_hash in rows:
-            parts = short_hash.split("/")
-            if len(parts) >= 2 and self._folder_alias_ok(parts[-2], self.old_alias):
-                db_folders.add(parts[-2])
-            else:
-                print(f"rename: короткий путь миниатюры не разобран: {short_hash}")
+		return db_folders, name_only
 
-        name_only: list[str] = []
-        hashdir = Static.HASHDIR
-        if hashdir.exists():
-            for p in hashdir.iterdir():
-                if not p.is_dir() or not self._folder_alias_ok(p.name, self.old_alias):
-                    continue
-                if p.name in db_folders:
-                    continue
-                bad = [f.name for f in p.iterdir() if not _THUMB_RE.match(f.name)]
-                if bad:
-                    print(f"rename: папка {p.name} пропущена, чужие файлы: {bad[:5]}")
-                    continue
-                name_only.append(p.name)
-                print(f"rename: папка {p.name} найдена только по имени")
+	def _new_folder_name(self, old_folder: str) -> str:
+		return f"{self.new_alias}-{old_folder[-2:]}"
 
-        return db_folders, name_only
+	def _swap_hash(self, short_hash: str) -> str:
+		"""'/HASHDIR/old-ab/<md5>.jpg' -> '/HASHDIR/new-ab/<md5>.jpg'."""
+		parts = short_hash.split("/")
+		parts[-2] = self._new_folder_name(parts[-2])
+		return "/".join(parts)
 
-    # --- пути ---
+	def _write_hashes(self, pairs: list[tuple[int, str]], alias_to: str):
+		"""Одна транзакция: новые short_hash, brand в thumbs и dirs."""
+		source = self.old_alias if alias_to == self.new_alias else self.new_alias
+		with Dbase.main_engine.begin() as conn:
+			if pairs:
+				conn.execute(
+					sqlalchemy.update(Thumbs.table)
+					.where(Thumbs.id == sqlalchemy.bindparam("b_id"))
+					.values({Thumbs.rel_thumb_path.name: sqlalchemy.bindparam("b_hash")}),
+					[{"b_id": tid, "b_hash": h} for tid, h in pairs],
+				)
+			conn.execute(
+				sqlalchemy.update(Thumbs.table)
+				.where(Thumbs.mf_alias == source)
+				.values({Thumbs.mf_alias.name: alias_to})
+			)
+			conn.execute(
+				sqlalchemy.update(Dirs.table)
+				.where(Dirs.mf_alias == source)
+				.values({Dirs.mf_alias.name: alias_to})
+			)
 
-    def _new_folder_name(self, old_folder: str) -> str:
-        return f"{self.new_alias}-{old_folder[-2:]}"
+	def _rename(self) -> tuple[bool, str]:
+		mf = next((m for m in Mf.items if m.mf_alias == self.old_alias), None)
+		if mf is None:
+			return False, f"архив {self.old_alias!r} не найден"
 
-    def _swap_hash(self, short_hash: str) -> str:
-        """
-        '/HASHDIR/old-ab/<md5>.jpg' -> '/HASHDIR/new-ab/<md5>.jpg'.
-        Меняется только родительская папка, имя файла остаётся.
-        """
-        parts = short_hash.split("/")
-        parts[-2] = self._new_folder_name(parts[-2])
-        return "/".join(parts)
+		err = self._validate(mf)
+		if err:
+			return False, err
 
-    # --- БД ---
+		rows = self._db_rows()
+		db_folders, name_only = self._collect_folders(rows)
+		folders = sorted(db_folders | set(name_only))
+		case_only = self.new_alias.lower() == self.old_alias.lower()
 
-    def _write_hashes(self, pairs: list[tuple[int, str]], alias_to: str):
-        """Одна транзакция: новые short_hash, brand в thumbs и dirs."""
-        with Dbase.main_engine.begin() as conn:
-            if pairs:
-                conn.execute(
-                    sqlalchemy.update(Thumbs.table)
-                    .where(Thumbs.id == sqlalchemy.bindparam("b_id"))
-                    .values({Thumbs.rel_thumb_path.name: sqlalchemy.bindparam("b_hash")}),
-                    [{"b_id": tid, "b_hash": h} for tid, h in pairs],
-                )
-            conn.execute(
-                sqlalchemy.update(Thumbs.table)
-                .where(Thumbs.mf_alias == (self.old_alias if alias_to == self.new_alias else self.new_alias))
-                .values({Thumbs.mf_alias.name: alias_to})
-            )
-            from .database import Dirs
-            conn.execute(
-                sqlalchemy.update(Dirs.table)
-                .where(Dirs.mf_alias == (self.old_alias if alias_to == self.new_alias else self.new_alias))
-                .values({Dirs.mf_alias.name: alias_to})
-            )
+		plan: list[tuple[Path, Path]] = []
+		for name in folders:
+			src = Static.HASHDIR / name
+			dst = Static.HASHDIR / self._new_folder_name(name)
+			if dst.exists() and not case_only:
+				return False, f"папка миниатюр уже существует: {dst.name}"
+			plan.append((src, dst))
 
-    # --- основной процесс ---
+		old_pairs = list(rows)
+		new_pairs = [(tid, self._swap_hash(h)) for tid, h in rows]
 
-    def _rename(self) -> tuple[bool, str]:
-        mf = next((m for m in Mf.items if m.mf_alias == self.old_alias), None)
-        if mf is None:
-            return False, f"архив {self.old_alias!r} не найден"
+		renamed: list[tuple[Path, Path]] = []
+		db_done = False
+		try:
+			for src, dst in plan:
+				os.rename(src, dst)
+				renamed.append((src, dst))
 
-        err = self._validate(mf)
-        if err:
-            return False, err
+			self._write_hashes(new_pairs, self.new_alias)
+			db_done = True
 
-        # 1. план: какие папки переименовать
-        rows = self._db_rows()
-        db_folders, name_only = self._collect_folders(rows)
-        folders = sorted(db_folders | set(name_only))
-        case_only = self.new_alias.lower() == self.old_alias.lower()
+		except Exception:
+			if db_done:
+				try:
+					self._write_hashes(old_pairs, self.old_alias)
+				except Exception as e:
+					print("rename: откат БД не удался:", e)
+			self._undo(renamed)
+			raise
 
-        plan: list[tuple[Path, Path]] = []
-        for name in folders:
-            src = Static.HASHDIR / name
-            dst = Static.HASHDIR / self._new_folder_name(name)
-            if dst.exists() and not case_only:
-                return False, f"папка миниатюр уже существует: {dst.name}"
-            plan.append((src, dst))
+		return True, (
+			f"{self.old_alias!r} -> {self.new_alias!r}: "
+			f"папок {len(renamed)} (из БД {len(db_folders)}, по имени {len(name_only)}), "
+			f"строк thumbs {len(new_pairs)}"
+		)
 
-        # новые short_hash для строк БД
-        old_pairs = [(tid, h) for tid, h in rows]
-        new_pairs = [(tid, self._swap_hash(h)) for tid, h in rows]
-
-        renamed: list[tuple[Path, Path]] = []
-        db_done = False
-        json_done = False
-        try:
-            # 2. папки на диске
-            for i, (src, dst) in enumerate(plan, 1):
-                os.rename(src, dst)
-                renamed.append((src, dst))
-
-            # 3. БД одной транзакцией
-            self._write_hashes(new_pairs, self.new_alias)
-            db_done = True
-
-            # 4. mf.json последним
-            mf.mf_alias = self.new_alias
-            Mf.write_json_data()
-            json_done = True
-
-        except Exception:
-            # откат в обратном порядке
-            mf.mf_alias = self.old_alias
-            if json_done:
-                try:
-                    Mf.write_json_data()
-                except Exception as e:
-                    print("rename: откат mf.json не удался:", e)
-            if db_done:
-                try:
-                    self._write_hashes(old_pairs, self.old_alias)
-                except Exception as e:
-                    print("rename: откат БД не удался:", e)
-            self._undo(renamed)
-            raise
-
-        return True, (
-            f"{self.old_alias!r} -> {self.new_alias!r}: "
-            f"папок {len(renamed)} (из БД {len(db_folders)}, по имени {len(name_only)}), "
-            f"строк thumbs {len(new_pairs)}"
-        )
-
-    @staticmethod
-    def _undo(renamed: list[tuple[Path, Path]]):
-        for src, dst in reversed(renamed):
-            try:
-                os.rename(dst, src)
-            except OSError as e:
-                print(f"rename: откат папки {dst} не удался:", e)
+	@staticmethod
+	def _undo(renamed: list[tuple[Path, Path]]):
+		for src, dst in reversed(renamed):
+			try:
+				os.rename(dst, src)
+			except OSError as e:
+				print(f"rename: откат папки {dst} не удался:", e)
 
 
 class ZipMiuzExtractor(URunnable):

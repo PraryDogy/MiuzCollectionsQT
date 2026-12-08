@@ -81,10 +81,7 @@ class Filters:
 			print("Filters: json data список пуст")
 			return False
 
-		filters = []
-		for i in data:
-			if isinstance(i, str):
-				filters.append(i)
+		filters = [i for i in data if isinstance(i, str)]
 		if not filters:
 			print("Filters, нет string фильтров")
 			return False
@@ -157,6 +154,7 @@ class Mf:
 
 	@classmethod
 	def is_alias_taken(cls, alias: str, exclude: "Mf | None" = None) -> bool:
+		"""Единая проверка занятости имени: переименование, импорт, создание, автоимя."""
 		low = alias.strip().lower()
 		return any(m is not exclude and m.mf_alias.lower() == low for m in cls.items)
 
@@ -171,7 +169,7 @@ class Mf:
 
 	def create_abs_thumb_path(self, rel_img_path: str) -> str:
 		clean_rel_path = rel_img_path.strip(os.sep)
-		encoded = clean_rel_path.encode('utf-8')
+		encoded = clean_rel_path.encode("utf-8")
 		filename = hashlib.md5(encoded).hexdigest() + ".jpg"
 		folder_name = f"{self.mf_alias}-{filename[:2]}"
 		new_folder = Static.HASHDIR / folder_name
@@ -195,8 +193,8 @@ class Mf:
 		return os.path.isdir(self.mf_path)
 
 	def is_root_alive_cached(self) -> bool:
-		"""Для GUI-потока: не ждёт диск, результат приходит через RootProbe.signals."""
-		return RootProbe.check(self.mf_path) is True
+		"""Для GUI-потока: не ждёт диск, использует кэш RootProbe."""
+		return RootProbe.is_available(self.mf_path)
 
 	def get_data(self):
 		return {i: getattr(self, i) for i in self.__slots__}
@@ -279,9 +277,9 @@ class Mf:
 		for index, raw in enumerate(data):
 			cleaned, error = cls._check_item(raw)
 
-			# уникальность alias без учёта регистра, как в UI (_get_error)
+			# уникальность alias без учёта регистра, как в is_alias_taken
 			if error is None:
-				key = cleaned[Strings.mf_alias].lower()
+				key = cleaned[Strings.mf_alias].strip().lower()
 				if key in seen_aliases:
 					error = f"дубликат mf_alias: {cleaned[Strings.mf_alias]!r}"
 				else:
@@ -324,11 +322,10 @@ class Servers:
 			print("Servers: json data список пуст")
 			return False
 
-		servers = []
-		for server_data in data:
-			if isinstance(server_data, list):
-				if (x for x in server_data if isinstance(x, str)):
-					servers.append(server_data)
+		servers = [
+			server_data for server_data in data
+			if isinstance(server_data, list) and all(isinstance(x, str) for x in server_data)
+		]
 		if not servers:
 			return False
 
@@ -448,6 +445,3 @@ class ImageArrayItem:
 			self.image_array = Utils.get_broken_image()
 
 		return self.image_array
-
-	def is_grayscale(self) -> bool:
-		return len(self.image_array.shape) < 3 or self.image_array.shape[2] == 1

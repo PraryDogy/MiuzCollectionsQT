@@ -1,4 +1,4 @@
-import json  # добавь в импорты
+import json
 import os
 import sys
 from pathlib import Path
@@ -12,8 +12,8 @@ from cfg import JsonData, Static
 from system.icon_cache import gray
 from system.items import Mf
 from system.lang import Lng
-from system.runnable import (CatalogImporter, MfRenamer, UThreadPool,
-                             ZipMiuzExtractor)
+from system.runnable import (CatalogImporter, CatalogPreparer, ImportSession,
+                             MfRenamer, UThreadPool, ZipMiuzExtractor)
 
 from ._base_widgets import (AllertWin, ArrowActionWidget, ConfirmWin,
                             DarkGroupBox, MfAliasWidget, MfPathWidget,
@@ -26,12 +26,93 @@ def restart_app():
 	QApplication.exit(0)
 
 
+class ImportAliasWin(UMainWindow):
+	"""Окно выбора имени, если импортируемый alias уже занят."""
+	confirmed = pyqtSignal(str)   # выбранное имя
+	cancelled = pyqtSignal()      # окно закрыто без выбора
+
+	def __init__(self, taken_alias: str):
+		super().__init__()
+		self.taken_alias = taken_alias
+		self._accepted = False
+		self.allert = None
+
+		self.setWindowTitle(Lng.new_catalog)
+		self.set_always_on_top()
+		self.set_close_only()
+		self.setFixedWidth(410)
+
+		group = DarkGroupBox()
+		self.central_layout.addWidget(group)
+		group_lay = QVBoxLayout(group)
+		group_lay.setContentsMargins(5, 5, 5, 5)
+		group_lay.setSpacing(10)
+
+		title = TitleWidget(
+			title="Имя уже занято",
+			descr=f"Каталог «{taken_alias}» уже есть. Укажите другое имя для импортируемого каталога.",
+			sep=False,
+		)
+		title.set_margins(2, 0, 2, 0)
+		group_lay.addWidget(title)
+
+		self.mf_alias_widget = MfAliasWidget()
+		self.mf_alias_widget.auto_name_clicked.connect(self.autoname_cmd)
+		self.mf_alias_widget.set_mf_name(self._suggest_name())
+		group_lay.addWidget(self.mf_alias_widget)
+
+		footer = SaveChangesWidget()
+		footer.save_clicked.connect(self.save_cmd)
+		footer.cancel_clicked.connect(self.close)
+		footer.attention_icon.text_widget.deleteLater()
+		self.central_layout.addWidget(footer)
+
+		self.set_fixed_height_wraps()
+
+	def _suggest_name(self) -> str:
+		n = 2
+		while Mf.is_alias_taken(f"{self.taken_alias} {n}"):
+			n += 1
+		return f"{self.taken_alias} {n}"
+
+	def autoname_cmd(self):
+		self.mf_alias_widget.set_mf_name(self._suggest_name())
+
+	def save_cmd(self):
+		name = self.mf_alias_widget.validate_and_show_win()
+		if not name:
+			return
+		name = name.replace("\n", " ").strip()
+
+		if Mf.is_alias_taken(name):
+			self.allert = AllertWin("Такое имя уже занято.", "regular", "red")
+			self.allert.confirm_btn.setText(Lng.close)
+			self.allert.center_to_parent(self)
+			self.allert.show()
+			return
+
+		self._accepted = True
+		self.confirmed.emit(name)
+		self.close()
+
+	def closeEvent(self, a0):
+		if not self._accepted:
+			self.cancelled.emit()
+		super().closeEvent(a0)
+		self.deleteLater()
+
+	def keyPressEvent(self, a0):
+		if a0.key() == Qt.Key.Key_Escape:
+			self.close()
+			return
+		return super().keyPressEvent(a0)
+
+
 class NewMfWin(UMainWindow):
 	closed = pyqtSignal()
-	created = pyqtSignal(object)   # Mf, уже записан в JSON
+	created = pyqtSignal(object)   # Mf, уже добавлен в Mf.items и записан в JSON
 
 	def __init__(self, mf_path: str = None):
-
 		super().__init__()
 		self.setWindowTitle(Lng.new_catalog)
 		self.set_always_on_top()
@@ -41,7 +122,15 @@ class NewMfWin(UMainWindow):
 		self.has_unsaved = False
 		self.discard_win = None
 		self.progress_win = None
+		self.preparer = None
 		self.importer = None
+		self.session: ImportSession | None = None
+		self.alias_win = None
+		self.done_win = None
+		self.imported_mf: Mf | None = None
+		self.min_time_passed = False
+		self.import_result = None
+		self._progress_id = 0
 
 		group_wrapper = DarkGroupBox()
 		self.central_layout.addWidget(group_wrapper)
@@ -55,10 +144,7 @@ class NewMfWin(UMainWindow):
 		self.main_title_lay.setContentsMargins(0, 0, 0, 0)
 		self.main_title_lay.setSpacing(0)
 
-		title = TitleWidget(
-			title=Lng.new_catalog,
-			sep=False
-		)
+		title = TitleWidget(title=Lng.new_catalog, sep=False)
 		title.set_margins(2, 0, 2, 0)
 		self.main_title_lay.addWidget(title)
 
@@ -71,7 +157,6 @@ class NewMfWin(UMainWindow):
 		self.mf_path_widget.changed.connect(self.mf_path_widget_changed)
 		self.group_lay.addWidget(self.mf_path_widget)
 
-		# Футер с кнопками без «Новый каталог»
 		self.save_changes_wid = SaveChangesWidget()
 		self.save_changes_wid.save_clicked.connect(self.save_changes)
 		self.save_changes_wid.cancel_clicked.connect(self._try_close)
@@ -91,18 +176,32 @@ class NewMfWin(UMainWindow):
 
 		self.set_fixed_height_wraps()
 
+	# --- имя и поля ---
+
 	def autoname_cmd(self):
 		if self.mf_path_widget.draft_mf_path:
 			base = os.path.basename(self.mf_path_widget.draft_mf_path)
 		else:
 			base = Lng.catalog
-		taken = {mf.mf_alias for mf in Mf.items}
-		name = base
-		n = 1
-		while name in taken:
+		name, n = base, 1
+		while Mf.is_alias_taken(name):
 			name = f"{base} {n}"
 			n += 1
 		self.mf_alias_widget.set_mf_name(name)
+
+	def _on_changed(self):
+		if not self.mf_alias_widget.line_edit.text() and self.mf_path_widget.draft_mf_path is not None:
+			basename = os.path.basename(self.mf_path_widget.draft_mf_path)
+			self.mf_alias_widget.line_edit.setText(basename)
+
+		self.has_unsaved = bool(
+			self.mf_alias_widget.line_edit.text() or self.mf_path_widget.draft_mf_path
+		)
+
+	def mf_path_widget_changed(self):
+		self._on_changed()
+
+	# --- импорт: выбор архива, подготовка, имя, слияние ---
 
 	def import_cmd(self):
 		zip_path, _ = QFileDialog.getOpenFileName(
@@ -114,22 +213,66 @@ class NewMfWin(UMainWindow):
 		if not zip_path:
 			return
 
+		self.session = None
+		self._start_progress()
+
+		self.preparer = CatalogPreparer(Path(zip_path))
+		self.preparer.sigs.prepared.connect(self._on_prepared)
+		self.preparer.sigs.error_.connect(self._on_import_error)
+		UThreadPool.start(self.preparer)
+
+	def _start_progress(self):
+		self._progress_id += 1
+		pid = self._progress_id
+
 		self.progress_win = PleaseWainWin(Lng.import_progress, "regular", "blue")
 		self.progress_win.center_to_parent(self)
 		self.progress_win.show()
 
 		self.min_time_passed = False
 		self.import_result = None
-		QTimer.singleShot(1000, self._on_min_time_passed)
+		QTimer.singleShot(1000, lambda: self._on_min_time_passed(pid))
 
-		self.importer = CatalogImporter(Path(zip_path))
+	def _close_progress(self):
+		if self.progress_win is not None:
+			self.progress_win.deleteLater()
+			self.progress_win = None
+
+	def _on_min_time_passed(self, pid: int):
+		# таймер от предыдущего окна ожидания не должен относиться к новому
+		if pid != self._progress_id:
+			return
+		self.min_time_passed = True
+		self._try_show_result()
+
+	def _on_prepared(self, session: ImportSession):
+		self.session = session
+		if not Mf.is_alias_taken(session.alias):
+			self._start_merge(session.alias)
+			return
+
+		# имя занято: окно ожидания убираем и спрашиваем новое имя
+		self._close_progress()
+		self.alias_win = ImportAliasWin(session.alias)
+		self.alias_win.confirmed.connect(self._start_merge)
+		self.alias_win.cancelled.connect(self._cancel_import)
+		self.alias_win.center_to_parent(self)
+		self.alias_win.show()
+
+	def _start_merge(self, alias: str):
+		if self.progress_win is None:
+			self._start_progress()
+
+		self.importer = CatalogImporter(self.session, alias)
 		self.importer.sigs.finished_.connect(self._on_import_finished)
 		self.importer.sigs.error_.connect(self._on_import_error)
 		UThreadPool.start(self.importer)
 
-	def _on_min_time_passed(self):
-		self.min_time_passed = True
-		self._try_show_result()
+	def _cancel_import(self):
+		self._close_progress()
+		if self.session is not None:
+			self.session.cleanup()
+			self.session = None
 
 	def _on_import_finished(self, mf: Mf):
 		self.import_result = ("ok", mf)
@@ -139,19 +282,11 @@ class NewMfWin(UMainWindow):
 		self.import_result = ("error", None)
 		self._try_show_result()
 
-	def _show_error(self):
-		self.allert = AllertWin(Lng.import_error, "regular", "red")
-		self.allert.confirm_btn.setText(Lng.close)
-		self.allert.center_to_parent(self)
-		self.allert.show()
-
 	def _try_show_result(self):
 		if not (self.min_time_passed and self.import_result):
 			return
 
-		if self.progress_win is not None:
-			self.progress_win.deleteLater()
-			self.progress_win = None
+		self._close_progress()
 
 		kind, value = self.import_result
 		if kind == "ok":
@@ -159,36 +294,33 @@ class NewMfWin(UMainWindow):
 		else:
 			self._show_error()
 
-	def _show_done(self):
+	def _show_error(self):
+		self.allert = AllertWin(Lng.import_error, "regular", "red")
+		self.allert.confirm_btn.setText(Lng.close)
+		self.allert.center_to_parent(self)
+		self.allert.show()
+
+	def _show_done(self, mf: Mf):
+		self.imported_mf = mf
 		self.done_win = AllertWin(Lng.done, "regular", "green")
 		self.done_win.confirm_btn.setText(Lng.close)
-		self.done_win.closed.connect(self._on_done_closed)
+		self.done_win.ok_clicked.connect(self._finish_import)
 		self.done_win.center_to_parent(self)
 		self.done_win.show()
 
-	def _finish_import(self, mf: Mf):
-		self.has_unsaved = False  # импорт уже записан, спрашивать о несохранённом не нужно
+	def _finish_import(self):
+		# Mf добавляется в список и записывается здесь, в GUI-потоке
+		mf = self.imported_mf
+		if mf is not None and not Mf.is_alias_taken(mf.mf_alias):
+			Mf.items.append(mf)
+			Mf.write_json_data()
+		self.has_unsaved = False
 		self.created.emit(mf)
 		self.closed.emit()
 		self.deleteLater()
 		self.after_save()
 
-	def _on_changed(self):
-
-		if not self.mf_alias_widget.line_edit.text() and self.mf_path_widget.draft_mf_path is not None:
-			basename = os.path.basename(self.mf_path_widget.draft_mf_path)
-			self.mf_alias_widget.line_edit.setText(basename)
-
-		if self.mf_alias_widget.line_edit.text() or self.mf_path_widget.draft_mf_path:
-			self.has_unsaved = True
-		else:
-			self.has_unsaved = False
-
-	def mf_path_widget_changed(self):
-		self._on_changed()
-
-	def after_save(self):
-		pass
+	# --- создание каталога вручную ---
 
 	def save_changes(self):
 		mf_alias = self.mf_alias_widget.validate_and_show_win()
@@ -199,9 +331,17 @@ class NewMfWin(UMainWindow):
 		if not mf_path:
 			return
 
+		alias = mf_alias.replace("\n", " ").strip()
+		if Mf.is_alias_taken(alias):
+			self.allert = AllertWin("Такое имя уже занято.", "regular", "red")
+			self.allert.confirm_btn.setText(Lng.close)
+			self.allert.center_to_parent(self)
+			self.allert.show()
+			return
+
 		def fin():
 			mf = Mf(
-				mf_alias=mf_alias.replace("\n", " "),
+				mf_alias=alias,
 				mf_paths=[mf_path],
 				mf_stop_list=[]
 			)
@@ -217,8 +357,12 @@ class NewMfWin(UMainWindow):
 		self.confirm.center_to_parent(self)
 		self.confirm.show()
 
+	def after_save(self):
+		pass
+
+	# --- закрытие с проверкой несохранённых изменений ---
+
 	def _try_close(self):
-		# Кнопка «Отмена» и Esc: сначала проверка несохранённых изменений
 		if self.has_unsaved:
 			self._ask_discard()
 			return
@@ -233,7 +377,7 @@ class NewMfWin(UMainWindow):
 		self.confirm.confirm_btn.setText(Lng.do_not_save)
 		self.confirm.cancel_btn.setText(Lng.keep_editing)
 		self.confirm.ok_clicked.connect(self._on_discard_confirmed)
-		self.discard_win = self.confirm  # держим ссылку, чтобы окно не удалилось
+		self.discard_win = self.confirm
 		self.confirm.center_to_parent(self)
 		self.confirm.show()
 
@@ -242,7 +386,6 @@ class NewMfWin(UMainWindow):
 		self.close()
 
 	def closeEvent(self, a0):
-		# Крестик окна тоже проходит проверку
 		if self.has_unsaved:
 			a0.ignore()
 			self._ask_discard()
@@ -272,10 +415,12 @@ class EditMfAliasWin(UMainWindow):
 		self.allert = None
 		self.progress_win = None
 		self.job = None
+		self.done_win = None
 		self._pending_alias = ""
 		self._busy = False
+		self._min_time_passed = False
+		self._job_result = None
 
-		# self.setWindowTitle(Lng.new_catalog)
 		self.set_always_on_top()
 		self.set_close_only()
 
@@ -315,8 +460,6 @@ class EditMfAliasWin(UMainWindow):
 		self.setFixedWidth(410)
 		self.set_fixed_height_wraps()
 
-	# --- поля ---
-
 	def autoname_cmd(self):
 		base = Lng.catalog
 		taken = {mf.mf_alias for mf in Mf.items if mf.mf_alias != self.original_alias}
@@ -329,8 +472,6 @@ class EditMfAliasWin(UMainWindow):
 	def _on_changed(self):
 		current = self.mf_alias_widget.line_edit.text().strip()
 		self.has_unsaved = current != self.original_alias
-
-	# --- сохранение ---
 
 	def save_changes(self):
 		if self._busy:
@@ -376,7 +517,6 @@ class EditMfAliasWin(UMainWindow):
 		self._try_finish_rename()
 
 	def _try_finish_rename(self):
-		# окно ожидания закрывается только когда прошла секунда и работа завершена
 		if not (self._min_time_passed and self._job_result):
 			return
 
@@ -387,33 +527,36 @@ class EditMfAliasWin(UMainWindow):
 			self.progress_win.deleteLater()
 			self.progress_win = None
 
-		# результат показываем сразу, без дополнительной задержки
 		if not ok:
-			self._show_error()
+			self._show_error(msg)
 			return
 
 		self._show_done()
 
 	def _show_done(self):
 		self.done_win = AllertWin(Lng.done, "regular", "green")
-		self.done_win.confirm_btn.setText(Lng.close)  # если кнопка подтверждения не нужна, убери
-		self.done_win.destroyed.connect(self._on_done_closed)
+		self.done_win.confirm_btn.setText(Lng.close)
+		self.done_win.ok_clicked.connect(self._on_done_closed)
 		self.done_win.center_to_parent(self)
 		self.done_win.show()
 
 	def _on_done_closed(self):
+		# Mf обновляется здесь, в GUI-потоке, после подтверждения
+		mf = next((m for m in Mf.items if m.mf_alias == self.original_alias), None)
+		if mf is not None:
+			mf.mf_alias = self._pending_alias
+			Mf.write_json_data()
+
 		self.original_alias = self._pending_alias
 		self.has_unsaved = False
 		self.saved.emit(self._pending_alias)
 		self.close()
 
-	def _show_error(self):
-		self.allert = AllertWin("Не могу переименовать каталог.", "regular", "red")
+	def _show_error(self, msg: str):
+		self.allert = AllertWin(msg or "Не могу переименовать каталог.", "regular", "red")
 		self.allert.confirm_btn.setText(Lng.close)
 		self.allert.center_to_parent(self)
 		self.allert.show()
-
-	# --- закрытие с проверкой несохранённых изменений ---
 
 	def _try_close(self):
 		if self._busy:
@@ -432,7 +575,7 @@ class EditMfAliasWin(UMainWindow):
 		self.confirm.confirm_btn.setText(Lng.do_not_save)
 		self.confirm.cancel_btn.setText(Lng.keep_editing)
 		self.confirm.ok_clicked.connect(self._on_discard_confirmed)
-		self.discard_win = self.confirm   # держим ссылку, чтобы окно не удалилось
+		self.discard_win = self.confirm
 		self.confirm.center_to_parent(self)
 		self.confirm.show()
 
@@ -481,8 +624,7 @@ class MiuzGroup(ArrowActionWidget):
 class FirstLoadWin(NewMfWin):
 	TEMP_FILE = Static.APP_DATA_DIR / "temp_new_mf.json"
 
-	def __init__(self, mf_path = None):
-		# читаем временные данные до построения виджетов, чтобы передать путь в базовый класс
+	def __init__(self, mf_path=None):
 		saved = self._read_temp()
 		super().__init__(saved.get("mf_path") or mf_path)
 
@@ -491,14 +633,11 @@ class FirstLoadWin(NewMfWin):
 		if saved.get("mf_alias"):
 			self.mf_alias_widget.line_edit.setText(saved["mf_alias"])
 			self.has_unsaved = True
-		
+
 		self.rus_icon = QIcon(str(Static.COLOR_ICONS / "rus_flag.svg"))
 		self.eng_icon = QIcon(str(Static.COLOR_ICONS / "eng_flag.svg"))
 
-		if Lng.CURRENT_LNG_INDEX == 0:
-			icon = self.rus_icon
-		else:
-			icon = self.eng_icon
+		icon = self.rus_icon if Lng.CURRENT_LNG_INDEX == 0 else self.eng_icon
 
 		self.lng_menu = UMenu()
 
@@ -531,7 +670,7 @@ class FirstLoadWin(NewMfWin):
 
 		self.setFixedWidth(500)
 		self.set_fixed_height_wraps()
-		self.setFixedHeight(self.height() + 5) # поправка на кнопку языка в заголовке
+		self.setFixedHeight(self.height() + 5)
 
 	@classmethod
 	def _read_temp(cls) -> dict:
@@ -539,7 +678,6 @@ class FirstLoadWin(NewMfWin):
 			data = json.loads(cls.TEMP_FILE.read_text(encoding="utf-8"))
 		except (OSError, ValueError):
 			data = {}
-		# файл одноразовый: после чтения удаляем, чтобы старые данные не вернулись
 		cls.TEMP_FILE.unlink(missing_ok=True)
 		return data if isinstance(data, dict) else {}
 
@@ -556,7 +694,7 @@ class FirstLoadWin(NewMfWin):
 			print(f"temp_save: не удалось сохранить черновик: {e}")
 
 	def change_lang_cmd(self, index: int):
-		self.temp_save()  # сохраняем черновик до перезапуска
+		self.temp_save()
 		JsonData.lng_index = index
 		JsonData.write_json_data()
 		restart_app()
