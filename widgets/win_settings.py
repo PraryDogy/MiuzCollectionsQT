@@ -33,7 +33,7 @@ from ._base_widgets import (ActiveButton, AllertWin, ArrowActionWidget,
                             TransparentLabel, TransparentWidget, UListWidget,
                             UListWidgetItem, UMainWindow, UMenu, UPushButton,
                             USep, USpinBox, MfAliasWidget)
-from .win_mf_edit import NewMfWin
+from .win_mf_edit import NewMfWin, EditMfAliasWin
 
 
 def restart_app():
@@ -1322,97 +1322,6 @@ class ExportMf(ArrowActionWidget):
 		self.confirm.show()
 
 
-# class MfRenameWin(UMainWindow):
-# 	def __init__(self, mf: Mf):
-# 		super().__init__()
-
-# 		self.mf_alias_widget = MfAliasWidget()
-# 		self.mf_alias_widget.auto_name_clicked.connect(self.autoname_cmd)
-# 		self.mf_alias_widget.changed.connect(self._on_changed)
-# 		self.central_layout.addWidget(self.mf_alias_widget)
-
-# 		self.save_changes_wid = SaveChangesWidget()
-# 		self.save_changes_wid.save_clicked.connect(self.save_changes)
-# 		self.save_changes_wid.cancel_clicked.connect(self._try_close)
-# 		self.save_changes_wid.attention_icon.text_widget.deleteLater()
-# 		self.central_layout.addWidget(self.save_changes_wid)
-
-# 		self.adjustSize()
-
-# 	def _try_close(self):
-# 		# Кнопка «Отмена» и Esc: сначала проверка несохранённых изменений
-# 		if self.has_unsaved:
-# 			self._ask_discard()
-# 			return
-# 		self.close()
-
-# 	def save_changes(self):
-# 		mf_alias = self.mf_alias_widget.validate_and_show_win()
-# 		if not mf_alias:
-# 			return
-
-# 		mf_path = self.mf_path_widget.validate_and_show_win()
-# 		if not mf_path:
-# 			return
-
-# 		def fin():
-# 			mf = Mf(
-# 				mf_alias=mf_alias.replace("\n", " "),
-# 				mf_paths=[mf_path],
-# 				mf_stop_list=[]
-# 			)
-# 			Mf.items.append(mf)
-# 			Mf.write_json_data()
-# 			self.created.emit(mf)
-# 			self.closed.emit()
-# 			self.deleteLater()
-# 			self.after_save()
-
-# 		self.confirm = ConfirmWin(Lng.new_mf_confirm, "blue", "blue")
-# 		self.confirm.ok_clicked.connect(fin)
-# 		self.confirm.center_to_parent(self)
-# 		self.confirm.show()
-
-# 	def _on_changed(self):
-
-# 		if not self.mf_alias_widget.line_edit.text() and self.mf_path_widget.draft_mf_path is not None:
-# 			basename = os.path.basename(self.mf_path_widget.draft_mf_path)
-# 			self.mf_alias_widget.line_edit.setText(basename)
-
-# 		if self.mf_alias_widget.line_edit.text() or self.mf_path_widget.draft_mf_path:
-# 			self.has_unsaved = True
-# 		else:
-# 			self.has_unsaved = False
-
-# 	def autoname_cmd(self):
-# 		if self.mf_path_widget.draft_mf_path:
-# 			base = os.path.basename(self.mf_path_widget.draft_mf_path)
-# 		else:
-# 			base = Lng.catalog
-# 		taken = {mf.mf_alias for mf in Mf.items}
-# 		name = base
-# 		n = 1
-# 		while name in taken:
-# 			name = f"{base} {n}"
-# 			n += 1
-# 		self.mf_alias_widget.set_mf_name(name)
-
-# 	def keyPressEvent(self, a0):
-# 		if a0.key() == Qt.Key.Key_Escape:
-# 			self.close()
-# 		return super().keyPressEvent(a0)
-
-		# btn_wrapper = TransparentWidget()
-		# self.central_layout.addWidget(btn_wrapper)
-		# btn_lay = QHBoxLayout(btn_wrapper)
-		# btn_lay.setContentsMargins(0, 0, 0, 0)
-		# btn_lay.setSpacing(0)
-
-		# btn_lay.addStretch()
-
-
-
-
 class MfSettings(DarkGroupBox):
 	changed = pyqtSignal()
 	mf_removed = pyqtSignal()
@@ -1430,7 +1339,6 @@ class MfSettings(DarkGroupBox):
 		main_lay.setSpacing(10)
 		self.main_lay = main_lay
 
-
 		title_wrapper = TransparentWidget()
 		self.main_lay.addWidget(title_wrapper)
 		title_lay = QHBoxLayout(title_wrapper)
@@ -1444,8 +1352,8 @@ class MfSettings(DarkGroupBox):
 
 		renamer = QSvgWidget(gray("text_edit.svg"))
 		renamer.setFixedSize(17, 17)
-		# renamer = SvgBg(Path(gray("text_edit.svg")), 25, 15)
 		renamer.setCursor(Qt.CursorShape.PointingHandCursor)
+		renamer.mouseReleaseEvent = self.open_edit_mf_alias
 		title_lay.addWidget(renamer)
 
 		title_lay.addStretch(1)
@@ -1473,6 +1381,11 @@ class MfSettings(DarkGroupBox):
 		self.path_widget.changed.connect(self._on_fields_changed)
 
 		self.ensurePolished()
+
+	def open_edit_mf_alias(self, e):
+		self.edit_mf_alias = EditMfAliasWin(self.mf.mf_alias)
+		self.edit_mf_alias.center_to_parent(self.window())
+		self.edit_mf_alias.show()
 
 	def has_changes(self) -> bool:
 		return self.path_widget.draft_mf_path != self._initial_path

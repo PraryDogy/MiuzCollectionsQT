@@ -296,10 +296,9 @@ class EditMfAliasWin(UMainWindow):
 		self._pending_alias = ""
 		self._busy = False
 
-		self.setWindowTitle(Lng.new_catalog)   # при необходимости замени на свой ключ
+		# self.setWindowTitle(Lng.new_catalog)
 		self.set_always_on_top()
 		self.set_close_only()
-		self.setFixedWidth(510)
 
 		group_wrapper = DarkGroupBox()
 		self.central_layout.addWidget(group_wrapper)
@@ -313,7 +312,11 @@ class EditMfAliasWin(UMainWindow):
 		main_title_lay.setContentsMargins(0, 0, 0, 0)
 		main_title_lay.setSpacing(0)
 
-		title = TitleWidget(title=self.windowTitle(), sep=False)
+		title = TitleWidget(
+			title="Новое имя каталога",
+			descr="Придумайте новое имя для каталога изображений. Имя не может совпадать с уже существующими каталогами.",
+			sep=False
+		)
 		title.set_margins(2, 0, 2, 0)
 		main_title_lay.addWidget(title)
 
@@ -330,6 +333,7 @@ class EditMfAliasWin(UMainWindow):
 		self.save_changes_wid.attention_icon.text_widget.deleteLater()
 		self.central_layout.addWidget(self.save_changes_wid)
 
+		self.setFixedWidth(410)
 		self.set_fixed_height_wraps()
 
 	# --- поля ---
