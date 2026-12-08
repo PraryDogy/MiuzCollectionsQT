@@ -396,7 +396,7 @@ class SizesWin(UMainWindow):
 			return
 		self.clean_btn.setEnabled(True)
 
-		self.allert = AllertWin(Lng.done, "regular", "green")
+		self.allert = AllertWin(Lng.done, "blue", "green")
 		self.allert.ok_clicked.connect(self.allert.deleteLater)
 		self.allert.center_to_parent(self)
 		self.allert.show()
@@ -535,7 +535,7 @@ class CatalogOrderWin(UMainWindow):
 		self.order_saved.emit()
 		self.close()
 
-		self.allert = AllertWin(Lng.changes_saved, "regular", "green")
+		self.allert = AllertWin(Lng.changes_saved, "blue", "green")
 		self.allert.ok_clicked.connect(self.allert.deleteLater)
 		self.allert.center_to_parent(self.window())
 		self.allert.show()
@@ -843,7 +843,7 @@ class GeneralSettings(DarkGroupBox):
 		if scaner_changed:
 			self.restart_scaner.emit()
 
-			self.allert = AllertWin(Lng.settings_saved, "regular", "green")
+			self.allert = AllertWin(Lng.settings_saved, "blue", "green")
 			self.allert.center_to_parent(self.window())
 			self.allert.show()
 
@@ -1172,7 +1172,7 @@ class MfStopListWidget(LightHoverGroupBox):
 		self.draft_stop_list = list(stop_list)
 		Mf.write_json_data()
 
-		alert = AllertWin(Lng.stop_list_updated, "regular", "green")
+		alert = AllertWin(Lng.stop_list_updated, "blue", "green")
 		alert.ok_clicked.connect(alert.deleteLater)
 		alert.center_to_parent(self.window())
 		alert.show()
@@ -1268,7 +1268,7 @@ class ExportMf(ArrowActionWidget):
 		self.confirm.show()
 
 	def _show_error(self):
-		self.allert = AllertWin(Lng.error, "regular", "red")
+		self.allert = AllertWin(Lng.error, "blue", "red")
 		self.allert.confirm_btn.setText(Lng.close)
 		self.allert.center_to_parent(self.window())
 		self.allert.show()
@@ -1608,7 +1608,7 @@ class WinSettings(UMainWindow):
 
 		self.allert = AllertWin(
 			Lng.mf_created.format(mf_alias=mf.mf_alias),
-			"regular",
+			"blue",
 			"green"
 		)
 		self.allert.center_to_parent(self)
@@ -1627,7 +1627,7 @@ class WinSettings(UMainWindow):
 
 		self.allert = AllertWin(
 			Lng.catalog_removed.format(mf_alias=mf.mf_alias),
-			"regular",
+			"blue",
 			"green"
 		)
 		self.allert.center_to_parent(self)

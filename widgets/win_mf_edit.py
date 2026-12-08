@@ -85,7 +85,7 @@ class ImportAliasWin(UMainWindow):
 		name = name.replace("\n", " ").strip()
 
 		if Mf.is_alias_taken(name):
-			self.allert = AllertWin(Lng.alias_taken, "regular", "red")
+			self.allert = AllertWin(Lng.alias_taken, "blue", "red")
 			self.allert.confirm_btn.setText(Lng.close)
 			self.allert.center_to_parent(self)
 			self.allert.show()
@@ -297,14 +297,14 @@ class NewMfWin(UMainWindow):
 			self._show_error()
 
 	def _show_error(self):
-		self.allert = AllertWin(Lng.import_error, "regular", "red")
+		self.allert = AllertWin(Lng.import_error, "blue", "red")
 		self.allert.confirm_btn.setText(Lng.close)
 		self.allert.center_to_parent(self)
 		self.allert.show()
 
 	def _show_done(self, mf: Mf):
 		self.imported_mf = mf
-		self.done_win = AllertWin(Lng.done, "regular", "green")
+		self.done_win = AllertWin(Lng.done, "blue", "green")
 		self.done_win.confirm_btn.setText(Lng.close)
 		self.done_win.ok_clicked.connect(self._finish_import)
 		self.done_win.center_to_parent(self)
@@ -335,7 +335,7 @@ class NewMfWin(UMainWindow):
 
 		alias = mf_alias.replace("\n", " ").strip()
 		if Mf.is_alias_taken(alias):
-			self.allert = AllertWin(Lng.alias_taken, "regular", "red")
+			self.allert = AllertWin(Lng.alias_taken, "blue", "red")
 			self.allert.confirm_btn.setText(Lng.close)
 			self.allert.center_to_parent(self)
 			self.allert.show()
@@ -536,7 +536,7 @@ class EditMfAliasWin(UMainWindow):
 		self._show_done()
 
 	def _show_done(self):
-		self.done_win = AllertWin(Lng.done, "regular", "green")
+		self.done_win = AllertWin(Lng.done, "blue", "green")
 		self.done_win.confirm_btn.setText(Lng.close)
 		self.done_win.ok_clicked.connect(self._on_done_closed)
 		self.done_win.center_to_parent(self)
@@ -555,7 +555,7 @@ class EditMfAliasWin(UMainWindow):
 		self.close()
 
 	def _show_error(self, msg: str):
-		self.allert = AllertWin(Lng.rename_error, "regular", "red")
+		self.allert = AllertWin(Lng.rename_error, "blue", "red")
 		self.allert.confirm_btn.setText(Lng.close)
 		self.allert.center_to_parent(self)
 		self.allert.show()
