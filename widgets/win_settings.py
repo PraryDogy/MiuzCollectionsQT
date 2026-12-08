@@ -1345,10 +1345,10 @@ class MfSettings(DarkGroupBox):
 		title_lay.setContentsMargins(2, 0, 2, 0)
 		title_lay.setSpacing(10)
 
-		title_mf = TransparentLabel(mf.mf_alias)
-		title_mf.set_style("regular", "big", "bold")
-		title_mf.set_elide(True, ignore_width=False)
-		title_lay.addWidget(title_mf)
+		self.title_mf = TransparentLabel(mf.mf_alias)
+		self.title_mf.set_style("regular", "big", "bold")
+		self.title_mf.set_elide(True, ignore_width=False)
+		title_lay.addWidget(self.title_mf)
 
 		renamer = QSvgWidget(gray("text_edit.svg"))
 		renamer.setFixedSize(17, 17)
@@ -1384,6 +1384,9 @@ class MfSettings(DarkGroupBox):
 
 	def open_edit_mf_alias(self, e):
 		self.edit_mf_alias = EditMfAliasWin(self.mf.mf_alias)
+		self.edit_mf_alias.saved.connect(
+			lambda text: self.title_mf.setText(text)
+		)
 		self.edit_mf_alias.center_to_parent(self.window())
 		self.edit_mf_alias.show()
 

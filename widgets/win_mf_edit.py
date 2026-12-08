@@ -163,11 +163,12 @@ class NewMfWin(UMainWindow):
 		else:
 			self._show_error()
 
-	def _show_done(self, mf: Mf):
-		self.confirm = ConfirmWin(Lng.done, "blue", "green")
-		self.confirm.ok_clicked.connect(lambda: self._finish_import(mf))
-		self.confirm.center_to_parent(self)
-		self.confirm.show()
+	def _show_done(self):
+		self.done_win = AllertWin(Lng.done, "regular", "green")
+		self.done_win.confirm_btn.setText(Lng.close)
+		self.done_win.closed.connect(self._on_done_closed)
+		self.done_win.center_to_parent(self)
+		self.done_win.show()
 
 	def _finish_import(self, mf: Mf):
 		self.has_unsaved = False  # импорт уже записан, спрашивать о несохранённом не нужно
@@ -264,8 +265,7 @@ class NewMfWin(UMainWindow):
 
 
 class EditMfAliasWin(UMainWindow):
-	closed = pyqtSignal()
-	saved = pyqtSignal(str, str)
+	saved = pyqtSignal(str)
 
 	def __init__(self, mf_alias: str | None = None):
 		super().__init__()
@@ -350,13 +350,6 @@ class EditMfAliasWin(UMainWindow):
 			self.close()
 			return
 
-		# архива ещё нет: просто отдаём выбранное имя наружу
-		if not self.original_alias:
-			self.has_unsaved = False
-			self.saved.emit("", new_alias)
-			self.close()
-			return
-
 		self.confirm = ConfirmWin("Переименовать каталог?", "blue", "blue")
 		self.confirm.ok_clicked.connect(lambda: self._start_rename(new_alias))
 		self.confirm.center_to_parent(self)
@@ -406,16 +399,16 @@ class EditMfAliasWin(UMainWindow):
 		self._show_done()
 
 	def _show_done(self):
-		self.confirm = AllertWin(Lng.done, "regular", "green")
-		self.confirm.ok_clicked.connect(self._finish_rename)
-		self.confirm.center_to_parent(self)
-		self.confirm.show()
+		self.done_win = AllertWin(Lng.done, "regular", "green")
+		self.done_win.confirm_btn.setText(Lng.close)  # если кнопка подтверждения не нужна, убери
+		self.done_win.destroyed.connect(self._on_done_closed)
+		self.done_win.center_to_parent(self)
+		self.done_win.show()
 
-	def _finish_rename(self):
-		old = self.original_alias
+	def _on_done_closed(self):
 		self.original_alias = self._pending_alias
 		self.has_unsaved = False
-		self.saved.emit(old, self._pending_alias)
+		self.saved.emit(self._pending_alias)
 		self.close()
 
 	def _show_error(self):
@@ -460,7 +453,6 @@ class EditMfAliasWin(UMainWindow):
 			self._ask_discard()
 			return
 		super().closeEvent(a0)
-		self.closed.emit()
 		self.deleteLater()
 
 	def mouseReleaseEvent(self, a0):
