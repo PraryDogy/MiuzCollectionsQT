@@ -868,3 +868,7 @@ class Lng:
 		"Ошибка импорта",
 		"Import error",
 	)
+	rename_catalog_confirm = (
+		"Переименовать каталог?",
+		"Rename the catalog?"
+	)

@@ -85,7 +85,7 @@ class ImportAliasWin(UMainWindow):
 		name = name.replace("\n", " ").strip()
 
 		if Mf.is_alias_taken(name):
-			self.allert = AllertWin("Такое имя уже занято.", "regular", "red")
+			self.allert = AllertWin(Lng.alias_taken, "regular", "red")
 			self.allert.confirm_btn.setText(Lng.close)
 			self.allert.center_to_parent(self)
 			self.allert.show()
@@ -333,7 +333,7 @@ class NewMfWin(UMainWindow):
 
 		alias = mf_alias.replace("\n", " ").strip()
 		if Mf.is_alias_taken(alias):
-			self.allert = AllertWin("Такое имя уже занято.", "regular", "red")
+			self.allert = AllertWin(Lng.alias_taken, "regular", "red")
 			self.allert.confirm_btn.setText(Lng.close)
 			self.allert.center_to_parent(self)
 			self.allert.show()
@@ -487,7 +487,7 @@ class EditMfAliasWin(UMainWindow):
 			self.close()
 			return
 
-		self.confirm = ConfirmWin("Переименовать каталог?", "blue", "blue")
+		self.confirm = ConfirmWin(Lng.rename_catalog_confirm, "blue", "blue")
 		self.confirm.ok_clicked.connect(lambda: self._start_rename(new_alias))
 		self.confirm.center_to_parent(self)
 		self.confirm.show()
