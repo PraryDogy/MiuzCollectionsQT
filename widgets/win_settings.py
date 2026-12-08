@@ -1702,9 +1702,18 @@ class WinSettings(UMainWindow):
 		self.current_page = r_wid
 		self.right_lay.insertWidget(0, r_wid)
 
-	def on_mf_renamed(self, text: str):
+	def on_mf_renamed(self, new_alias: str):
+		# Mf уже переименован в MfRenamer, здесь только обновляем UI
+		self.left_menu.blockSignals(True)
 		self._build_left_menu()
-		self.mf_renamed.emit(text)
+		item = self.left_menu.item(self.current_idx)
+		if item is not None:
+			self.left_menu.setCurrentItem(item)
+			item.setSelected(True)
+			self.left_menu.scrollToItem(item)
+		self.left_menu.blockSignals(False)
+
+		self.mf_renamed.emit(new_alias)
 
 	def _on_order_changed(self):
 		# порядок в Mf.items уже записан: перестраиваем меню и сообщаем главному окну
