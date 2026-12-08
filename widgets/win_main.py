@@ -12,10 +12,10 @@ from system.items import DataItem, Filters, Mf, RootProbe
 from system.lang import Lng
 from system.multiprocess import FilesRemover, ProcessWorker, UpdateThumb
 from system.runnable import (NewThumbnailsLoader, SetFav, ThumbScale,
-                             UThreadPool, Utils)
+							 UThreadPool, Utils)
 from system.scaner import (BaseScaner, DirsReady, ForcedScaner,
-                           PathCheckPassed, PathMismatch, ScanerWorker,
-                           ScanProgress, ThumbsAdded, ThumbsRemoved)
+						   PathCheckPassed, PathMismatch, ScanerWorker,
+						   ScanProgress, ThumbsAdded, ThumbsRemoved)
 
 from ._base_widgets import AllertWin, ConfirmWin, DarkGroupBox, UMainWindow
 from .bar_bottom import BarBottom
@@ -282,7 +282,7 @@ class WinMain(UMainWindow):
 
 		if self._has_active_filters():
 			# новый файл мог не пройти фильтр: проверяем полным запросом
-			self.load_st_grid()
+			self._load_grid(keep_view=True)
 			return
 
 		current = Dynamic.current_dir
@@ -291,6 +291,14 @@ class WinMain(UMainWindow):
 			item for item in items
 			if is_in_view(current, frozenset({os.path.dirname(item.rel_path)}), show_sub)
 		]
+		if not visible:
+			return
+
+		# порог: сетка не должна расти сверх лимита, иначе догрузка из БД и offset разойдутся
+		if len(self.grid.url_to_wid) + len(visible) > Static.THUMBS_LOAD_LIMIT:
+			self._load_grid(keep_view=True)
+			return
+
 		self.grid.add_thumbs(visible)
 
 	def on_thumbs_removed(self, data: ThumbsRemoved):
