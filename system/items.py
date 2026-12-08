@@ -155,6 +155,11 @@ class Mf:
 		for d in data:
 			cls.items.append(Mf(**d))
 
+	@classmethod
+	def is_alias_taken(cls, alias: str, exclude: "Mf | None" = None) -> bool:
+		low = alias.strip().lower()
+		return any(m is not exclude and m.mf_alias.lower() == low for m in cls.items)
+
 	def create_abs_path(self, rel_path: str) -> str:
 		return os.path.join(self.mf_path, rel_path.lstrip(os.sep))
 
