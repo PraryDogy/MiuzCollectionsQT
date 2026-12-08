@@ -387,7 +387,6 @@ class EditMfAliasWin(UMainWindow):
 		self._try_finish_rename()
 
 	def _try_finish_rename(self):
-		# результат показываем только когда прошла секунда и работа завершена
 		if not (self._min_time_passed and self._job_result):
 			return
 
@@ -402,6 +401,15 @@ class EditMfAliasWin(UMainWindow):
 			self._show_error(msg)
 			return
 
+		self._show_done()
+
+	def _show_done(self):
+		self.confirm = ConfirmWin(Lng.done, "blue", "green")
+		self.confirm.ok_clicked.connect(self._finish_rename)
+		self.confirm.center_to_parent(self)
+		self.confirm.show()
+
+	def _finish_rename(self):
 		old = self.original_alias
 		self.original_alias = self._pending_alias
 		self.has_unsaved = False
