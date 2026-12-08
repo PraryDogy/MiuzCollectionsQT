@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from pathlib import Path
 from typing import Literal
+from zipfile import ZipFile
 
 import cv2
 import numpy as np
@@ -1462,10 +1463,26 @@ class MfRenamer(URunnable):
                 print(f"rename: откат папки {dst} не удался:", e)
 
 
-# Пример использования:
-#
-# from PyQt6.QtCore import QThreadPool
-#
-# job = URenameMf("старый", "новый")
-# job.signals.finished.connect(lambda ok, msg: print(ok, msg))
-# QThreadPool.globalInstance().start(job)
+class ZipMiuzExtractor(URunnable):
+
+	class Sigs(QObject):
+		error = pyqtSignal()
+		finished = pyqtSignal()
+
+	def __init__(self):
+		super().__init__()
+		self.sigs = self.Sigs()
+
+	def task(self):
+		shutil.rmtree(Static.APP_DATA_DIR, ignore_errors=True)
+		try:
+			Static.APP_DATA_DIR.mkdir(parents=True, exist_ok=True)
+			dest = Path(shutil.copy(Static.MIUZ_ZIP, Static.APP_DATA_DIR))
+			with ZipFile(dest, "r") as zip_ref:
+				zip_ref.extractall(Static.APP_DATA_DIR)
+			dest.unlink(missing_ok=True)
+		except Exception as e:
+			print(f"ZipTask critical error: {e}")
+			self.sigs.error.emit()
+			return
+		self.sigs.finished.emit()

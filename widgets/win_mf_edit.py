@@ -15,7 +15,7 @@ from cfg import JsonData, Static
 from system.icon_cache import gray
 from system.items import Mf
 from system.lang import Lng
-from system.runnable import CatalogImporter, URunnable, UThreadPool
+from system.runnable import CatalogImporter, UThreadPool, ZipMiuzExtractor, MfRenamer
 
 from ._base_widgets import (AllertWin, ArrowActionWidget, ConfirmWin,
                             DarkGroupBox, LightGroupBox, MfAliasWidget,
@@ -279,29 +279,184 @@ class NewMfWin(UMainWindow):
 		return super().keyPressEvent(a0)
 
 
-class ZipTask(URunnable):
+class EditMfAliasWin(UMainWindow):
+	closed = pyqtSignal()
+	# old_alias ("" если архива ещё нет), new_alias
+	saved = pyqtSignal(str, str)
 
-	class Sigs(QObject):
-		error = pyqtSignal()
-		finished = pyqtSignal()
-
-	def __init__(self):
+	def __init__(self, mf_alias: str | None = None):
 		super().__init__()
-		self.sigs = self.Sigs()
+		self.original_alias = (mf_alias or "").strip()
+		self.has_unsaved = False
+		self.discard_win = None
+		self.confirm = None
+		self.allert = None
+		self.progress_win = None
+		self.job = None
+		self._pending_alias = ""
+		self._busy = False
 
-	def task(self):
-		shutil.rmtree(Static.APP_DATA_DIR, ignore_errors=True)
-		try:
-			Static.APP_DATA_DIR.mkdir(parents=True, exist_ok=True)
-			dest = Path(shutil.copy(Static.MIUZ_ZIP, Static.APP_DATA_DIR))
-			with ZipFile(dest, "r") as zip_ref:
-				zip_ref.extractall(Static.APP_DATA_DIR)
-			dest.unlink(missing_ok=True)
-		except Exception as e:
-			print(f"ZipTask critical error: {e}")
-			self.sigs.error.emit()
+		self.setWindowTitle(Lng.new_catalog)   # при необходимости замени на свой ключ
+		self.set_always_on_top()
+		self.set_close_only()
+		self.setFixedWidth(510)
+
+		group_wrapper = DarkGroupBox()
+		self.central_layout.addWidget(group_wrapper)
+		self.group_lay = QVBoxLayout(group_wrapper)
+		self.group_lay.setContentsMargins(5, 5, 5, 5)
+		self.group_lay.setSpacing(10)
+
+		main_title_wrapper = TransparentWidget()
+		self.group_lay.addWidget(main_title_wrapper)
+		main_title_lay = QHBoxLayout(main_title_wrapper)
+		main_title_lay.setContentsMargins(0, 0, 0, 0)
+		main_title_lay.setSpacing(0)
+
+		title = TitleWidget(title=self.windowTitle(), sep=False)
+		title.set_margins(2, 0, 2, 0)
+		main_title_lay.addWidget(title)
+
+		self.mf_alias_widget = MfAliasWidget()
+		self.mf_alias_widget.auto_name_clicked.connect(self.autoname_cmd)
+		self.mf_alias_widget.changed.connect(self._on_changed)
+		if self.original_alias:
+			self.mf_alias_widget.set_mf_name(self.original_alias)
+		self.group_lay.addWidget(self.mf_alias_widget)
+
+		self.save_changes_wid = SaveChangesWidget()
+		self.save_changes_wid.save_clicked.connect(self.save_changes)
+		self.save_changes_wid.cancel_clicked.connect(self._try_close)
+		self.save_changes_wid.attention_icon.text_widget.deleteLater()
+		self.central_layout.addWidget(self.save_changes_wid)
+
+		self.set_fixed_height_wraps()
+
+	# --- поля ---
+
+	def autoname_cmd(self):
+		base = Lng.catalog
+		taken = {mf.mf_alias for mf in Mf.items if mf.mf_alias != self.original_alias}
+		name, n = base, 1
+		while name in taken:
+			name = f"{base} {n}"
+			n += 1
+		self.mf_alias_widget.set_mf_name(name)
+
+	def _on_changed(self):
+		current = self.mf_alias_widget.line_edit.text().strip()
+		self.has_unsaved = current != self.original_alias
+
+	# --- сохранение ---
+
+	def save_changes(self):
+		if self._busy:
 			return
-		self.sigs.finished.emit()
+
+		new_alias = self.mf_alias_widget.validate_and_show_win()
+		if not new_alias:
+			return
+		new_alias = new_alias.replace("\n", " ").strip()
+
+		if new_alias == self.original_alias:
+			self.has_unsaved = False
+			self.close()
+			return
+
+		# архива ещё нет: просто отдаём выбранное имя наружу
+		if not self.original_alias:
+			self.has_unsaved = False
+			self.saved.emit("", new_alias)
+			self.close()
+			return
+
+		self.confirm = ConfirmWin("Переименовать каталог?", "blue", "blue")
+		self.confirm.ok_clicked.connect(lambda: self._start_rename(new_alias))
+		self.confirm.center_to_parent(self)
+		self.confirm.show()
+
+	def _start_rename(self, new_alias: str):
+		self._pending_alias = new_alias
+		self._busy = True
+
+		self.progress_win = ProgressAllertWin("Переименование каталога...", "regular", "blue")
+		self.progress_win.center_to_parent(self)
+		self.progress_win.show()
+
+		self.job = MfRenamer(self.original_alias, new_alias)
+		self.job.signals.finished.connect(self._on_rename_finished)
+		UThreadPool.start(self.job)
+
+	def _on_rename_finished(self, ok: bool, msg: str):
+		self._busy = False
+		if self.progress_win is not None:
+			self.progress_win.deleteLater()
+			self.progress_win = None
+
+		if not ok:
+			self._show_error(msg)
+			return
+
+		old = self.original_alias
+		self.original_alias = self._pending_alias
+		self.has_unsaved = False
+		self.saved.emit(old, self._pending_alias)
+		self.close()
+
+	def _show_error(self, msg: str):
+		self.allert = AllertWin(msg, "regular", "red")
+		self.allert.confirm_btn.setText(Lng.close)
+		self.allert.center_to_parent(self)
+		self.allert.show()
+
+	# --- закрытие с проверкой несохранённых изменений ---
+
+	def _try_close(self):
+		if self._busy:
+			return
+		if self.has_unsaved:
+			self._ask_discard()
+			return
+		self.close()
+
+	def _ask_discard(self):
+		self.confirm = ConfirmWin(
+			text=Lng.unsaved_changes_confirm,
+			confirm_btn="red",
+			icon="yellow"
+		)
+		self.confirm.confirm_btn.setText(Lng.do_not_save)
+		self.confirm.cancel_btn.setText(Lng.keep_editing)
+		self.confirm.ok_clicked.connect(self._on_discard_confirmed)
+		self.discard_win = self.confirm   # держим ссылку, чтобы окно не удалилось
+		self.confirm.center_to_parent(self)
+		self.confirm.show()
+
+	def _on_discard_confirmed(self):
+		self.has_unsaved = False
+		self.close()
+
+	def closeEvent(self, a0):
+		if self._busy:
+			a0.ignore()
+			return
+		if self.has_unsaved:
+			a0.ignore()
+			self._ask_discard()
+			return
+		super().closeEvent(a0)
+		self.closed.emit()
+		self.deleteLater()
+
+	def mouseReleaseEvent(self, a0):
+		self.setFocus()
+		return super().mouseReleaseEvent(a0)
+
+	def keyPressEvent(self, a0):
+		if a0.key() == Qt.Key.Key_Escape:
+			self._try_close()
+			return
+		return super().keyPressEvent(a0)
 
 
 class MiuzGroup(ArrowActionWidget):
@@ -410,7 +565,7 @@ class FirstLoadWin(NewMfWin):
 			JsonData.write_json_data()
 			restart_app()
 
-		self.copy_task = ZipTask()
+		self.copy_task = ZipMiuzExtractor()
 		self.copy_task.sigs.finished.connect(fin)
 		self.hide()
 		UThreadPool.init()
