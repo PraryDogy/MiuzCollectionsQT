@@ -462,7 +462,7 @@ class CatalogOrderWin(UMainWindow):
 		title = TitleWidget(
 			title=Lng.sort,
 			descr=Lng.catalog_sort_descr,
-			title_svg=Static.GRAY_ICONS / "sort 2.svg",
+			title_svg=Static.COLOR_ICONS / "sort_folder.svg",
 			sep=True
 		)
 		title.set_margins(5, 0, 5, 0)
@@ -562,8 +562,7 @@ class NonRebootableSettings(LightGroupBox):
 
 		main_layout.addWidget(USep())
 
-		order_wid = RowArrowWidget(Lng.catalog_sort, Static.GRAY_ICONS / "sort 2.svg")
-		register(order_wid.left_icon, "sort 2.svg")
+		order_wid = RowArrowWidget(Lng.catalog_sort, Static.COLOR_ICONS / "sort_folder.svg")
 		order_wid.clicked.connect(self.show_order_win)
 		main_layout.addWidget(order_wid)
 
