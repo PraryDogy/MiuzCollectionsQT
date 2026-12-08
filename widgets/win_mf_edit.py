@@ -397,6 +397,8 @@ class EditMfAliasWin(UMainWindow):
 			self.progress_win.deleteLater()
 			self.progress_win = None
 
+		ok = False
+
 		if not ok:
 			# окно ошибки появляется через секунду после закрытия окна ожидания
 			QTimer.singleShot(1000, lambda: self._show_error(msg))
