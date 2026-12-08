@@ -1254,7 +1254,6 @@ _THUMB_RE = re.compile(r"^[0-9a-f]{32}\.jpg$")
 
 class MfRenamerSignals(QObject):
     finished = pyqtSignal(bool, str)   # ok, сообщение
-    progress = pyqtSignal(int, int)    # сделано, всего
 
 
 class MfRenamer(URunnable):
@@ -1421,7 +1420,6 @@ class MfRenamer(URunnable):
             for i, (src, dst) in enumerate(plan, 1):
                 os.rename(src, dst)
                 renamed.append((src, dst))
-                self.signals.progress.emit(i, len(plan))
 
             # 3. БД одной транзакцией
             self._write_hashes(new_pairs, self.new_alias)
