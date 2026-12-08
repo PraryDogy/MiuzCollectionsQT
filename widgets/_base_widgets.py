@@ -1036,6 +1036,23 @@ class ConfirmWin(AllertWin):
 		self.central_layout.addWidget(self.cancel_btn)
 
 
+class PleaseWainWin(AllertWin):
+	def __init__(self):
+		super().__init__(
+			text=Lng.please_wait,
+			confirm_btn="blue",
+			icon="blue"
+		)
+		self.confirm_btn.deleteLater()
+
+	def keyPressEvent(self, event):
+		event.ignore()
+
+	def closeEvent(self, event):
+		event.ignore()
+
+
+
 class TitleWidget(TransparentWidget):
 	def __init__(self, title: str, descr: str = None, title_svg: Path | None = None, sep: bool = True):
 		super().__init__()

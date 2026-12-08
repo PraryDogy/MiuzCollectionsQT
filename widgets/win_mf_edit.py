@@ -281,7 +281,6 @@ class NewMfWin(UMainWindow):
 
 class EditMfAliasWin(UMainWindow):
 	closed = pyqtSignal()
-	# old_alias ("" если архива ещё нет), new_alias
 	saved = pyqtSignal(str, str)
 
 	def __init__(self, mf_alias: str | None = None):
