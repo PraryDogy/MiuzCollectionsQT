@@ -317,48 +317,6 @@ class MfScan:
         self.env.queue.put(PathCheckPassed(self.mf.mf_alias, percent))
         return True
 
-    def run(self, force_full: bool) -> None:
-        """Полный цикл: поиск изменений на диске → обновление папок и изображений."""
-        db_dirs = self._load_db_dirs()
-        if force_full:
-            # полный пересказ: все папки помечаются как изменённые
-            db_dirs = [replace(d, mod=PENDING_MOD) for d in db_dirs]
-        elif not self._has_changes(db_dirs):
-            print(self.mf.mf_alias, "not changed")
-            return
-
-        try:
-            finder_dirs = self._load_finder_dirs()
-        except ScanIncomplete:
-            print("scan incomplete, root lost", self.mf.mf_alias)
-            return
-        if not finder_dirs:
-            return
-
-        # корень мог пропасть во время обхода: неполный список не сравниваем
-        if not self.mf.is_root_alive():
-            print("root lost after dirs scan, skip", self.mf.mf_alias)
-            return
-
-        diff = diff_dirs(finder_dirs, db_dirs)
-
-        # удаление: пропавшие папки и папки, ставшие стоп-папками
-        to_clean = diff.removed + diff.newly_stopped
-        if to_clean and self.mf.is_root_alive():
-            self._log_removed_dirs(finder_dirs, to_clean)
-            self._remove_dirs(to_clean)
-
-        # стоп-папки: только mod = StopList.MOD в Dirs, изображения не трогаем
-        if diff.stopped and self.mf.is_root_alive():
-            self._write_dirs(diff.stopped)
-
-        # добавленные и изменённые: сначала папки с PENDING_MOD, затем картинки
-        to_scan = diff.added + diff.changed
-        if to_scan and self.mf.is_root_alive():
-            self._write_dirs([replace(d, mod=PENDING_MOD) for d in to_scan])
-            self.env.queue.put(DirsReady(self.mf.mf_alias))
-            self.sync_images(to_scan)
-
     def sync_images(self, dirs: list[DirItem]) -> None:
         """Сравнивает изображения указанных папок с БД и применяет изменения."""
         try:
@@ -403,40 +361,6 @@ class MfScan:
                 items.append(item)
         return items
 
-    # ---------- быстрая проверка изменений ----------
-
-    def _has_changes(self, db_dirs: list[DirItem]) -> bool:
-        """Быстрая проверка: есть ли вообще изменения. Нужна только как оптимизация."""
-        if not db_dirs:
-            return True
-
-        stop = StopList(self.mf.mf_stop_list)
-        base_path = self.mf.mf_path.strip(os.sep)
-
-        for item in db_dirs:
-            abs_dir_path = os.path.join(os.sep, base_path, item.rel_path.strip(os.sep))
-            if not os.path.exists(abs_dir_path):
-                return True
-
-            if stop.contains(item.rel_path):
-                # стоп-папка: mtime не отслеживаем, но если в БД ещё не стоит MOD,
-                # нужно её перезаписать
-                if item.mod != StopList.MOD:
-                    return True
-                continue
-
-            try:
-                stat = os.stat(abs_dir_path)
-            except Exception as e:
-                print("DirsChangeWatcher error", abs_dir_path, e)
-                continue
-
-            # PENDING_MOD (-1) всегда меньше mtime, поэтому папка считается изменённой
-            if item.mod == StopList.MOD or int(stat.st_mtime) > item.mod:
-                return True
-
-        return False
-
     # ---------- чтение из БД ----------
 
     def _load_db_dirs(self) -> list[DirItem]:
@@ -454,6 +378,152 @@ class MfScan:
                 )
                 for rel_path, mod in conn.execute(q)
             ]
+
+    def run(self, force_full: bool) -> None:
+        """Полный цикл: поиск изменений на диске → обновление папок и изображений."""
+        db_dirs = self._load_db_dirs()
+        if force_full:
+            # полный пересказ: все папки помечаются как изменённые
+            db_dirs = [replace(d, mod=PENDING_MOD) for d in db_dirs]
+        elif not self._has_changes(db_dirs):
+            print(self.mf.mf_alias, "not changed")
+            return
+
+        db_mods = {d.rel_path: d.mod for d in db_dirs}
+
+        try:
+            finder_dirs, unreadable = self._load_finder_dirs(db_mods)
+        except ScanIncomplete:
+            print("scan incomplete, root lost", self.mf.mf_alias)
+            return
+        if not finder_dirs:
+            return
+
+        # корень мог пропасть во время обхода: неполный список не сравниваем
+        if not self.mf.is_root_alive():
+            print("root lost after dirs scan, skip", self.mf.mf_alias)
+            return
+
+        # записи под недоступной папкой не проверяли: их нельзя считать удалёнными
+        def under_unreadable(rel: str) -> bool:
+            return any(rel == u or rel.startswith(u + os.sep) for u in unreadable)
+
+        db_checkable = [d for d in db_dirs if not under_unreadable(d.rel_path)]
+        diff = diff_dirs(finder_dirs, db_checkable)
+
+        # удаление: пропавшие папки и папки, ставшие стоп-папками
+        to_clean = diff.removed + diff.newly_stopped
+        if to_clean and self.mf.is_root_alive():
+            self._log_removed_dirs(finder_dirs, to_clean)
+            self._remove_dirs(to_clean)
+
+        # стоп-папки: только mod = StopList.MOD в Dirs, изображения не трогаем
+        if diff.stopped and self.mf.is_root_alive():
+            self._write_dirs(diff.stopped)
+
+        # добавленные и изменённые: сначала папки с PENDING_MOD, затем картинки
+        to_scan = diff.added + diff.changed
+        if to_scan and self.mf.is_root_alive():
+            self._write_dirs([replace(d, mod=PENDING_MOD) for d in to_scan])
+            self.env.queue.put(DirsReady(self.mf.mf_alias))
+            self.sync_images(to_scan)
+
+    def _has_changes(self, db_dirs: list[DirItem]) -> bool:
+        """
+        Быстрая проверка: есть ли вообще изменения. Нужна только как оптимизация.
+        Битая папка (stat падает) считается неизменной и не провоцирует обход.
+        Удаление считается изменением, только если родитель доступен на чтение.
+        """
+        if not db_dirs:
+            return True
+
+        stop = StopList(self.mf.mf_stop_list)
+        base_path = self.mf.mf_path.strip(os.sep)
+
+        for item in db_dirs:
+            abs_dir_path = os.path.join(os.sep, base_path, item.rel_path.strip(os.sep))
+
+            if stop.contains(item.rel_path):
+                # стоп-папка: mtime не отслеживаем, но если в БД ещё не стоит MOD,
+                # нужно её перезаписать
+                if item.mod != StopList.MOD:
+                    return True
+                continue
+
+            try:
+                stat = os.stat(abs_dir_path)
+            except FileNotFoundError:
+                # родитель доступен на чтение и папки в нём нет: её удалили
+                if os.access(os.path.dirname(abs_dir_path), os.R_OK | os.X_OK):
+                    return True
+                continue          # родитель недоступен: не знаем, не провоцируем обход
+            except OSError:
+                continue          # битая папка: считаем неизменной
+
+            # PENDING_MOD (-1) всегда меньше mtime, поэтому папка считается изменённой
+            if item.mod == StopList.MOD or int(stat.st_mtime) > item.mod:
+                return True
+
+        return False
+
+    def _load_finder_dirs(self, db_mods: dict[str, int]) -> tuple[list[DirItem], set[str]]:
+        """
+        Список папок на диске и набор rel_path недоступных папок.
+        - стоп-папка попадает в список с mod = StopList.MOD, внутрь не заходим;
+        - битая папка, известная БД, попадает в список с её прежним mod,
+          то есть для сравнения считается неизменённой;
+        - подпапки недоступной папки в список не попадают, поэтому их
+          нужно исключать из сравнения (см. run);
+        - если недоступен сам корень, поднимает ScanIncomplete.
+        """
+        root = self.mf.mf_path
+        self.env.queue.put(ScanProgress("search_dirs", self.mf.mf_alias))
+
+        stop = StopList(self.mf.mf_stop_list)
+        dirs: list[DirItem] = []
+        unreadable: set[str] = set()
+        stack = [root]
+
+        def add_unreadable(abs_path: str, rel_path: str) -> None:
+            unreadable.add(rel_path)
+            if rel_path in db_mods:
+                dirs.append(DirItem(abs_path, rel_path, db_mods[rel_path]))
+
+        while stack:
+            path = stack.pop()
+            try:
+                scandir_iterator = os.scandir(path)
+            except OSError:
+                if path == root:
+                    raise ScanIncomplete(root)
+                add_unreadable(path, self.mf.create_rel_path(path))
+                continue
+
+            with scandir_iterator:
+                for entry in scandir_iterator:
+                    rel_path = self.mf.create_rel_path(entry.path)
+                    try:
+                        if not entry.is_dir():
+                            continue
+                        mod = int(entry.stat().st_mtime)
+                    except OSError:
+                        add_unreadable(entry.path, rel_path)
+                        continue
+
+                    if stop.contains(rel_path):
+                        dirs.append(DirItem(entry.path, rel_path, StopList.MOD))
+                        continue
+
+                    stack.append(entry.path)
+                    dirs.append(DirItem(entry.path, rel_path, mod))
+
+        try:
+            stats = os.stat(root)
+        except OSError:
+            raise ScanIncomplete(root)
+        dirs.append(DirItem(root, os.sep, int(stats.st_mtime)))
+
+        return dirs, unreadable
 
     def _load_db_images(self, dirs: list[DirItem]) -> list[ImgItem]:
         """Записи об изображениях из БД для указанных папок. Один запрос на весь Mf."""
@@ -480,60 +550,6 @@ class MfScan:
                     rel_thumb_path=rel_thumb_path,
                 ))
         return result
-
-    # ---------- обход диска ----------
-
-    def _load_finder_dirs(self) -> list[DirItem]:
-        """
-        Список папок на диске:
-        - стоп-папка попадает в список с mod = StopList.MOD, внутрь не заходим;
-        - если недоступен сам корень, поднимает ScanIncomplete.
-        """
-        root = self.mf.mf_path
-        self.env.queue.put(ScanProgress("search_dirs", self.mf.mf_alias))
-
-        stop = StopList(self.mf.mf_stop_list)
-        dirs: list[DirItem] = []
-        stack = [root]
-
-        while stack:
-            path = stack.pop()
-            try:
-                scandir_iterator = os.scandir(path)
-            except OSError:
-                if path == root:
-                    raise ScanIncomplete(root)  # диск пропал, список неполный
-                print(traceback.format_exc())
-                continue
-
-            with scandir_iterator:
-                for entry in scandir_iterator:
-                    try:
-                        if not entry.is_dir():
-                            continue
-                        mod = int(entry.stat().st_mtime)
-                    except OSError as e:
-                        # папка пропала между scandir и stat, либо битая ссылка
-                        # print(traceback.format_exc())
-                        print("mf scan, _load_finder_dirs, entry stat error", e)
-                        continue
-
-                    rel_path = self.mf.create_rel_path(entry.path)
-
-                    if stop.contains(rel_path):
-                        dirs.append(DirItem(entry.path, rel_path, StopList.MOD))
-                        continue
-
-                    stack.append(entry.path)
-                    dirs.append(DirItem(entry.path, rel_path, mod))
-
-        try:
-            stats = os.stat(root)
-        except OSError:
-            raise ScanIncomplete(root)
-        dirs.append(DirItem(root, os.sep, int(stats.st_mtime)))
-
-        return dirs
 
     def _load_finder_images(self, dirs: list[DirItem]) -> list[ImgItem]:
         """
