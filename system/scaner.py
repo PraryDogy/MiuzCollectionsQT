@@ -276,8 +276,8 @@ def _delete_thumb_file(rel_thumb_path: str) -> bool:
         os.remove(abs_thumb_path)
     except FileNotFoundError:
         pass
-    except Exception:
-        print(traceback.format_exc())
+    except Exception as e:
+        print("scaner delete thumb file error", e)
         return False
     try:
         os.rmdir(os.path.dirname(abs_thumb_path))
@@ -373,8 +373,8 @@ class MfScan:
                 continue
             try:
                 mod = int(os.stat(abs_path).st_mtime)
-            except OSError:
-                print(traceback.format_exc())
+            except OSError as e:
+                print("scaner build dir items error", e)
                 continue
             item = DirItem(abs_path=abs_path, rel_path=rel_path, mod=mod)
             if item not in items:
@@ -752,7 +752,6 @@ class MfScan:
             except OSError as e:
                 if not os.path.isdir(root):
                     raise ScanIncomplete(root)
-                # print(traceback.format_exc())
                 print("load finder images, os scandir OSerror", e)
                 continue
 
@@ -763,7 +762,6 @@ class MfScan:
                     try:
                         stat = entry.stat()
                     except OSError:
-                        # print(traceback.format_exc())
                         print("load finder images, os scandir OSerror", e)
                         continue
                     result.append(ImgItem(entry.path, int(stat.st_size), int(stat.st_mtime)))
@@ -1060,8 +1058,8 @@ def _run_mf(
         if mf.old_mf_path is not None and not scan.check_identity():
             return False  # БД не трогаем
         action(scan)
-    except Exception:
-        print(traceback.format_exc())
+    except Exception as e:
+        print("scaner run mf error", e)
     return scan is not None and scan.changed
 
 
