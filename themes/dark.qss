@@ -250,21 +250,6 @@ ActiveButton:pressed {
     border: 1px solid #0a6ce0;
 }
 
-AccentButton {
-    background: #15447f;
-    border: 1px solid #2a5c98;
-    color: #e6eefc;
-}
-
-AccentButton:hover {
-    background: #1b5394;
-    border: 1px solid #3a6fb0;
-}
-
-AccentButton:pressed {
-    background: #0d2c52;
-    border: 1px solid #2a5c98;
-}
 
 RedButton {
     background: #d11f2e;
