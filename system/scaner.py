@@ -512,9 +512,10 @@ class MfScan:
                         if not entry.is_dir():
                             continue
                         mod = int(entry.stat().st_mtime)
-                    except OSError:
+                    except OSError as e:
                         # папка пропала между scandir и stat, либо битая ссылка
-                        print(traceback.format_exc())
+                        # print(traceback.format_exc())
+                        print("mf scan, _load_finder_dirs, entry stat error", e)
                         continue
 
                     rel_path = self.mf.create_rel_path(entry.path)
