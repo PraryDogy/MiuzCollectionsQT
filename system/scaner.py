@@ -404,7 +404,9 @@ class MfScan:
         db_dirs = self._load_db_dirs()
         if force_full or not db_dirs:
             self._run_full(db_dirs, force_full)
+            print(self.mf.mf_alias, "FULL scan, dirs in db:", len(db_dirs))
         else:
+            print(self.mf.mf_alias, "INCREMENTAL scan, dirs in db:", len(db_dirs))
             self._run_incremental(db_dirs)
 
     def _run_full(self, db_dirs: list[DirItem], force_full: bool) -> None:
@@ -1067,7 +1069,7 @@ class BaseScaner:
         """Полный проход: поиск изменений по всему дереву каждого Mf."""
         with _engine() as engine:
             for mf in mf_list:
-                print("scaner started", mf.mf_alias)
+                print("scaner started", mf.mf_alias, "force full:", force_full)
                 changed = _run_mf(mf, engine, queue, lambda scan: scan.run(force_full))
                 if changed:
                     queue.put(MfScanned(mf.mf_alias))
