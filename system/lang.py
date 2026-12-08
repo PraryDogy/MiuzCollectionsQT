@@ -695,6 +695,10 @@ class Lng:
 		"Имя занято",
 		"Name is taken"
 	)
+	alias_taken_long = (
+		'Каталог "{mf_alias}" уже есть. Укажите другое имя для импортируемого каталога.',
+		'The directory "{mf_alias}" already exists. Please specify a different name for the imported directory.',
+	)
 	open_list = (
 		"Открыть список",
 		"Open list"
@@ -871,4 +875,12 @@ class Lng:
 	rename_catalog_confirm = (
 		"Переименовать каталог?",
 		"Rename the catalog?"
+	)
+	new_name_catalog = (
+		"Новое имя каталога",
+		"New directory name",
+	)
+	new_name_catalog_descr = (
+		"Придумайте новое имя для каталога изображений. Имя не может совпадать с уже существующими каталогами.",
+		"Enter a new name for the image directory. The name cannot match existing directories.",
 	)

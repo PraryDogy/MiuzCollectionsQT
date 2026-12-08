@@ -1,4 +1,4 @@
 все не Lng тексты
 ripgrep
 rg -n '(setText|setWindowTitle|setToolTip|setPlaceholderText|setTitle|QLabel|QPushButton|UPushButton|TitleWidget|AllertWin|ConfirmWin|addAction|QAction)\s*\(\s*["\x27]' --type py
-
+rg -n '\b(title|descr|description|text|label|confirm_btn|placeholder)\s*=\s*["\x27]' --type py

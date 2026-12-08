@@ -49,9 +49,9 @@ class ImportAliasWin(UMainWindow):
 		group_lay.setSpacing(10)
 
 		title = TitleWidget(
-			title="Имя уже занято",
-			descr=f"Каталог «{taken_alias}» уже есть. Укажите другое имя для импортируемого каталога.",
-			sep=False,
+			title=Lng.alias_taken,
+			descr=Lng.alias_taken_long.format(mf_alias=taken_alias),
+			sep=False
 		)
 		title.set_margins(2, 0, 2, 0)
 		group_lay.addWidget(title)
@@ -437,7 +437,7 @@ class EditMfAliasWin(UMainWindow):
 		main_title_lay.setSpacing(0)
 
 		title = TitleWidget(
-			title="Новое имя каталога",
+			title=Lng.new_name_catalog,
 			descr="Придумайте новое имя для каталога изображений. Имя не может совпадать с уже существующими каталогами.",
 			sep=False
 		)
