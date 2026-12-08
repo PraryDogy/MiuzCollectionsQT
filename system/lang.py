@@ -882,3 +882,7 @@ class Lng:
 		"Придумайте новое имя для каталога изображений. Имя не может совпадать с уже существующими каталогами.",
 		"Enter a new name for the image directory. The name cannot match existing directories.",
 	)
+	rename_error = (
+		"Не могу переименовать каталог.",
+		"Unable to rename the directory.",
+	)

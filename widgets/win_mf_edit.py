@@ -203,18 +203,6 @@ class NewMfWin(UMainWindow):
 			self.mf_alias_widget.line_edit.setText(basename)
 		self.has_unsaved = self._has_any_data()
 
-	# def _on_changed(self):
-	# 	if not self.mf_alias_widget.line_edit.text() and self.mf_path_widget.draft_mf_path is not None:
-	# 		basename = os.path.basename(self.mf_path_widget.draft_mf_path)
-	# 		self.mf_alias_widget.line_edit.setText(basename)
-
-	# 	self.has_unsaved = bool(
-	# 		self.mf_alias_widget.line_edit.text() or self.mf_path_widget.draft_mf_path
-	# 	)
-
-	# def mf_path_widget_changed(self):
-	# 	self._on_changed()
-
 	# --- импорт: выбор архива, подготовка, имя, слияние ---
 
 	def import_cmd(self):
@@ -452,7 +440,7 @@ class EditMfAliasWin(UMainWindow):
 
 		title = TitleWidget(
 			title=Lng.new_name_catalog,
-			descr="Придумайте новое имя для каталога изображений. Имя не может совпадать с уже существующими каталогами.",
+			descr=Lng.new_name_catalog_descr,
 			sep=False
 		)
 		title.set_margins(2, 0, 2, 0)
@@ -567,7 +555,7 @@ class EditMfAliasWin(UMainWindow):
 		self.close()
 
 	def _show_error(self, msg: str):
-		self.allert = AllertWin(msg or "Не могу переименовать каталог.", "regular", "red")
+		self.allert = AllertWin(Lng.rename_error, "regular", "red")
 		self.allert.confirm_btn.setText(Lng.close)
 		self.allert.center_to_parent(self)
 		self.allert.show()
