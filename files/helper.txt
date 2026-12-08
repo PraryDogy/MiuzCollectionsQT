@@ -1,0 +1,2 @@
+ripgrep
+rg -n '(setText|setWindowTitle|setToolTip|setPlaceholderText|setTitle|QLabel|QPushButton|UPushButton|TitleWidget|AllertWin|ConfirmWin|addAction|QAction)\s*\(\s*["\x27]' --type py

@@ -10,3 +10,4 @@ tifffile==2026.1.28
 watchdog==6.0.0
 imagecodecs==2026.1.14
 ruff==0.17.6
+ripgrep==15.1.0
