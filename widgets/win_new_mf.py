@@ -18,10 +18,10 @@ from system.lang import Lng
 from system.runnable import CatalogImporter, URunnable, UThreadPool
 
 from ._base_widgets import (AllertWin, ArrowActionWidget, ConfirmWin,
-                            DarkGroupBox, LightGroupBox, MfPathWidget,
-                            SaveChangesWidget, TitleWidget, TransparentLabel,
-                            TransparentWidget, ULineEdit, UMainWindow, UMenu,
-                            UPushButton)
+                            DarkGroupBox, LightGroupBox, MfAliasWidget,
+                            MfPathWidget, SaveChangesWidget, TitleWidget,
+                            TransparentLabel, TransparentWidget, ULineEdit,
+                            UMainWindow, UMenu, UPushButton)
 
 
 def restart_app():
@@ -44,125 +44,6 @@ class ProgressAllertWin(AllertWin):
 		if event.key() == Qt.Key.Key_Escape:
 			return
 		super().keyPressEvent(event)
-
-
-class MfAliasWidget(LightGroupBox):
-	changed = pyqtSignal()
-	auto_name_clicked = pyqtSignal()
-
-	VALIDATE_DELAY_MS = 500
-	MINIM = 3
-	MAXIM = 30
-
-	def __init__(self):
-		super().__init__()
-		self.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Maximum)
-
-		self.name_is_valid: bool = False
-
-		v_layout = QVBoxLayout(self)
-		v_layout.setContentsMargins(10, 5, 10, 5)
-		v_layout.setSpacing(5)
-
-		title = TitleWidget(
-			Lng.catalog_name,
-			# Lng.folder_name_full.format(minim=self.MINIM, maxim=self.MAXIM),
-			title_svg=Static.COLOR_ICONS / "info.svg",
-			sep=False
-		)
-		# title.v_lay.setSpacing(5)
-		title.set_margins(0, 0, 0, 0)
-		v_layout.addWidget(title)
-
-
-		autoname_button = UPushButton(Lng.auto_name)
-		autoname_button.setIcon(QIcon(str(gray("wand.svg"))))
-		autoname_button.clicked.connect(self.auto_name_clicked.emit)
-		title.add_title_button(autoname_button)
-
-		v_layout.addSpacing(2)
-
-		self.line_edit = ULineEdit()
-		self.line_edit.setPlaceholderText(Lng.folder_name_full.format(minim=self.MINIM, maxim=self.MAXIM))
-		# self.line_edit.setPlaceholderText(Lng.alias_immutable)
-		self.line_edit.textChanged.connect(self._on_text_changed)
-		v_layout.addWidget(self.line_edit)
-
-		# таймер отложенной проверки: перезапускается при каждом изменении текста
-		self.validate_timer = QTimer(self)
-		self.validate_timer.setSingleShot(True)
-		self.validate_timer.timeout.connect(self._check_and_show)
-
-		checker_wrapper = TransparentWidget()
-		checker_lay = QHBoxLayout(checker_wrapper)
-		checker_lay.setContentsMargins(0, 0, 0, 0)
-		checker_lay.setSpacing(5)
-
-		self.checker_svg = QSvgWidget()
-		self.checker_svg.setFixedSize(13, 13)
-		checker_lay.addWidget(self.checker_svg)
-
-		self.checker_text = TransparentLabel("")
-		self.checker_text.set_elide(True, ignore_width=False)
-		checker_lay.addWidget(self.checker_text)
-		checker_lay.addStretch()
-		v_layout.addWidget(checker_wrapper)
-
-		self._show_state(None)
-
-	# --- Отложенная проверка при вводе ---
-
-	def set_mf_name(self, text: str):
-		self.line_edit.setText(text)
-
-	def _on_text_changed(self, _text: str):
-		self.changed.emit()
-		self.validate_timer.start(self.VALIDATE_DELAY_MS)
-
-	def _check_and_show(self):
-		self._show_state(self._get_error(self.line_edit.text()))
-
-	def _show_state(self, error_text: str | None):
-		text = self.line_edit.text()
-
-		# единая точка обновления флага: читается при сохранении
-		self.name_is_valid = bool(text) and error_text is None
-
-		if not text:
-			self.checker_svg.load(str(Static.COLOR_ICONS / "yellow_warning.svg"))
-			self.checker_text.setText(Lng.enter_alias_warning)
-		elif error_text:
-			self.checker_svg.load(str(Static.COLOR_ICONS / "yellow_warning.svg"))
-			self.checker_text.setText(error_text)
-		else:
-			self.checker_svg.load(str(Static.COLOR_ICONS / "green_checkmark.svg"))
-			self.checker_text.setText(Lng.alias_ok)
-
-	# --- Правила проверки (одно место для ввода и для сохранения) ---
-
-	def _get_error(self, mf_alias: str) -> str | None:
-		if not mf_alias:
-			return Lng.enter_alias_warning
-		if len(mf_alias) < self.MINIM or len(mf_alias) > self.MAXIM:
-			return Lng.string_limit.format(minim=self.MINIM, maxim=self.MAXIM)
-		# if not self.PATTERN.fullmatch(mf_alias):
-			# return Lng.valid_message
-		if any(i.mf_alias.lower() == mf_alias.lower() for i in Mf.items):
-			return Lng.alias_taken
-		return None
-
-	def validate_and_show_win(self):
-		mf_alias = self.line_edit.text()
-		error_text = self._get_error(mf_alias)
-		# при сохранении проверка срабатывает сразу, без ожидания таймера
-		self.validate_timer.stop()
-		self._show_state(error_text)
-		if error_text:
-			self.allert = AllertWin(error_text, "blue", "yellow")
-			self.allert.center_to_parent(self.window())
-			self.allert.show()
-			return None
-		return mf_alias
 
 
 class NewMfWin(UMainWindow):
