@@ -745,10 +745,11 @@ class MfScan:
         for d in dirs:
             try:
                 scandir_iterator = os.scandir(d.abs_path)
-            except OSError:
+            except OSError as e:
                 if not os.path.isdir(root):
                     raise ScanIncomplete(root)
-                print(traceback.format_exc())
+                # print(traceback.format_exc())
+                print("load finder images, os scandir OSerror", e)
                 continue
 
             with scandir_iterator:
@@ -758,7 +759,8 @@ class MfScan:
                     try:
                         stat = entry.stat()
                     except OSError:
-                        print(traceback.format_exc())
+                        # print(traceback.format_exc())
+                        print("load finder images, os scandir OSerror", e)
                         continue
                     result.append(ImgItem(entry.path, int(stat.st_size), int(stat.st_mtime)))
 
