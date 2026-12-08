@@ -511,7 +511,9 @@ class MfScan:
                     try:
                         if not entry.is_dir():
                             continue
+                        mod = int(entry.stat().st_mtime)
                     except OSError:
+                        # папка пропала между scandir и stat, либо битая ссылка
                         print(traceback.format_exc())
                         continue
 
@@ -522,7 +524,6 @@ class MfScan:
                         continue
 
                     stack.append(entry.path)
-                    mod = int(entry.stat().st_mtime)
                     dirs.append(DirItem(entry.path, rel_path, mod))
 
         try:
