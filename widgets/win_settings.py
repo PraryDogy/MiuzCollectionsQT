@@ -1328,6 +1328,7 @@ class MfSettings(DarkGroupBox):
 	repair_done = pyqtSignal(str)   # clean_type: "simple_repair" или "full_repair"
 	restart_scaner = pyqtSignal()   # папка изменена, сканер нужно перезапустить
 	saved = pyqtSignal()            # изменения записаны, WinSettings может закрыться
+	renamed = pyqtSignal(str)
 
 	def __init__(self, mf: Mf):
 		super().__init__()
@@ -1384,9 +1385,8 @@ class MfSettings(DarkGroupBox):
 
 	def open_edit_mf_alias(self, e):
 		self.edit_mf_alias = EditMfAliasWin(self.mf.mf_alias)
-		self.edit_mf_alias.saved.connect(
-			lambda text: self.title_mf.setText(text)
-		)
+		self.edit_mf_alias.saved.connect(self.title_mf.setText)
+		self.edit_mf_alias.saved.connect(self.renamed.emit)
 		self.edit_mf_alias.center_to_parent(self.window())
 		self.edit_mf_alias.show()
 
@@ -1560,6 +1560,7 @@ class WinSettings(UMainWindow):
 	restart_scaner = pyqtSignal()
 	mf_created = pyqtSignal(object)
 	catalogs_reordered = pyqtSignal()   # главному окну: порядок каталогов изменён
+	mf_renamed = pyqtSignal(str)
 	WIDTH = 700
 
 	def __init__(self):
@@ -1694,11 +1695,16 @@ class WinSettings(UMainWindow):
 			r_wid.mf_removed.connect(lambda: self._on_mf_removed(data))
 			r_wid.repair_done.connect(self._on_repair_done)
 			r_wid.restart_scaner.connect(self.restart_scaner.emit)
+			r_wid.renamed.connect(self.on_mf_renamed)
 			r_wid.saved.connect(self._on_page_saved)
 
 		r_wid.changed.connect(self._on_page_changed)
 		self.current_page = r_wid
 		self.right_lay.insertWidget(0, r_wid)
+
+	def on_mf_renamed(self, text: str):
+		self._build_left_menu()
+		self.mf_renamed.emit(text)
 
 	def _on_order_changed(self):
 		# порядок в Mf.items уже записан: перестраиваем меню и сообщаем главному окну
