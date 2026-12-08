@@ -1307,13 +1307,12 @@ class MfSettings(DarkGroupBox):
 		self.title_mf.set_elide(True, ignore_width=False)
 		title_lay.addWidget(self.title_mf)
 
-		renamer = QSvgWidget(gray("text_edit.svg"))
-		renamer.setFixedSize(17, 17)
-		renamer.setCursor(Qt.CursorShape.PointingHandCursor)
-		renamer.mouseReleaseEvent = self.open_edit_mf_alias
-		title_lay.addWidget(renamer)
+		title_lay.addStretch()
 
-		title_lay.addStretch(1)
+		renamer = UPushButton(Lng.rename)
+		renamer.setIcon(QIcon(str(gray("text_edit.svg"))))
+		renamer.clicked.connect(self.open_edit_mf_alias)
+		title_lay.addWidget(renamer)
 
 		self.path_widget = MfPathWidget(mf=self.mf)
 		main_lay.addWidget(self.path_widget)

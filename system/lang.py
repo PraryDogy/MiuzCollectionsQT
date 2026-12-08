@@ -886,3 +886,11 @@ class Lng:
 		"Не могу переименовать каталог.",
 		"Unable to rename the directory.",
 	)
+	rename_catalog = (
+		"Переименовать каталог",
+		"Rename catalog"
+	)
+	rename = (
+		"Переименовать",
+		"Rename"
+	)
