@@ -587,6 +587,7 @@ class WinMain(UMainWindow):
 	def on_mf_renamed(self, text: str):
 		self.bar_top.reload_catalog_menu()
 		self.bar_top.catalog_widget.button.setText(text)
+		self.bar_top.search_wid.setPlaceholderText(f"{Lng.search_in_mf_alias.format(mf_alias=text)}")
 
 	def on_mf_removed(self):
 		"""Каталог удалён: выбираем первый, обновляем меню и перезапускаем сканер."""

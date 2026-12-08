@@ -49,7 +49,7 @@ class SearchWidLineEdit(ULineEdit):
 
 	def update_placeholder(self):
 		self.setPlaceholderText(
-			Lng.search_in.format(mf_alias=Mf.current_mf.mf_alias)
+			Lng.search_in_mf_alias.format(mf_alias=Mf.current_mf.mf_alias)
 		)
 
 	def win_text_search_cmd(self, text: str):

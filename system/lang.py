@@ -130,7 +130,7 @@ class Lng:
 	add = ("Добавить", "Add")
 	add_connection = ("Добавить подключение", "Add connection")
 	search_in_catalog = ("Поиск в каталоге", "Search in catalog")
-	search_in = ("Поиск в \"{mf_alias}\"", "Search in \"{mf_alias}\"")
+	search_in_mf_alias = ("Поиск в \"{mf_alias}\"", "Search in \"{mf_alias}\"")
 	indexing_files = ("Индексация файлов", "Indexing files")
 	indexing = ("Индексация", "Indexing")
 	changed = ("Изменен", "Changed")
