@@ -1,15 +1,12 @@
 import json  # добавь в импорты
 import os
-import shutil
 import sys
 from pathlib import Path
-from zipfile import ZipFile
 
-from PyQt6.QtCore import QObject, QSize, Qt, QTimer, pyqtSignal
+from PyQt6.QtCore import QSize, Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import QAction, QIcon
-from PyQt6.QtSvgWidgets import QSvgWidget
 from PyQt6.QtWidgets import (QApplication, QFileDialog, QHBoxLayout,
-                             QSizePolicy, QVBoxLayout)
+                             QVBoxLayout)
 
 from cfg import JsonData, Static
 from system.icon_cache import gray
@@ -21,8 +18,7 @@ from system.runnable import (CatalogImporter, MfRenamer, UThreadPool,
 from ._base_widgets import (AllertWin, ArrowActionWidget, ConfirmWin,
                             DarkGroupBox, MfAliasWidget, MfPathWidget,
                             PleaseWainWin, SaveChangesWidget, TitleWidget,
-                            TransparentLabel, TransparentWidget, ULineEdit,
-                            UMainWindow, UMenu, UPushButton)
+                            TransparentWidget, UMainWindow, UMenu, UPushButton)
 
 
 def restart_app():

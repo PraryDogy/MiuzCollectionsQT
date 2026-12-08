@@ -32,7 +32,7 @@ from ._base_widgets import (ActiveButton, AllertWin, ArrowActionWidget,
                             SaveChangesWidget, TitleWidget, TransparentFrame,
                             TransparentLabel, TransparentWidget, UListWidget,
                             UListWidgetItem, UMainWindow, UMenu, UPushButton,
-                            USep, USpinBox, MfAliasWidget)
+                            USep, USpinBox)
 from .win_mf_edit import NewMfWin, EditMfAliasWin
 
 

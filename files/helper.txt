@@ -1,2 +1,0 @@
-pip install ruff
-ruff check --select F401 --fix .
