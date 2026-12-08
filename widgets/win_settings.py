@@ -394,7 +394,7 @@ class SizesWin(UMainWindow):
 			return
 		self.clean_btn.setEnabled(True)
 
-		self.allert = AllertWin(Lng.done, "blue", "green")
+		self.allert = AllertWin(Lng.done, "regular", "green")
 		self.allert.ok_clicked.connect(self.allert.deleteLater)
 		self.allert.center_to_parent(self)
 		self.allert.show()
@@ -533,7 +533,7 @@ class CatalogOrderWin(UMainWindow):
 		self.order_saved.emit()
 		self.close()
 
-		self.allert = AllertWin(Lng.changes_saved, "blue", "green")
+		self.allert = AllertWin(Lng.changes_saved, "regular", "green")
 		self.allert.ok_clicked.connect(self.allert.deleteLater)
 		self.allert.center_to_parent(self.window())
 		self.allert.show()
@@ -842,7 +842,7 @@ class GeneralSettings(DarkGroupBox):
 		if scaner_changed:
 			self.restart_scaner.emit()
 
-			self.allert = AllertWin(Lng.settings_saved, "blue", "green")
+			self.allert = AllertWin(Lng.settings_saved, "regular", "green")
 			self.allert.center_to_parent(self.window())
 			self.allert.show()
 
@@ -1171,7 +1171,7 @@ class MfStopListWidget(LightHoverGroupBox):
 		self.draft_stop_list = list(stop_list)
 		Mf.write_json_data()
 
-		alert = AllertWin(Lng.stop_list_updated, "blue", "green")
+		alert = AllertWin(Lng.stop_list_updated, "regular", "green")
 		alert.ok_clicked.connect(alert.deleteLater)
 		alert.center_to_parent(self.window())
 		alert.show()
@@ -1301,7 +1301,7 @@ class ExportMf(ArrowActionWidget):
 		subprocess.Popen(["open", "-R",  str(zip_path)])
 
 	def _on_export_finished(self, zip_path: Path):
-		self.confirm = ConfirmWin(Lng.done, "blue", "green")
+		self.confirm = ConfirmWin(Lng.done, "regular", "green")
 		self.confirm.confirm_btn.setText(Lng.reveal_in_finder)
 		self.confirm.cancel_btn.setText(Lng.close)
 		self.confirm.ok_clicked.connect(lambda: self.reveal_zip(zip_path))
@@ -1673,7 +1673,7 @@ class WinSettings(UMainWindow):
 
 		self.allert = AllertWin(
 			Lng.catalog_removed.format(mf_alias=mf.mf_alias),
-			"blue",
+			"regular",
 			"green"
 		)
 		self.allert.center_to_parent(self)
