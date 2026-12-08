@@ -138,6 +138,7 @@ class Thumb(TransparentFrame):
 
 	def __init__(self, data_item: DataItem):
 		super().__init__()
+		self.setCursor(Qt.CursorShape.PointingHandCursor)
 		self.row, self.col, self.idx = 0, 0, 0   # idx — линейный индекс в сетке
 		self.data_item = data_item
 		if self.data_item.fav:
@@ -306,78 +307,6 @@ class SquareThumb(Thumb):
 	def _update_caption(self):
 		# Подписи нет, обновлять нечего
 		pass
-
-
-# class UpBtnLabel(TransparentLabel):
-# 	def __init__(self):
-# 		super().__init__()
-# 		self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
-# 		self.setFixedSize(36, 36)
-
-
-# class UpBtn(TransparentWidget):
-# 	scroll_to_top = pyqtSignal()
-
-# 	def __init__(self, parent: TransparentWidget | None = None):
-# 		super().__init__(parent)
-# 		self.setCursor(Qt.CursorShape.PointingHandCursor)
-# 		self.setFixedSize(36, 36)
-
-# 		# 1. Отдельный класс подложки
-# 		self.label = UpBtnLabel()
-
-# 		# 2. Фиксированная SVG-иконка
-# 		self.svg_widget = QSvgWidget(str(gray("arrow_up.svg")), self)
-# 		self.svg_widget.setFixedSize(20, 20)
-# 		self.svg_widget.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
-
-# 		register(self.svg_widget, "arrow_up.svg")
-
-# 		# 3. Наслоение через сетку
-# 		layout = QGridLayout(self)
-# 		layout.setContentsMargins(0, 0, 0, 0)
-# 		layout.setSpacing(0)
-# 		layout.addWidget(self.label, 0, 0)
-# 		layout.addWidget(self.svg_widget, 0, 0, Qt.AlignmentFlag.AlignCenter)
-
-# 		# Гарантируем, что подложка всегда строго под SVG
-# 		self.label.stackUnder(self.svg_widget)
-
-# 	def mouseReleaseEvent(self, ev: QMouseEvent | None) -> None:
-# 		if ev and ev.button() == Qt.MouseButton.LeftButton:
-# 			if self.rect().contains(ev.pos()):
-# 				self.scroll_to_top.emit()
-# 		super().mouseReleaseEvent(ev)
-
-
-class UpBtn(QSvgWidget):
-	scroll_to_top = pyqtSignal()
-
-	def __init__(self, parent):
-		super().__init__(str(Static.COLOR_ICONS / "arrow_up.svg"), parent)
-		self.setCursor(Qt.CursorShape.PointingHandCursor)
-
-	def mouseReleaseEvent(self, event):
-		if event.button() == Qt.MouseButton.LeftButton:
-			self.scroll_to_top.emit()
-		return super().mouseReleaseEvent(event)
-
-
-class UpBtn(TransparentLabel):
-	scroll_to_top = pyqtSignal()
-
-	def __init__(self, parent):
-		super().__init__("", parent)
-		qimage = QImage(str(Static.GRAY_ICONS / "arrow_up.svg"))
-		qimage_scaled = Utils.scale_qimage_dpr(qimage, 50)
-		self.setPixmap(QPixmap.fromImage(qimage_scaled))
-		self.setCursor(Qt.CursorShape.PointingHandCursor)
-
-	def mouseReleaseEvent(self, event):
-		if event.button() == Qt.MouseButton.LeftButton:
-			self.scroll_to_top.emit()
-		return super().mouseReleaseEvent(event)
-
 
 
 class UpBtn(TransparentFrame):
