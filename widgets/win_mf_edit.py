@@ -365,17 +365,35 @@ class EditMfAliasWin(UMainWindow):
 	def _start_rename(self, new_alias: str):
 		self._pending_alias = new_alias
 		self._busy = True
+		self._min_time_passed = False
+		self._job_result = None
 
 		self.progress_win = PleaseWainWin("Переименование каталога...", "regular", "blue")
 		self.progress_win.center_to_parent(self)
 		self.progress_win.show()
 
+		QTimer.singleShot(1000, self._on_min_time_passed)
+
 		self.job = MfRenamer(self.original_alias, new_alias)
 		self.job.signals.finished.connect(self._on_rename_finished)
 		UThreadPool.start(self.job)
 
+	def _on_min_time_passed(self):
+		self._min_time_passed = True
+		self._try_finish_rename()
+
 	def _on_rename_finished(self, ok: bool, msg: str):
+		self._job_result = (ok, msg)
+		self._try_finish_rename()
+
+	def _try_finish_rename(self):
+		# результат показываем только когда прошла секунда и работа завершена
+		if not (self._min_time_passed and self._job_result):
+			return
+
+		ok, msg = self._job_result
 		self._busy = False
+
 		if self.progress_win is not None:
 			self.progress_win.deleteLater()
 			self.progress_win = None
