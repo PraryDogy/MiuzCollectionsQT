@@ -60,8 +60,8 @@ class Lng:
 	open_default = ("Открыть по умолчанию", "Open by default")
 	open_in = ("Открыть в приложении", "Open in application")
 	alias_immutable = (
-		"Имя (нельзя изменить после сохранения)",
-		"Name (cannot be changed after saving)"
+		"Имя каталога",
+		"Catalog name"
 	)
 	save = ("Сохранить", "Save")
 	save_changes_text = ("Сохранить изменения", "Save changes")
@@ -688,8 +688,8 @@ class Lng:
 		"Do not save",  # en
 	)
 	alias_ok = (
-		"Имя свободно. Нельзя изменить после сохранения.",
-		"Name is free"
+		"Имя свободно.",
+		"Name is free."
 	)
 	alias_taken = (
 		"Имя занято",
@@ -771,9 +771,7 @@ class Lng:
 		"Click to find a catalog", 
 	)
 	new_mf_confirm = (
-		"Проверьте данные каталога. Имя нельзя будет изменить после сохранения. "
 		"Создание каталога может занять время: все изображения будут проиндексированы.",
-		"Check the catalog details. The name cannot be changed after saving. "
 		"Creating the catalog may take a while: all images will be indexed."
 	)
 	remove_catalog_failed = (
