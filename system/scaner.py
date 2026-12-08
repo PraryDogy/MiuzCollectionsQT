@@ -286,6 +286,26 @@ def _delete_thumb_file(rel_thumb_path: str) -> bool:
     return True
 
 
+def _is_under(path: str, rel: str) -> bool:
+    """True, если path совпадает с rel или лежит в его поддереве."""
+    return path == rel or path.startswith(rel.rstrip(os.sep) + os.sep)
+
+
+def _under_unreadable(rel: str, unreadable: set[str]) -> bool:
+    """True, если rel лежит внутри недоступной папки. Сама недоступная папка не считается."""
+    return any(rel != u and _is_under(rel, u) for u in unreadable)
+
+
+def _children_index(db_map: dict[str, "DirItem"]) -> dict[str, list[str]]:
+    """Прямые дети каждой папки из Dirs: {rel родителя: [rel детей]}."""
+    index: dict[str, list[str]] = {}
+    for rel in db_map:
+        if rel == os.sep:
+            continue
+        index.setdefault(os.path.dirname(rel) or os.sep, []).append(rel)
+    return index
+
+
 # ==========================================
 # Один проход сканирования по одному Mf
 # ==========================================
@@ -380,48 +400,208 @@ class MfScan:
             ]
 
     def run(self, force_full: bool) -> None:
-        """Полный цикл: поиск изменений на диске → обновление папок и изображений."""
+        """Точка входа прохода. Полный обход только для первого прохода, пустого Dirs или force_full."""
         db_dirs = self._load_db_dirs()
-        if force_full:
-            # полный пересказ: все папки помечаются как изменённые
-            db_dirs = [replace(d, mod=PENDING_MOD) for d in db_dirs]
-        elif not self._has_changes(db_dirs):
-            print(self.mf.mf_alias, "not changed")
-            return
+        if force_full or not db_dirs:
+            self._run_full(db_dirs, force_full)
+        else:
+            self._run_incremental(db_dirs)
 
+    def _run_full(self, db_dirs: list[DirItem], force_full: bool) -> None:
+        """Полный обход дерева. Используется редко: первый проход, пустой Dirs, force_full."""
         db_mods = {d.rel_path: d.mod for d in db_dirs}
+        db_cmp = [replace(d, mod=PENDING_MOD) for d in db_dirs] if force_full else db_dirs
 
         try:
             finder_dirs, unreadable = self._load_finder_dirs(db_mods)
         except ScanIncomplete:
             print("scan incomplete, root lost", self.mf.mf_alias)
             return
-        if not finder_dirs:
-            return
-
-        # корень мог пропасть во время обхода: неполный список не сравниваем
-        if not self.mf.is_root_alive():
-            print("root lost after dirs scan, skip", self.mf.mf_alias)
+        if not finder_dirs or not self.mf.is_root_alive():
             return
 
         # записи под недоступной папкой не проверяли: их нельзя считать удалёнными
-        def under_unreadable(rel: str) -> bool:
-            return any(rel == u or rel.startswith(u + os.sep) for u in unreadable)
-
-        db_checkable = [d for d in db_dirs if not under_unreadable(d.rel_path)]
+        db_checkable = [d for d in db_cmp if not _under_unreadable(d.rel_path, unreadable)]
         diff = diff_dirs(finder_dirs, db_checkable)
+        self._apply_diff(diff, finder_dirs)
 
-        # удаление: пропавшие папки и папки, ставшие стоп-папками
+    def _run_incremental(self, db_dirs: list[DirItem]) -> None:
+        """
+        Инкрементальный проход: обходим только изменившиеся папки и новые поддеревья.
+        mtime папки меняется при добавлении, удалении или переименовании её прямых детей,
+        поэтому структурные изменения ловятся на родителе без обхода всего дерева.
+        """
+        changed_db, gone_db = self._probe_db_dirs(db_dirs)
+        if not changed_db and not gone_db:
+            print(self.mf.mf_alias, "not changed")
+            return
+
+        stop = StopList(self.mf.mf_stop_list)
+        db_map = {d.rel_path: d for d in db_dirs}
+        children = _children_index(db_map)
+
+        removed: dict[str, DirItem] = {}
+        added: dict[str, DirItem] = {}
+        changed: dict[str, DirItem] = {}
+        stopped: dict[str, DirItem] = {}
+
+        def drop_subtree(rel: str) -> None:
+            for p, rec in db_map.items():
+                if _is_under(p, rel):
+                    removed[p] = rec
+
+        # 1. пропавшие папки: вместе с их поддеревом
+        for d in gone_db:
+            drop_subtree(d.rel_path)
+
+        # 2. изменившиеся папки
+        for d in changed_db:
+            if d.rel_path in removed:
+                continue
+            if stop.contains(d.rel_path):
+                # стала стоп-папкой: чистим её содержимое, сама остаётся с MOD
+                drop_subtree(d.rel_path)
+                stopped[d.rel_path] = DirItem(d.abs_path, d.rel_path, StopList.MOD)
+                continue
+            changed[d.rel_path] = d
+            self._inspect_children(d, stop, db_map, children, added, stopped, removed)
+
+        # изменения внутри удалённых поддеревьев не имеют смысла
+        for bucket in (changed, added):
+            for rel in [r for r in bucket if r in removed]:
+                del bucket[rel]
+
+        diff = DirsDiff(
+            removed=list(removed.values()),
+            added=list(added.values()),
+            changed=list(changed.values()),
+            stopped=list(stopped.values()),
+            newly_stopped=[],  # уже учтены в removed
+        )
+        scanned = diff.added + diff.changed + diff.stopped
+        self._apply_diff(diff, scanned)
+
+    def _probe_db_dirs(self, db_dirs: list[DirItem]) -> tuple[list[DirItem], list[DirItem]]:
+        """
+        Проверяет только записи Dirs, один stat на папку.
+        Возвращает (изменились, пропали). Битая папка не возвращается ни в один список:
+        она остаётся как есть и не провоцирует обход.
+        """
+        stop = StopList(self.mf.mf_stop_list)
+        changed: list[DirItem] = []
+        gone: list[DirItem] = []
+
+        for item in db_dirs:
+            if stop.contains(item.rel_path):
+                if item.mod != StopList.MOD:
+                    changed.append(item)  # стала стоп-папкой
+                continue
+
+            try:
+                st = os.stat(item.abs_path)
+            except FileNotFoundError:
+                # пропала, только если родитель читается; корень никогда не считаем пропавшим
+                if item.rel_path != os.sep and os.access(
+                    os.path.dirname(item.abs_path), os.R_OK | os.X_OK
+                ):
+                    gone.append(item)
+                continue
+            except OSError:
+                continue  # битая: не трогаем
+
+            real = int(st.st_mtime)
+            # != вместо >: ловит и откат mtime (восстановление из бэкапа)
+            if item.mod == StopList.MOD or real != item.mod:
+                changed.append(replace(item, mod=real))
+
+        return changed, gone
+
+    def _inspect_children(
+        self,
+        parent: DirItem,
+        stop: StopList,
+        db_map: dict[str, DirItem],
+        children: dict[str, list[str]],
+        added: dict[str, DirItem],
+        stopped: dict[str, DirItem],
+        removed: dict[str, DirItem],
+    ) -> None:
+        """Смотрит прямых детей изменившейся папки: новые уходят в added, пропавшие в removed."""
+        try:
+            it = os.scandir(parent.abs_path)
+        except OSError:
+            # папка недоступна: не знаем её детей, ничего не удаляем
+            print("папка недоступна, дети не проверяются:", parent.abs_path)
+            return
+
+        seen: set[str] = set()
+        with it:
+            for entry in it:
+                rel = self.mf.create_rel_path(entry.path)
+                seen.add(rel)
+                if rel in db_map:
+                    continue  # известная папка: её проверит _probe_db_dirs
+                try:
+                    if not entry.is_dir():
+                        continue
+                    mod = int(entry.stat().st_mtime)
+                except OSError:
+                    continue
+                if stop.contains(rel):
+                    stopped[rel] = DirItem(entry.path, rel, StopList.MOD)
+                    continue
+                added[rel] = DirItem(entry.path, rel, mod)
+                self._walk_new(entry.path, stop, added, stopped)
+
+        # известные дети, которых нет на диске: удалены вместе с поддеревом
+        for child in children.get(parent.rel_path, []):
+            if child in seen:
+                continue
+            for p, rec in db_map.items():
+                if _is_under(p, child):
+                    removed[p] = rec
+
+    def _walk_new(
+        self,
+        abs_root: str,
+        stop: StopList,
+        added: dict[str, DirItem],
+        stopped: dict[str, DirItem],
+    ) -> None:
+        """Обходит поддерево новой папки (сам корень вызывающий добавляет сам)."""
+        stack = [abs_root]
+        while stack:
+            path = stack.pop()
+            try:
+                it = os.scandir(path)
+            except OSError:
+                print("новая папка недоступна:", path)
+                continue
+            with it:
+                for entry in it:
+                    rel = self.mf.create_rel_path(entry.path)
+                    try:
+                        if not entry.is_dir():
+                            continue
+                        mod = int(entry.stat().st_mtime)
+                    except OSError:
+                        continue
+                    if stop.contains(rel):
+                        stopped[rel] = DirItem(entry.path, rel, StopList.MOD)
+                        continue
+                    added[rel] = DirItem(entry.path, rel, mod)
+                    stack.append(entry.path)
+
+    def _apply_diff(self, diff: DirsDiff, scanned: list[DirItem]) -> None:
+        """Общий порядок применения: удаление, стоп-папки, затем сканирование изображений."""
         to_clean = diff.removed + diff.newly_stopped
         if to_clean and self.mf.is_root_alive():
-            self._log_removed_dirs(finder_dirs, to_clean)
+            self._log_removed_dirs(scanned, to_clean)
             self._remove_dirs(to_clean)
 
-        # стоп-папки: только mod = StopList.MOD в Dirs, изображения не трогаем
         if diff.stopped and self.mf.is_root_alive():
             self._write_dirs(diff.stopped)
 
-        # добавленные и изменённые: сначала папки с PENDING_MOD, затем картинки
         to_scan = diff.added + diff.changed
         if to_scan and self.mf.is_root_alive():
             self._write_dirs([replace(d, mod=PENDING_MOD) for d in to_scan])
