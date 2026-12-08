@@ -15,11 +15,12 @@ from cfg import JsonData, Static
 from system.icon_cache import gray
 from system.items import Mf
 from system.lang import Lng
-from system.runnable import CatalogImporter, UThreadPool, ZipMiuzExtractor, MfRenamer
+from system.runnable import (CatalogImporter, MfRenamer, UThreadPool,
+                             ZipMiuzExtractor)
 
 from ._base_widgets import (AllertWin, ArrowActionWidget, ConfirmWin,
-                            DarkGroupBox, LightGroupBox, MfAliasWidget,
-                            MfPathWidget, SaveChangesWidget, TitleWidget,
+                            DarkGroupBox, MfAliasWidget, MfPathWidget,
+                            PleaseWainWin, SaveChangesWidget, TitleWidget,
                             TransparentLabel, TransparentWidget, ULineEdit,
                             UMainWindow, UMenu, UPushButton)
 
@@ -27,23 +28,6 @@ from ._base_widgets import (AllertWin, ArrowActionWidget, ConfirmWin,
 def restart_app():
 	os.execl(sys.executable, sys.executable, *sys.argv)
 	QApplication.exit(0)
-
-
-class ProgressAllertWin(AllertWin):
-	"""Информационное окно без кнопок: закрывается программно по завершении работы."""
-
-	def closeEvent(self, event):
-		event.ignore()
-
-	def _add_buttons(self):
-		# кнопку не добавляем: окно закроется само
-		pass
-
-	def keyPressEvent(self, event):
-		# Esc не закрывает окно во время работы, отмена не предусмотрена
-		if event.key() == Qt.Key.Key_Escape:
-			return
-		super().keyPressEvent(event)
 
 
 class NewMfWin(UMainWindow):
@@ -134,7 +118,7 @@ class NewMfWin(UMainWindow):
 		if not zip_path:
 			return
 
-		self.progress_win = ProgressAllertWin(Lng.import_progress, "regular", "blue")
+		self.progress_win = PleaseWainWin(Lng.import_progress, "regular", "blue")
 		self.progress_win.center_to_parent(self)
 		self.progress_win.show()
 
@@ -382,7 +366,7 @@ class EditMfAliasWin(UMainWindow):
 		self._pending_alias = new_alias
 		self._busy = True
 
-		self.progress_win = ProgressAllertWin("Переименование каталога...", "regular", "blue")
+		self.progress_win = PleaseWainWin("Переименование каталога...", "regular", "blue")
 		self.progress_win.center_to_parent(self)
 		self.progress_win.show()
 

@@ -1037,19 +1037,18 @@ class ConfirmWin(AllertWin):
 
 
 class PleaseWainWin(AllertWin):
-	def __init__(self):
-		super().__init__(
-			text=Lng.please_wait,
-			confirm_btn="blue",
-			icon="blue"
-		)
-		self.confirm_btn.deleteLater()
-
-	def keyPressEvent(self, event):
-		event.ignore()
-
 	def closeEvent(self, event):
 		event.ignore()
+
+	def _add_buttons(self):
+		# кнопку не добавляем: окно закроется само
+		pass
+
+	def keyPressEvent(self, event):
+		# Esc не закрывает окно во время работы, отмена не предусмотрена
+		if event.key() == Qt.Key.Key_Escape:
+			return
+		super().keyPressEvent(event)
 
 
 
