@@ -972,7 +972,7 @@ class AllertWin(UMainWindow):
 		self.show_titlebar_sep()
 
 		if icon == "green":
-			tit = Static.APP_NAME
+			tit = Lng.done
 		else:
 			tit = Lng.attention
 		self.setWindowTitle(tit)

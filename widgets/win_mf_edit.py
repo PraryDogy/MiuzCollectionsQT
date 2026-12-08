@@ -150,11 +150,11 @@ class NewMfWin(UMainWindow):
 
 		self.mf_alias_widget = MfAliasWidget()
 		self.mf_alias_widget.auto_name_clicked.connect(self.autoname_cmd)
-		self.mf_alias_widget.changed.connect(self._on_changed)
+		self.mf_alias_widget.changed.connect(self._on_alias_changed)
 		self.group_lay.addWidget(self.mf_alias_widget)
 
 		self.mf_path_widget = MfPathWidget(mf=None)
-		self.mf_path_widget.changed.connect(self.mf_path_widget_changed)
+		self.mf_path_widget.changed.connect(self._on_path_changed)
 		self.group_lay.addWidget(self.mf_path_widget)
 
 		self.save_changes_wid = SaveChangesWidget()
@@ -189,17 +189,31 @@ class NewMfWin(UMainWindow):
 			n += 1
 		self.mf_alias_widget.set_mf_name(name)
 
-	def _on_changed(self):
-		if not self.mf_alias_widget.line_edit.text() and self.mf_path_widget.draft_mf_path is not None:
+	def _has_any_data(self) -> bool:
+		return bool(self.mf_alias_widget.line_edit.text() or self.mf_path_widget.draft_mf_path)
+
+	def _on_alias_changed(self):
+		# имя меняет только пользователь: ничего не подставляем, только обновляем флаг
+		self.has_unsaved = self._has_any_data()
+
+	def _on_path_changed(self):
+		# подставляем имя папки только если путь выбран, а поле имени пустое
+		if not self.mf_alias_widget.line_edit.text() and self.mf_path_widget.draft_mf_path:
 			basename = os.path.basename(self.mf_path_widget.draft_mf_path)
 			self.mf_alias_widget.line_edit.setText(basename)
+		self.has_unsaved = self._has_any_data()
 
-		self.has_unsaved = bool(
-			self.mf_alias_widget.line_edit.text() or self.mf_path_widget.draft_mf_path
-		)
+	# def _on_changed(self):
+	# 	if not self.mf_alias_widget.line_edit.text() and self.mf_path_widget.draft_mf_path is not None:
+	# 		basename = os.path.basename(self.mf_path_widget.draft_mf_path)
+	# 		self.mf_alias_widget.line_edit.setText(basename)
 
-	def mf_path_widget_changed(self):
-		self._on_changed()
+	# 	self.has_unsaved = bool(
+	# 		self.mf_alias_widget.line_edit.text() or self.mf_path_widget.draft_mf_path
+	# 	)
+
+	# def mf_path_widget_changed(self):
+	# 	self._on_changed()
 
 	# --- импорт: выбор архива, подготовка, имя, слияние ---
 
@@ -498,7 +512,7 @@ class EditMfAliasWin(UMainWindow):
 		self._min_time_passed = False
 		self._job_result = None
 
-		self.progress_win = PleaseWainWin("Переименование каталога...", "regular", "blue")
+		self.progress_win = PleaseWainWin(Lng.please_wait, "regular", "blue")
 		self.progress_win.center_to_parent(self)
 		self.progress_win.show()
 

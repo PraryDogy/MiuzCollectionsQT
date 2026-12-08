@@ -606,7 +606,7 @@ class WinMain(UMainWindow):
 		if show_alert:
 			self.allert = AllertWin(
 				text=Lng.mf_created.format(mf_alias=mf.mf_alias),
-				confirm_btn="blue",
+				confirm_btn="regular",
 				icon="green",
 			)
 			self.allert.center_to_parent(self)

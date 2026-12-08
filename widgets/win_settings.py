@@ -1654,7 +1654,7 @@ class WinSettings(UMainWindow):
 
 		self.allert = AllertWin(
 			Lng.mf_created.format(mf_alias=mf.mf_alias),
-			"blue",
+			"regular",
 			"green"
 		)
 		self.allert.center_to_parent(self)
