@@ -367,7 +367,7 @@ USpinBox::up-arrow {
 USpinBox::down-arrow {
     width: 9px;
     height: 9px;
-    image: url("./icons/gray/arrow_down_menu.svg");
+    image: url("./icons/gray/arrow_down.svg");
 }
 
 SearchWidLineEdit {
