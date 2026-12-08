@@ -398,8 +398,6 @@ class EditMfAliasWin(UMainWindow):
 			self.progress_win.deleteLater()
 			self.progress_win = None
 
-		ok = False
-
 		# результат показываем сразу, без дополнительной задержки
 		if not ok:
 			self._show_error()
