@@ -433,6 +433,7 @@ class MfScan:
         mtime папки меняется при добавлении, удалении или переименовании её прямых детей,
         поэтому структурные изменения ловятся на родителе без обхода всего дерева.
         """
+        self.env.queue.put(ScanProgress("search_dirs", self.mf.mf_alias))
         changed_db, gone_db = self._probe_db_dirs(db_dirs)
         if not changed_db and not gone_db:
             print(self.mf.mf_alias, "not changed")
@@ -529,6 +530,9 @@ class MfScan:
         removed: dict[str, DirItem],
     ) -> None:
         """Смотрит прямых детей изменившейся папки: новые уходят в added, пропавшие в removed."""
+
+        self.env.queue.put(ScanProgress("search_dirs", self.mf.mf_alias, dir_path=parent.abs_path))
+
         try:
             it = os.scandir(parent.abs_path)
         except OSError:
