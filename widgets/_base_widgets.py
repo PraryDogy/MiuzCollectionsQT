@@ -963,6 +963,9 @@ class AllertWin(UMainWindow):
 		icon: Literal["red", "blue", "yellow", "green"],
 	):
 		super().__init__()
+		self._confirmed = False      # нажата ли кнопка подтверждения
+		self._result_sent = False    # защита от двойной отправки результата
+
 		self.setFixedWidth(self.WIDTH)
 		self.set_always_on_top()
 		self.set_close_only()
@@ -1013,11 +1016,21 @@ class AllertWin(UMainWindow):
 		self.central_layout.addWidget(self.confirm_btn)
 
 	def on_confirm(self):
-		self.ok_clicked.emit()
-		self.deleteLater()
+		self._confirmed = True
+		self.close()
 
 	def on_cancel(self):
-		self.cancel_clicked.emit()
+		self.close()
+
+	def _emit_close_result(self):
+		# для информационного окна любое закрытие считается подтверждением
+		self.ok_clicked.emit()
+
+	def closeEvent(self, a0):
+		if not self._result_sent:
+			self._result_sent = True
+			self._emit_close_result()
+		super().closeEvent(a0)
 		self.deleteLater()
 
 	def keyPressEvent(self, event):
@@ -1034,6 +1047,13 @@ class ConfirmWin(AllertWin):
 		self.cancel_btn.clicked.connect(self.on_cancel)
 		self.central_layout.addSpacing(5)
 		self.central_layout.addWidget(self.cancel_btn)
+
+	def _emit_close_result(self):
+		# подтверждение только по кнопке подтверждения, любое другое закрытие - отмена
+		if self._confirmed:
+			self.ok_clicked.emit()
+		else:
+			self.cancel_clicked.emit()
 
 
 class PleaseWainWin(AllertWin):
