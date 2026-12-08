@@ -387,6 +387,7 @@ class EditMfAliasWin(UMainWindow):
 		self._try_finish_rename()
 
 	def _try_finish_rename(self):
+		# окно ожидания закрывается только когда прошла секунда и работа завершена
 		if not (self._min_time_passed and self._job_result):
 			return
 
@@ -399,9 +400,9 @@ class EditMfAliasWin(UMainWindow):
 
 		ok = False
 
+		# результат показываем сразу, без дополнительной задержки
 		if not ok:
-			# окно ошибки появляется через секунду после закрытия окна ожидания
-			QTimer.singleShot(1000, lambda: self._show_error(msg))
+			self._show_error()
 			return
 
 		self._show_done()
@@ -419,8 +420,8 @@ class EditMfAliasWin(UMainWindow):
 		self.saved.emit(old, self._pending_alias)
 		self.close()
 
-	def _show_error(self, msg: str):
-		self.allert = AllertWin(msg, "regular", "red")
+	def _show_error(self):
+		self.allert = AllertWin("Не могу переименовать каталог.", "regular", "red")
 		self.allert.confirm_btn.setText(Lng.close)
 		self.allert.center_to_parent(self)
 		self.allert.show()
