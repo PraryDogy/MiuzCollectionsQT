@@ -33,7 +33,7 @@ from ._base_widgets import (ActiveButton, AllertWin, ArrowActionWidget,
                             TransparentLabel, TransparentWidget, UListWidget,
                             UListWidgetItem, UMainWindow, UMenu, UPushButton,
                             USep, USpinBox, MfAliasWidget)
-from .win_new_mf import NewMfWin
+from .win_mf_edit import NewMfWin
 
 
 def restart_app():
