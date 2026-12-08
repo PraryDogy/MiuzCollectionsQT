@@ -1183,7 +1183,7 @@ class MfStopListWidget(LightHoverGroupBox):
 		self.applied.emit()
 
 
-class CatalogWorker(QObject):
+class CatalogExporter(QObject):
 	finished = pyqtSignal(Path)
 
 	def __init__(self, mf: Mf):
@@ -1293,7 +1293,7 @@ class ExportMf(ArrowActionWidget):
 		self.clicked.connect(self.cmd)
 
 	def export_cmd(self):
-		self.worker = CatalogWorker(self.mf)
+		self.worker = CatalogExporter(self.mf)
 		self.worker.finished.connect(self.on_export_finished)
 		self.worker.start()
 
