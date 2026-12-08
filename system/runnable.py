@@ -22,7 +22,7 @@ from sqlalchemy import literal
 from cfg import Dynamic, JsonData, Static
 from system.database import Dbase, Dirs, Thumbs
 
-from .database import HIST_BINS, Dbase, Dirs, Properties, Thumbs
+from .database import HIST_BINS, Dbase, Dirs, Properties, Thumbs, METADATA, DB_SCHEMA_VERSION
 from .items import DataItem, ImageArrayItem, Mf, ReadableDateItem, Strings
 from .stop_list import StopList
 from .utils import Utils
@@ -1466,3 +1466,104 @@ class ZipMiuzExtractor(URunnable):
 			self.sigs.error.emit()
 			return
 		self.sigs.finished.emit()
+
+
+class CatalogExporter(URunnable):
+	"""Экспорт каталога в zip в фоне. Сигнал finished_(Path) или error_()."""
+
+	class Sigs(QObject):
+		finished_ = pyqtSignal(Path)
+		error_ = pyqtSignal()
+
+	def __init__(self, mf: Mf):
+		super().__init__()
+		self.sigs = CatalogExporter.Sigs()
+		self.mf = mf
+		self.temp_folder = Static.APP_DATA_DIR / "_EXPORT_TEMP"
+		self.thumbnails: list[tuple[Path, str]] = []
+
+	def task(self):
+		try:
+			self.prepare()
+			self.export_mf_json()
+			self.export_db()
+			self.crate_thumbnails()
+			zip_path = self.export_zip()
+		except Exception:
+			print(traceback.format_exc())
+			shutil.rmtree(self.temp_folder, ignore_errors=True)
+			self.sigs.error_.emit()
+			return
+		self.sigs.finished_.emit(zip_path)
+
+	def prepare(self):
+		if self.temp_folder.exists():
+			shutil.rmtree(self.temp_folder)
+		self.temp_folder.mkdir(exist_ok=True)
+
+	def export_mf_json(self):
+		mf_file = self.temp_folder / Static.MF_JSON.name
+		with open(mf_file, "w", encoding="utf-8") as file:
+			json.dump(self.mf.get_data(), file, ensure_ascii=False, indent=4)
+
+	def export_db(self):
+		db_path = self.temp_folder / Static.DB_FILE.name
+		if db_path.exists():
+			db_path.unlink()
+
+		src_engine = Dbase.main_engine
+		dst_engine = sqlalchemy.create_engine(f"sqlite:///{db_path}")
+
+		try:
+			METADATA.create_all(dst_engine)
+
+			with src_engine.connect() as src:
+				thumb_rows = src.execute(
+					sqlalchemy.select(Thumbs.table).where(Thumbs.mf_alias == self.mf.mf_alias)
+				).mappings().all()
+
+				dir_rows = src.execute(
+					sqlalchemy.select(Dirs.table).where(Dirs.mf_alias == self.mf.mf_alias)
+				).mappings().all()
+
+			with dst_engine.begin() as dst:
+				if thumb_rows:
+					dst.execute(sqlalchemy.insert(Thumbs.table), [dict(r) for r in thumb_rows])
+				if dir_rows:
+					dst.execute(sqlalchemy.insert(Dirs.table), [dict(r) for r in dir_rows])
+				dst.execute(sqlalchemy.text(f"PRAGMA user_version = {DB_SCHEMA_VERSION}"))
+		finally:
+			dst_engine.dispose()
+
+	def crate_thumbnails(self):
+		db_path = self.temp_folder / Static.DB_FILE.name
+		engine = sqlalchemy.create_engine(f"sqlite:///{db_path}")
+		try:
+			with engine.connect() as conn:
+				rel_thumb_paths = conn.execute(
+					sqlalchemy.select(Thumbs.rel_thumb_path)
+				).scalars().all()
+		finally:
+			engine.dispose()
+
+		self.thumbnails = []
+		for rel in rel_thumb_paths:
+			if not rel:
+				continue
+			rel_clean = rel.strip(os.sep)
+			self.thumbnails.append((Static.APP_DATA_DIR / rel_clean, rel_clean))
+
+	def export_zip(self) -> Path:
+		db_path = self.temp_folder / Static.DB_FILE.name
+		zip_path = Path.home() / "Downloads" / f"{Static.APP_NAME}-{self.mf.mf_alias}.zip"
+
+		with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+			zf.write(self.temp_folder / Static.MF_JSON.name, arcname=Static.MF_JSON.name)
+			zf.write(db_path, arcname=Static.DB_FILE.name)
+
+			for abs_path, arcname in self.thumbnails:
+				if abs_path.exists():
+					zf.write(abs_path, arcname=arcname)
+
+		shutil.rmtree(self.temp_folder, ignore_errors=True)
+		return zip_path

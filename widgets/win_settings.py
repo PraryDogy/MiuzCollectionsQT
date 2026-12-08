@@ -12,8 +12,9 @@ from PyQt6 import sip
 from PyQt6.QtCore import QEvent, QObject, QSize, Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import QAction, QContextMenuEvent, QIcon, QImage, QPixmap
 from PyQt6.QtSvgWidgets import QSvgWidget
-from PyQt6.QtWidgets import (QAbstractItemView, QApplication, QGridLayout, QHBoxLayout, QLineEdit, QSizePolicy,
-                             QSpacerItem, QSplitter, QVBoxLayout)
+from PyQt6.QtWidgets import (QAbstractItemView, QApplication, QGridLayout,
+                             QHBoxLayout, QLineEdit, QSizePolicy, QSpacerItem,
+                             QSplitter, QVBoxLayout)
 
 from cfg import JsonData, Static, Themes
 from system.database import DB_SCHEMA_VERSION, METADATA, Dbase, Dirs, Thumbs
@@ -21,8 +22,9 @@ from system.icon_cache import gray, refresh, register
 from system.items import Mf
 from system.lang import Lng
 from system.multiprocess import ProcessWorker
-from system.runnable import (HashDirSize, HashDirSizeItem, MfCleaner,
-                             OrphanCleaner, OrphanThumbsSize, UThreadPool)
+from system.runnable import (CatalogExporter, HashDirSize, HashDirSizeItem,
+                             MfCleaner, OrphanCleaner, OrphanThumbsSize,
+                             UThreadPool)
 from system.themes import ThemeChanger
 from system.utils import Utils
 
@@ -32,8 +34,8 @@ from ._base_widgets import (ActiveButton, AllertWin, ArrowActionWidget,
                             SaveChangesWidget, TitleWidget, TransparentFrame,
                             TransparentLabel, TransparentWidget, UListWidget,
                             UListWidgetItem, UMainWindow, UMenu, UPushButton,
-                            USep, USpinBox)
-from .win_mf_edit import NewMfWin, EditMfAliasWin
+                            USep, USpinBox, PleaseWainWin)
+from .win_mf_edit import EditMfAliasWin, NewMfWin
 
 
 def restart_app():
@@ -1183,105 +1185,8 @@ class MfStopListWidget(LightHoverGroupBox):
 		self.applied.emit()
 
 
-class CatalogExporter(QObject):
-	finished = pyqtSignal(Path)
-
-	def __init__(self, mf: Mf):
-		super().__init__()
-		self.mf = mf
-		self.temp_folder = Static.APP_DATA_DIR / "_EXPORT_TEMP"
-
-	def start(self):
-		self.prepare()
-		self.export_mf_json()
-		self.export_db()
-		self.crate_thumbnails()
-		zip_path = self.export_zip()
-		self.finish(zip_path)
-		self.finished.emit(zip_path)
-
-	def prepare(self):
-		if self.temp_folder.exists():
-			shutil.rmtree(self.temp_folder)
-		self.temp_folder.mkdir(exist_ok=True)
-
-	def export_mf_json(self):
-		mf_file = self.temp_folder / Static.MF_JSON.name
-		with open(mf_file, "w", encoding="utf-8") as file:
-			json.dump(self.mf.get_data(), file, ensure_ascii=False, indent=4)
-
-	def export_db(self):
-		db_path = self.temp_folder / Static.DB_FILE.name
-		if db_path.exists():
-			db_path.unlink()
-
-		src_engine = Dbase.main_engine
-		dst_engine = sqlalchemy.create_engine(f"sqlite:///{db_path}")
-
-		try:
-			METADATA.create_all(dst_engine)
-
-			with src_engine.connect() as src:
-				thumb_rows = src.execute(
-					sqlalchemy.select(Thumbs.table).where(Thumbs.mf_alias == self.mf.mf_alias)
-				).mappings().all()
-
-				dir_rows = src.execute(
-					sqlalchemy.select(Dirs.table).where(Dirs.mf_alias == self.mf.mf_alias)
-				).mappings().all()
-
-			with dst_engine.begin() as dst:
-				if thumb_rows:
-					dst.execute(sqlalchemy.insert(Thumbs.table), [dict(r) for r in thumb_rows])
-				if dir_rows:
-					dst.execute(sqlalchemy.insert(Dirs.table), [dict(r) for r in dir_rows])
-				dst.execute(sqlalchemy.text(f"PRAGMA user_version = {DB_SCHEMA_VERSION}"))
-		finally:
-			dst_engine.dispose()
-
-	def crate_thumbnails(self):
-		db_path = self.temp_folder / Static.DB_FILE.name
-		engine = sqlalchemy.create_engine(f"sqlite:///{db_path}")
-		try:
-			with engine.connect() as conn:
-				rel_thumb_paths = conn.execute(
-					sqlalchemy.select(Thumbs.rel_thumb_path)
-				).scalars().all()
-		finally:
-			engine.dispose()
-
-		# пара (путь на диске, путь внутри архива)
-		self.thumbnails = []
-		for rel in rel_thumb_paths:
-			if not rel:
-				continue
-			rel_clean = rel.strip(os.sep)
-			abs_path = Static.APP_DATA_DIR / rel_clean
-			arcname = rel_clean
-			self.thumbnails.append((abs_path, arcname))
-
-	def export_zip(self) -> Path:
-		db_path = self.temp_folder / Static.DB_FILE.name
-		zip_path = Path.home() / "Downloads" / f"{Static.APP_NAME}-{self.mf.mf_alias}.zip"
-
-		with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
-			zf.write(self.temp_folder / Static.MF_JSON.name, arcname=Static.MF_JSON.name)
-			zf.write(db_path, arcname=Static.DB_FILE.name)
-
-			for abs_path, arcname in self.thumbnails:
-				if abs_path.exists():
-					zf.write(abs_path, arcname=arcname)
-
-		shutil.rmtree(self.temp_folder)
-		return zip_path
-
-	def finish(self, zip_path: Path):
-		return
-		subprocess.Popen(["open", "-R", str(zip_path)])
-
-
 class ExportMf(ArrowActionWidget):
-	applied = pyqtSignal()   # список применён и записан, сканер нужно перезапустить
+	applied = pyqtSignal()
 
 	def __init__(self, mf: Mf):
 		super().__init__(
@@ -1290,26 +1195,11 @@ class ExportMf(ArrowActionWidget):
 			icon=Static.COLOR_ICONS / "diskette.svg"
 		)
 		self.mf = mf
+		self.progress_win = None
+		self.min_time_passed = False
+		self.export_result = None
+		self._progress_id = 0
 		self.clicked.connect(self.cmd)
-
-	def export_cmd(self):
-		self.worker = CatalogExporter(self.mf)
-		self.worker.finished.connect(self.on_export_finished)
-		self.worker.start()
-
-	def reveal_zip(self, zip_path: Path):
-		subprocess.Popen(["open", "-R",  str(zip_path)])
-
-	def _on_export_finished(self, zip_path: Path):
-		self.confirm = ConfirmWin(Lng.done, "regular", "green")
-		self.confirm.confirm_btn.setText(Lng.reveal_in_finder)
-		self.confirm.cancel_btn.setText(Lng.close)
-		self.confirm.ok_clicked.connect(lambda: self.reveal_zip(zip_path))
-		self.confirm.center_to_parent(self.window())
-		self.confirm.show()
-
-	def on_export_finished(self, zip_path: Path):
-		QTimer.singleShot(500, lambda: self._on_export_finished(zip_path))
 
 	def cmd(self):
 		self.confirm = ConfirmWin(
@@ -1320,6 +1210,72 @@ class ExportMf(ArrowActionWidget):
 		self.confirm.ok_clicked.connect(self.export_cmd)
 		self.confirm.center_to_parent(self.window())
 		self.confirm.show()
+
+	def export_cmd(self):
+		self._start_progress()
+
+		self.worker = CatalogExporter(self.mf)
+		self.worker.sigs.finished_.connect(self._on_worker_finished)
+		self.worker.sigs.error_.connect(self._on_worker_error)
+		UThreadPool.start(self.worker)
+
+	def _start_progress(self):
+		self._progress_id += 1
+		pid = self._progress_id
+
+		self.progress_win = PleaseWainWin(Lng.please_wait, "regular", "blue")
+		self.progress_win.center_to_parent(self.window())
+		self.progress_win.show()
+
+		self.min_time_passed = False
+		self.export_result = None
+		QTimer.singleShot(1000, lambda: self._on_min_time_passed(pid))
+
+	def _on_min_time_passed(self, pid: int):
+		if pid != self._progress_id:
+			return
+		self.min_time_passed = True
+		self._try_finish()
+
+	def _on_worker_finished(self, zip_path: Path):
+		self.export_result = ("ok", zip_path)
+		self._try_finish()
+
+	def _on_worker_error(self):
+		self.export_result = ("error", None)
+		self._try_finish()
+
+	def _try_finish(self):
+		# окно ожидания закрываем и показываем результат только когда прошла секунда и работа завершена
+		if not (self.min_time_passed and self.export_result):
+			return
+
+		if self.progress_win is not None:
+			self.progress_win.deleteLater()
+			self.progress_win = None
+
+		kind, value = self.export_result
+		if kind == "ok":
+			self._show_done(value)
+		else:
+			self._show_error()
+
+	def _show_done(self, zip_path: Path):
+		self.confirm = ConfirmWin(Lng.done, "blue", "green")
+		self.confirm.confirm_btn.setText(Lng.reveal_in_finder)
+		self.confirm.cancel_btn.setText(Lng.close)
+		self.confirm.ok_clicked.connect(lambda: self.reveal_zip(zip_path))
+		self.confirm.center_to_parent(self.window())
+		self.confirm.show()
+
+	def _show_error(self):
+		self.allert = AllertWin(Lng.error, "regular", "red")
+		self.allert.confirm_btn.setText(Lng.close)
+		self.allert.center_to_parent(self.window())
+		self.allert.show()
+
+	def reveal_zip(self, zip_path: Path):
+		subprocess.Popen(["open", "-R", str(zip_path)])
 
 
 class MfSettings(DarkGroupBox):
