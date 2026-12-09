@@ -1071,6 +1071,7 @@ class PleaseWaitWin(UMainWindow):
 		self.setFixedWidth(self.WIDTH)
 		self.set_always_on_top()
 		self.show_titlebar_sep()
+		self.set_close_only()
 		self.setWindowTitle(Lng.attention)
 
 		self.central_layout.setContentsMargins(15, 10, 15, 15)
