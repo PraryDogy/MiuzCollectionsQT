@@ -457,7 +457,7 @@ class MfScan:
         for d in gone_db:
             drop_subtree(d.rel_path)
 
-        print("scaner incremental, changed dirs count:", len(changed_db))
+        print("scaner incremental, changed dirs count:", self.mf.mf_alias, len(changed_db))
 
         # 2. изменившиеся папки
         for d in changed_db:
