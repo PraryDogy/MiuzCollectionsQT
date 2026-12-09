@@ -1587,13 +1587,20 @@ class CatalogExporter(URunnable):
 		db_path = self.temp_folder / Static.DB_FILE.name
 		zip_path = Path.home() / "Downloads" / f"{Static.APP_NAME}-{self.mf.mf_alias}.zip"
 
+		total = len(self.thumbnails) or 1
+		last_pct = 15
+
 		with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
 			zf.write(self.temp_folder / Static.MF_JSON.name, arcname=Static.MF_JSON.name)
 			zf.write(db_path, arcname=Static.DB_FILE.name)
 
-			for abs_path, arcname in self.thumbnails:
+			for i, (abs_path, arcname) in enumerate(self.thumbnails, 1):
 				if abs_path.exists():
 					zf.write(abs_path, arcname=arcname)
+				pct = 15 + int(85 * i / total)
+				if pct != last_pct:
+					last_pct = pct
+					self.sigs.progress_.emit(pct)
 
 		shutil.rmtree(self.temp_folder, ignore_errors=True)
 		return zip_path
