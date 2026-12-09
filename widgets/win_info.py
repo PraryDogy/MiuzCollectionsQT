@@ -147,11 +147,11 @@ class WinInfo(UMainWindow):
 
 		rows = [
 			("name", Lng.file_name, os.path.basename(self.abs_path)),
-			("type", Lng.type_, Lng.calculating),
-			("size", Lng.file_size, Lng.calculating),
+			("type", Lng.type_, "..."),
+			("size", Lng.file_size, "..."),
 			("location", Lng.location, self.abs_path),
-			("changed", Lng.changed, Lng.calculating),
-			("resol", Lng.resol, Lng.calculating),
+			("changed", Lng.changed, "..."),
+			("resol", Lng.resol, "..."),
 		]
 
 		for row, (key, caption, value) in enumerate(rows):
