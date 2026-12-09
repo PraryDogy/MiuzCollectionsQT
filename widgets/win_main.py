@@ -305,26 +305,14 @@ class WinMain(UMainWindow):
 		if not items or not self._is_current_mf(mf_alias):
 			return
 
-		if self._has_active_filters():
-			# новый файл мог не пройти фильтр: проверяем полным запросом
-			self._load_grid(keep_view=True)
-			return
-
 		current = Dynamic.current_dir
 		show_sub = not Dynamic.no_subfolders_tag_enabled
 		visible = [
 			item for item in items
 			if is_in_view(current, frozenset({os.path.dirname(item.rel_path)}), show_sub)
 		]
-		if not visible:
-			return
-
-		# порог: сетка не должна расти сверх лимита, иначе догрузка из БД и offset разойдутся
-		if len(self.grid.url_to_wid) + len(visible) > Static.THUMBS_LOAD_LIMIT:
-			self._load_grid(keep_view=True)
-			return
-
-		self.grid.add_thumbs(visible)
+		if visible:
+			self.grid.add_thumbs(visible)
 
 	def on_thumbs_removed(self, data: ThumbsRemoved):
 		if not self._is_current_mf(data.mf_alias):
