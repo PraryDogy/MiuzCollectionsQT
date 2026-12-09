@@ -1050,7 +1050,7 @@ def _run_mf(
     """
     if not mf.is_root_alive():
         # queue.put(ScanProgress("no_connection", mf.mf_alias))
-        # print("no connection", mf.mf_alias)
+        print("scaner no connection", mf.mf_alias)
         # sleep(3)
         return False
 
