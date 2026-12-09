@@ -240,6 +240,9 @@ class BarTop(TransparentFrame):
 
 		right_lay.addStretch()
 
+		self.no_connection_btn = SvgBg(Static.COLOR_ICONS / "yellow_warning.svg", 28, 14)
+		right_lay.addWidget(self.no_connection_btn)
+
 		self.connect_btn = SvgBg(gray("connections.svg"), 28, 14)
 		self.connect_btn.clicked_.connect(self.open_server_window)
 		right_lay.addWidget(self.connect_btn)

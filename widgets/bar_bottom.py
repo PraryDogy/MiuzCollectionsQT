@@ -11,7 +11,7 @@ from system.lang import Lng
 from system.scaner import ScanProgress
 
 from ._base_widgets import (TransparentLabel, TransparentWidget,
-                            USep, USlider)
+							USep, USlider)
 
 # =============================================================================
 # ПУТЬ (бывший bar_path.py)
@@ -151,8 +151,6 @@ class ProgressWidget(TransparentLabel):
 
 		if progress.kind == "indexing":
 			self.set_green_checkmark.emit()
-		elif progress.kind == "no_connection":
-			self.set_warning.emit()
 		else:
 			self.set_arrow_terminal.emit()
 
@@ -208,12 +206,10 @@ class ProgressWidget(TransparentLabel):
 		"""Подпись слева и текст статуса отдельно. Строится только в GUI-потоке, где доступен Lng."""
 		if progress.kind == "search_dirs":
 			return f"{progress.mf_alias}: ", Lng.search_in_catalog.lower()
-		if progress.kind == "indexing":
-			return f"{self._short_dir(progress.dir_path)}: ", (
-				f"{Lng.indexing_files.lower()} "
-				f"{progress.current} {Lng.from_} {progress.total}"
-			)
-		return f"{progress.mf_alias}: ", Lng.no_connection.lower()
+		return f"{self._short_dir(progress.dir_path)}: ", (
+			f"{Lng.indexing_files.lower()} "
+			f"{progress.current} {Lng.from_} {progress.total}"
+		)
 
 	# --- Отладка ---
 

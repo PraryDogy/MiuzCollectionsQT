@@ -107,6 +107,12 @@ class ThumbsRemoved:
     rel_paths: frozenset[str]   # rel_img_path изображений
 
 
+@dataclass(slots=True)
+class ScanUnavailable:
+    """Корни недоступны. Отправляется один раз за проход."""
+    mf_aliases: tuple[str, ...]
+
+
 class ScanIncomplete(Exception):
     """Сбор данных прерван: корень недоступен, результат неполный и не должен использоваться."""
 
@@ -1072,14 +1078,18 @@ def _run_mf(
 class BaseScaner:
     @staticmethod
     def start(mf_list: list[Mf], force_full: bool, queue: Queue) -> None:
-        """Полный проход: поиск изменений по всему дереву каждого Mf."""
+        unavailable: list[str] = []
         with _engine() as engine:
             for mf in mf_list:
+                if not mf.is_root_alive():
+                    unavailable.append(mf.mf_alias)
+                    continue
                 print("scaner started", mf.mf_alias, "force full:", force_full)
                 changed = _run_mf(mf, engine, queue, lambda scan: scan.run(force_full))
                 if changed:
                     queue.put(MfScanned(mf.mf_alias))
                 print("scaner finished", mf.mf_alias)
+        queue.put(ScanUnavailable(tuple(unavailable)))
 
 
 class ForcedScaner:

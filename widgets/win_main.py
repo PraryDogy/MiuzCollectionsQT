@@ -15,7 +15,8 @@ from system.runnable import (NewThumbnailsLoader, SetFav, ThumbScale,
 							 UThreadPool, Utils)
 from system.scaner import (BaseScaner, DirsReady, ForcedScaner,
 						   PathCheckPassed, PathMismatch, ScanerWorker,
-						   ScanProgress, ThumbsAdded, ThumbsRemoved)
+						   ScanProgress, ScanUnavailable, ThumbsAdded,
+						   ThumbsRemoved)
 
 from ._base_widgets import AllertWin, ConfirmWin, DarkGroupBox, UMainWindow
 from .bar_bottom import BarBottom
@@ -155,8 +156,10 @@ class WinMain(UMainWindow):
 		# состояние для восстановления сетки после авто-обновления
 		self._pending_selection: list[str] | None = None
 		self._pending_scroll = 0
+		self._unavailable_aliases: tuple[str, ...] = ()
 
 		self.bar_top = BarTop()
+		self.bar_top.no_connection_btn.hide()
 		# отступ справа в заголовке окна
 		self.bar_top.grid.setContentsMargins(0, 0, 10, 0)
 		self.title_bar.set_custom_widget(self.bar_top)
@@ -841,6 +844,8 @@ class WinMain(UMainWindow):
 				self.on_dirs_ready(data)
 			elif isinstance(data, ScanProgress):
 				progress.show_status(data)
+			elif isinstance(data, ScanUnavailable):
+				self.on_scan_unavailable(data)
 			elif isinstance(data, ThumbsAdded):
 				self.on_thumbs_added(data)
 			elif isinstance(data, ThumbsRemoved):
@@ -848,20 +853,28 @@ class WinMain(UMainWindow):
 
 		if not alive:
 			self.scaner_task.terminate_join()
-			progress.show_timer()
 
-			# сетка перестраивается только через авто-обновление по ThumbsAdded/Removed
-			# исключение — стоп-лист, его изменил пользователь в левом меню
+			if self._unavailable_aliases:
+				progress.show_unavailable(self._unavailable_aliases)
+			else:
+				progress.show_timer()
+
 			if self.stop_list_changed:
 				self.load_st_grid()
 				self.stop_list_changed = False
 			self.left_menu.init_ui()
 
-			# во время сканирования могли добавиться точечные задачи: запускаем их
 			if self.forced_scaner_dirs:
 				self.start_scaner_task()
 		else:
 			self.scaner_poll_timer.start(ms)
+
+	def on_scan_unavailable(self, data: ScanUnavailable):
+		"""Есть недоступные каталоги: показываем кнопку в шапке, иначе прячем."""
+		if data.mf_aliases:
+			self.bar_top.no_connection_btn.show()
+		else:
+			self.bar_top.no_connection_btn.hide()
 
 	def on_dirs_ready(self, data: DirsReady):
 		"""Папки записаны в Dirs: перестраиваем дерево, сетку не трогаем."""
@@ -907,7 +920,6 @@ class WinMain(UMainWindow):
 	def start_scaner_task(self, ms: int = 3000, force_full: bool = False):
 
 		if not hasattr(self, "scaner_task"):
-			# print("первая инициация сканера")
 			self.scaner_task = None
 
 			self.scaner_check_timer = QTimer(self)
@@ -925,7 +937,6 @@ class WinMain(UMainWindow):
 		can_start = False
 		alive = self.scaner_task.is_alive() if self.scaner_task else False
 
-		# задача завершена
 		if not alive:
 			can_start = True
 
@@ -938,11 +949,11 @@ class WinMain(UMainWindow):
 					args=(mf, dirs),
 				)
 			else:
-				# print("штатно запускаю ОБЩИЙ сканер")
 				self.scaner_task = ScanerWorker(
 					target=BaseScaner.start,
 					args=(Mf.items, force_full),
 				)
+			self._unavailable_aliases = ()
 			self.bar_bottom.progress_widget.show_loading()
 			self.scaner_task.start()
 			self.scaner_poll_timer.stop()
@@ -950,7 +961,6 @@ class WinMain(UMainWindow):
 			self.scaner_check_timer.stop()
 			self.scaner_check_timer.start(JsonData.scaner_minutes * 60 * 1000)
 		else:
-			# проверяем каждую минуту, что задача завершена
 			self.scaner_check_timer.stop()
 			self.scaner_check_timer.start(5000)
 
