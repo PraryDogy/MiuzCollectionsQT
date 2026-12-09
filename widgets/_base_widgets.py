@@ -1073,9 +1073,9 @@ class PleaseWaitWin(UMainWindow):
 		self.show_titlebar_sep()
 		self.setWindowTitle(Lng.attention)
 
-		self.central_layout.setContentsMargins(15, 15, 15, 15)
+		self.central_layout.setContentsMargins(15, 10, 15, 15)
 		self.central_layout.setSpacing(0)
-		self.central_layout.setAlignment(Qt.AlignmentFlag.AlignTop)
+		self.central_layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
 		self.description_label = TransparentLabel(text, self)
 		self.description_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
