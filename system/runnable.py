@@ -21,12 +21,13 @@ from sqlalchemy import literal
 
 from cfg import Dynamic, JsonData, Static
 from system.database import Dbase, Dirs, Thumbs
+from system.errors import ErrorReporter
 
-from .database import HIST_BINS, Dbase, Dirs, Properties, Thumbs, METADATA, DB_SCHEMA_VERSION
+from .database import (DB_SCHEMA_VERSION, HIST_BINS, METADATA, Dbase, Dirs,
+                       Properties, Thumbs)
 from .items import DataItem, ImageArrayItem, Mf, ReadableDateItem, Strings
 from .stop_list import StopList
 from .utils import Utils
-
 
 _BAD_CHARS = re.compile(r'[\\/:*?"<>|\x00-\x1f]')
 _FOLDER_RE = re.compile(r"^(?P<alias>.+)-(?P<h>[0-9a-f]{2})$")
@@ -83,8 +84,11 @@ class URunnable(QRunnable):
 	def run(self):
 		try:
 			self.task()
-		except Exception as e:
-			print(traceback.format_exc())
+		except Exception:
+			text = traceback.format_exc()
+			ErrorReporter.log(text)
+			# сигнал уйдёт в GUI-поток через очередь, виджеты из пула не создаём
+			ErrorReporter.instance().error.emit(text)
 
 	def task(self):
 		raise NotImplementedError("Переопредели метод task() в подклассе.")

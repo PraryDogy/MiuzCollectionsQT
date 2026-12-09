@@ -158,7 +158,6 @@ class WinMain(UMainWindow):
 		self._pending_scroll = 0
 
 		self._unavailable_aliases: set[str] = set()
-		self._render_connection_state()
 
 		self.bar_top = BarTop()
 		# отступ справа в заголовке окна
@@ -181,6 +180,7 @@ class WinMain(UMainWindow):
 		self.bar_top.mf_open.connect(
 			lambda mf: self.on_mf_clicked(mf)
 		)
+		self._render_connection_state()
 
 		# Создаем QSplitter
 		self.splitter = QSplitter(Qt.Orientation.Horizontal)

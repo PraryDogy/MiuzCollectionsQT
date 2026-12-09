@@ -1,90 +1,47 @@
 # app_main.py
 import os
 import sys
-import traceback
 
 from PyQt6.QtCore import QEvent
-from PyQt6.QtWidgets import (QApplication, QDialog, QPushButton, QTextEdit,
-                             QVBoxLayout)
+from PyQt6.QtWidgets import QApplication
 
 from cfg import JsonData, Static
 from system import icon_cache
 from system.database import Dbase
+from system.errors import install_excepthook
 from system.items import Filters, Mf, Servers
 from system.lang import Lng
 from system.runnable import UThreadPool
 from system.themes import DarkTreeTheme, LightTreeTheme, ThemeChanger
 from widgets._base_widgets import UMainWindow
-from widgets.win_mf_edit import FirstLoadWin
 from widgets.win_img_search import WinImgSearch
 from widgets.win_main import WinMain
+from widgets.win_mf_edit import FirstLoadWin
 
 
 class System_:
 
     @classmethod
-    def catch_error_in_app(cls, exctype, value, tb) -> None:
-
-        if exctype == RuntimeError:
-            # в приложении мы игнорируем эту ошибку
-            return
-
-        ERROR = "".join(traceback.format_exception(exctype, value, tb))
-        ABOUT = [
-            "Отправьте это сообщение в telegram @evlosh",
-            "или на почту loshkarev@miuz.ru"
-        ]
-        ABOUT = " ".join(ABOUT)
-        STARS = "*" * 40
-        SUMMARY_MSG = "\n".join([ERROR, STARS, ABOUT])
-
-        d = QDialog()
-        d.setWindowTitle("Ошибка")
-        l = QVBoxLayout(d)
-
-        txt = QTextEdit()
-        txt.setReadOnly(True)
-        txt.setPlainText(SUMMARY_MSG)
-        l.addWidget(txt)
-
-        l.addWidget(QPushButton("Закрыть", clicked=d.close))
-        d.resize(500, 400)
-        d.exec()
-
-    def catch_error_in_proj(exctype, value, tb):
-        if exctype == RuntimeError:
-            try:
-                frame = traceback.extract_tb(tb)[0]
-                frame = f"{frame.filename}, line {frame.lineno}"
-            except Exception:
-                frame = ""
-            print("Обработан RuntimeError:", frame)
-        else:
-            sys.__excepthook__(exctype, value, tb)
-
-    @classmethod
     def set_plugin_path(cls) -> bool:
-        # lib folder appears when we pack this project to .app with py2app
+        # папка lib появляется при сборке в .app через py2app
         if os.path.exists("lib"):
             ver = f"{sys.version_info.major}.{sys.version_info.minor}"
             plugin_path = f"lib/python{ver}/PyQt6/Qt6/plugins"
             os.environ["QT_QPA_PLATFORM_PLUGIN_PATH"] = plugin_path
             return True
-        else:
-            return False
+        return False
 
     @classmethod
     def show_prints(cls):
-        """показывает откуда принты"""
+        """Показывает, откуда вызван print."""
         import builtins
         import inspect
         _original_print = print
 
         def debug_print(*args, **kwargs):
             frame = inspect.currentframe().f_back
-            filename = frame.f_code.co_filename
-            lineno = frame.f_lineno
-            _original_print(f"[{filename}:{lineno}]", *args, **kwargs)
+            _original_print(f"[{frame.f_code.co_filename}:{frame.f_lineno}]", *args, **kwargs)
+
         builtins.print = debug_print
 
 
@@ -112,10 +69,6 @@ class App(QApplication):
         # конфиг
         if not Static.CFG_JSON.exists():
             JsonData.write_json_data()
-        # валидация cfg
-        # data = JsonData.validate()
-        # if data:
-        #     JsonData.json_to_app(data)
         JsonData.json_to_app()
 
         # язык
@@ -141,10 +94,7 @@ class App(QApplication):
         if data is not None:
             Mf.json_to_app(data)
             Mf.current_mf = Mf.items[0]
-            # инициация приложения
             Dbase.init()
-            # Dbase.vacuum()
-            # mark("vacuum")
             ThemeChanger.init()
             UThreadPool.init()
             self.create_app()
@@ -154,7 +104,6 @@ class App(QApplication):
             self.first_load_win.show()
 
     def create_app(self):
-        # System_.show_prints()
         self.win_main = WinMain(self.argv)
         self.win_main.center_screen()
         self.win_main.show()
@@ -175,8 +124,9 @@ def run(argv: list) -> int:
         System_.show_prints()
 
     # plugin path должен быть задан до создания QApplication
-    if System_.set_plugin_path():
-        sys.excepthook = System_.catch_error_in_app
+    System_.set_plugin_path()
+    # глобальный перехват ошибок ставим до создания App, чтобы поймать и ошибки инициализации
+    install_excepthook()
 
     app = App(argv=argv)
     return app.exec()
