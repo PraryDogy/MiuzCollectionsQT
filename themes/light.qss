@@ -1027,3 +1027,10 @@ CatalogOrderWin UListWidget {
     background: #FFC107;   /* ваш жёлтый */
     border-radius: 4px;
 }
+
+
+NoConnectionWin UListWidget {
+    background: #ffffff;
+    border: 1px solid #d9e1ea;
+    border-radius: 8px;
+}

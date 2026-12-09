@@ -2,16 +2,19 @@
 from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtGui import QAction, QIcon, QKeyEvent
 from PyQt6.QtSvgWidgets import QSvgWidget
-from PyQt6.QtWidgets import QHBoxLayout, QGridLayout, QSizePolicy
+from PyQt6.QtWidgets import (QAbstractItemView, QGridLayout, QHBoxLayout,
+                             QSizePolicy, QVBoxLayout)
 
 from cfg import Dynamic, Static
 from system.icon_cache import gray, register
-from system.items import Mf
+from system.items import Mf, RootProbe
 from system.lang import Lng
 
-from ._base_widgets import (SvgBg, TransparentFrame,
-							TransparentLabel, TransparentWidget, ULineEdit,
-							UMenu, UPushButton)
+from ._base_widgets import (ActiveButton, DarkGroupBox, SvgBg, TitleWidget,
+                            TransparentFrame, TransparentLabel,
+                            TransparentWidget, ULineEdit, UListWidget,
+                            UListWidgetItem, UMainWindow, UMenu, UPushButton,
+                            USep)
 from .win_servers import ServersWin
 from .win_text_search import WinTextSearch
 
@@ -187,6 +190,70 @@ class CatalogWidget(TransparentWidget):
 		btn.setToolTip(self._full_text)
 
 
+class NoConnectionWin(UMainWindow):
+	WIDTH = 380
+
+	def __init__(self, parent=None):
+		super().__init__(parent)
+		self.set_always_on_top()
+		self.set_close_only()
+		self.setWindowTitle(Lng.no_connection)
+		self.setFixedWidth(self.WIDTH)
+
+		card = DarkGroupBox()
+		self.central_layout.addWidget(card)
+		card_lay = QVBoxLayout(card)
+		card_lay.setContentsMargins(5, 5, 5, 5)
+		card_lay.setSpacing(5)
+
+		title = TitleWidget(
+			title=Lng.no_connection,
+			descr=Lng.no_connection_descr,
+			title_svg=Static.COLOR_ICONS / "yellow_warning.svg",
+			sep=True,
+		)
+		title.set_margins(5, 0, 5, 0)
+		card_lay.addWidget(title)
+		card_lay.addSpacing(5)
+
+		self.list_widget = UListWidget()
+		self.list_widget.setSelectionMode(QAbstractItemView.SelectionMode.NoSelection)
+		self.list_widget.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+		self.list_widget.setMinimumHeight(100)
+		card_lay.addWidget(self.list_widget)
+
+		self._fill_unavailable()
+
+		btn_wid = TransparentWidget()
+		self.central_layout.addWidget(btn_wid)
+		btn_lay = QHBoxLayout(btn_wid)
+		btn_lay.setContentsMargins(0, 0, 0, 0)
+		btn_lay.addStretch()
+
+		close_btn = ActiveButton(Lng.close)
+		close_btn.clicked.connect(self.close)
+		btn_lay.addWidget(close_btn)
+
+		self.set_fixed_height_wraps()
+
+	def _fill_unavailable(self):
+		"""Обход Mf.items только при открытии окна: проверка по кэшу RootProbe."""
+		self.list_widget.clear()
+		for mf in Mf.items:
+			if RootProbe.is_available(mf.mf_path):
+				continue
+			item = UListWidgetItem(parent=self.list_widget, text=mf.mf_alias)
+			item.setToolTip(mf.mf_path)
+			item.setIcon(QIcon(str(Static.COLOR_ICONS / "image_folder.svg")))
+			self.list_widget.addItem(item)
+
+	def keyPressEvent(self, a0):
+		if a0.key() == Qt.Key.Key_Escape:
+			self.close()
+			return
+		return super().keyPressEvent(a0)
+	
+
 class BarTop(TransparentFrame):
 	open_settings_win = pyqtSignal()
 	open_img_search_win = pyqtSignal()
@@ -241,6 +308,7 @@ class BarTop(TransparentFrame):
 		right_lay.addStretch()
 
 		self.no_connection_btn = SvgBg(Static.COLOR_ICONS / "yellow_warning.svg", 28, 14)
+		self.no_connection_btn.clicked_.connect(self.open_no_connection_window)
 		right_lay.addWidget(self.no_connection_btn)
 
 		self.connect_btn = SvgBg(gray("connections.svg"), 28, 14)
@@ -275,6 +343,11 @@ class BarTop(TransparentFrame):
 		for i in (self.img_search_btn, self.connect_btn, self.settings_btn):
 			i.setFixedSize(self.height() - 2, self.height() - 2)
 		self.search_wid.setFixedHeight(self.height() - 2)
+
+	def open_no_connection_window(self):
+		self.no_connection_win = NoConnectionWin()
+		self.no_connection_win.center_to_parent(self.window())
+		self.no_connection_win.show()
 
 	def mouseReleaseEvent(self, a0):
 		self.setFocus()
