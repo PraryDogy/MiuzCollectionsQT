@@ -853,11 +853,7 @@ class WinMain(UMainWindow):
 
 		if not alive:
 			self.scaner_task.terminate_join()
-
-			if self._unavailable_aliases:
-				progress.show_unavailable(self._unavailable_aliases)
-			else:
-				progress.show_timer()
+			progress.show_timer()
 
 			if self.stop_list_changed:
 				self.load_st_grid()
@@ -953,7 +949,6 @@ class WinMain(UMainWindow):
 					target=BaseScaner.start,
 					args=(Mf.items, force_full),
 				)
-			self._unavailable_aliases = ()
 			self.bar_bottom.progress_widget.show_loading()
 			self.scaner_task.start()
 			self.scaner_poll_timer.stop()
