@@ -1055,7 +1055,10 @@ class Grid(UScrollVerticalArea):
 		self._layout_cols = -1
 		self._layout_count = -1
 		self._last_sel_count = 0
-		self.selection_count_changed.emit(0)
+		try:
+			self.selection_count_changed.emit(0)
+		except RuntimeError:
+			pass
 
 	# --- Дозагрузка ---
 
