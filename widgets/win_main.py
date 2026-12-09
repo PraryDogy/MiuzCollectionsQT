@@ -156,10 +156,11 @@ class WinMain(UMainWindow):
 		# состояние для восстановления сетки после авто-обновления
 		self._pending_selection: list[str] | None = None
 		self._pending_scroll = 0
-		self._unavailable_aliases: tuple[str, ...] = ()
+
+		self._unavailable_aliases: set[str] = set()
+		self._render_connection_state()
 
 		self.bar_top = BarTop()
-		self.bar_top.no_connection_btn.hide()
 		# отступ справа в заголовке окна
 		self.bar_top.grid.setContentsMargins(0, 0, 10, 0)
 		self.title_bar.set_custom_widget(self.bar_top)
@@ -243,8 +244,11 @@ class WinMain(UMainWindow):
 	def with_conn(fn: callable):
 		@functools.wraps(fn)
 		def wrapper(self: "WinMain", *args):
-			if not RootProbe.is_available(Mf.current_mf.mf_path):
-				self.open_win_smb(Mf.current_mf)
+			mf = Mf.current_mf
+			available = RootProbe.is_available(mf.mf_path)
+			self._set_unavailable(mf.mf_alias, not available)
+			if not available:
+				self.open_win_smb(mf)
 				return None
 			return fn(self, *args)
 		return wrapper
@@ -252,6 +256,24 @@ class WinMain(UMainWindow):
 	# -------------------------------------------------------------------------
 	# Изменения миниатюр от сканера: авто-обновление сетки
 	# -------------------------------------------------------------------------
+
+	def _render_connection_state(self):
+		"""Единственное место, которое управляет кнопкой предупреждения."""
+		self.bar_top.no_connection_btn.setVisible(bool(self._unavailable_aliases))
+		self.bar_top.no_connection_btn.setToolTip(", ".join(sorted(self._unavailable_aliases)))
+
+	def _replace_unavailable(self, aliases):
+		"""Полная картина от сканера: заменяет состояние целиком."""
+		self._unavailable_aliases = set(aliases)
+		self._render_connection_state()
+
+	def _set_unavailable(self, alias: str, unavailable: bool):
+		"""Точечное уточнение по действию пользователя."""
+		if unavailable:
+			self._unavailable_aliases.add(alias)
+		else:
+			self._unavailable_aliases.discard(alias)
+		self._render_connection_state()
 
 	def _is_current_mf(self, mf_alias: str) -> bool:
 		return Mf.current_mf is not None and Mf.current_mf.mf_alias == mf_alias
@@ -415,10 +437,6 @@ class WinMain(UMainWindow):
 		self.left_menu.init_ui()
 		self.load_st_grid()
 
-		# if not RootProbe.is_available(mf.mf_path):
-		# 	self.open_win_smb(mf)
-
-	@with_conn
 	def on_tree_clicked(self, data: tuple):
 		abs_path, rel_path = data
 		Dynamic.current_dir = rel_path
@@ -481,7 +499,6 @@ class WinMain(UMainWindow):
 		self.win_copy_files.center_to_parent(self)
 		self.win_copy_files.show()
 
-	@with_conn
 	def set_files_to_copy(self, abs_files_to_copy: list):
 		self.files_to_copy = abs_files_to_copy
 		self.grid.files_to_copy = abs_files_to_copy
@@ -519,7 +536,6 @@ class WinMain(UMainWindow):
 		else:
 			Utils.macos_reveal_files(abs_paths)
 
-	@with_conn
 	def copy_path(self, abs_paths: list[str]):
 		Utils.pyqt_copy_text("\n".join(abs_paths))
 
@@ -562,7 +578,7 @@ class WinMain(UMainWindow):
 		win.ok_clicked.connect(win.deleteLater)
 		win.show()
 
-	@with_conn
+	# @with_conn
 	def open_info_win(self, data_item: DataItem):
 		self.info_win = WinInfo(data_item)
 		self.info_win.center_to_parent(UMainWindow.win_list[-2])
@@ -596,12 +612,14 @@ class WinMain(UMainWindow):
 		self.bar_top.reload_catalog_menu()
 
 	def on_mf_renamed(self, text: str):
+		self._replace_unavailable(())  # следующий проход сканера пришлёт актуальное состояние
 		self.bar_top.reload_catalog_menu()
 		self.bar_top.catalog_widget.button.setText(text)
 		self.bar_top.search_wid.setPlaceholderText(f"{Lng.search_in_mf_alias.format(mf_alias=text)}")
 
 	def on_mf_removed(self):
 		"""Каталог удалён: выбираем первый, обновляем меню и перезапускаем сканер."""
+		self._replace_unavailable(())
 		Mf.current_mf = Mf.items[0]
 		self.bar_top.reload_catalog_menu()
 		self.on_mf_clicked(Mf.current_mf)
@@ -845,7 +863,7 @@ class WinMain(UMainWindow):
 			elif isinstance(data, ScanProgress):
 				progress.show_status(data)
 			elif isinstance(data, ScanUnavailable):
-				self.on_scan_unavailable(data)
+				self._replace_unavailable(data.mf_aliases)
 			elif isinstance(data, ThumbsAdded):
 				self.on_thumbs_added(data)
 			elif isinstance(data, ThumbsRemoved):
@@ -865,12 +883,12 @@ class WinMain(UMainWindow):
 		else:
 			self.scaner_poll_timer.start(ms)
 
-	def on_scan_unavailable(self, data: ScanUnavailable):
-		"""Есть недоступные каталоги: показываем кнопку в шапке, иначе прячем."""
-		if data.mf_aliases:
-			self.bar_top.no_connection_btn.show()
-		else:
-			self.bar_top.no_connection_btn.hide()
+	def refresh_connection_state(self):
+		for i in Mf.items:
+			if not i.is_root_alive():
+				self.bar_top.no_connection_btn.show()
+				break
+		self.bar_top.no_connection_btn.hide()
 
 	def on_dirs_ready(self, data: DirsReady):
 		"""Папки записаны в Dirs: перестраиваем дерево, сетку не трогаем."""
