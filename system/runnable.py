@@ -1476,6 +1476,7 @@ class CatalogExporter(URunnable):
 	"""Экспорт каталога в zip в фоне. Сигнал finished_(Path) или error_()."""
 
 	class Sigs(QObject):
+		progress_ = pyqtSignal(int)
 		finished_ = pyqtSignal(Path)
 		error_ = pyqtSignal()
 
@@ -1490,7 +1491,9 @@ class CatalogExporter(URunnable):
 		try:
 			self.prepare()
 			self.export_mf_json()
+			self.sigs.progress_.emit(5)
 			self.export_db()
+			self.sigs.progress_.emit(15)
 			self.crate_thumbnails()
 			zip_path = self.export_zip()
 		except Exception:
@@ -1498,17 +1501,8 @@ class CatalogExporter(URunnable):
 			shutil.rmtree(self.temp_folder, ignore_errors=True)
 			self.sigs.error_.emit()
 			return
+		self.sigs.progress_.emit(100)
 		self.sigs.finished_.emit(zip_path)
-
-	def prepare(self):
-		if self.temp_folder.exists():
-			shutil.rmtree(self.temp_folder)
-		self.temp_folder.mkdir(exist_ok=True)
-
-	def export_mf_json(self):
-		mf_file = self.temp_folder / Static.MF_JSON.name
-		with open(mf_file, "w", encoding="utf-8") as file:
-			json.dump(self.mf.get_data(), file, ensure_ascii=False, indent=4)
 
 	def export_db(self):
 		db_path = self.temp_folder / Static.DB_FILE.name
@@ -1538,6 +1532,38 @@ class CatalogExporter(URunnable):
 				dst.execute(sqlalchemy.text(f"PRAGMA user_version = {DB_SCHEMA_VERSION}"))
 		finally:
 			dst_engine.dispose()
+
+	def prepare(self):
+		if self.temp_folder.exists():
+			shutil.rmtree(self.temp_folder)
+		self.temp_folder.mkdir(exist_ok=True)
+
+	def export_mf_json(self):
+		mf_file = self.temp_folder / Static.MF_JSON.name
+		with open(mf_file, "w", encoding="utf-8") as file:
+			json.dump(self.mf.get_data(), file, ensure_ascii=False, indent=4)
+
+	def export_zip(self) -> Path:
+		db_path = self.temp_folder / Static.DB_FILE.name
+		zip_path = Path.home() / "Downloads" / f"{Static.APP_NAME}-{self.mf.mf_alias}.zip"
+
+		total = len(self.thumbnails) or 1
+		last_pct = 15
+
+		with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+			zf.write(self.temp_folder / Static.MF_JSON.name, arcname=Static.MF_JSON.name)
+			zf.write(db_path, arcname=Static.DB_FILE.name)
+
+			for i, (abs_path, arcname) in enumerate(self.thumbnails, 1):
+				if abs_path.exists():
+					zf.write(abs_path, arcname=arcname)
+				pct = 15 + int(85 * i / total)
+				if pct != last_pct:
+					last_pct = pct
+					self.sigs.progress_.emit(pct)
+
+		shutil.rmtree(self.temp_folder, ignore_errors=True)
+		return zip_path
 
 	def crate_thumbnails(self):
 		db_path = self.temp_folder / Static.DB_FILE.name

@@ -1063,16 +1063,47 @@ class ConfirmWin(AllertWin):
 			self.cancel_clicked.emit()
 
 
-class PleaseWainWin(AllertWin):
-	def closeEvent(self, event):
-		event.ignore()
+class PleaseWaitWin(UMainWindow):
+	WIDTH = 250
 
-	def _add_buttons(self):
-		# кнопку не добавляем: окно закроется само
-		pass
+	def __init__(self, text: str):
+		super().__init__()
+		self.setFixedWidth(self.WIDTH)
+		self.set_always_on_top()
+		self.show_titlebar_sep()
+		self.setWindowTitle(Lng.attention)
+
+		self.central_layout.setContentsMargins(15, 15, 15, 15)
+		self.central_layout.setSpacing(0)
+		self.central_layout.setAlignment(Qt.AlignmentFlag.AlignTop)
+
+		self.description_label = TransparentLabel(self, text)
+		self.description_label.set_style("gray", "regular", "regular")
+		self.central_layout.addWidget(
+			self.description_label,
+			alignment=Qt.AlignmentFlag.AlignCenter,
+		)
+
+		self.set_fixed_height_wraps()
+
+	def set_text(self, text: str):
+		self.description_label.setText(text)
+		self.set_fixed_height_wraps()
+
+	def closeEvent(self, event):
+		# окно закрывает только вызывающий код через close_now()
+		if not getattr(self, "_force_close", False):
+			event.ignore()
+			return
+		super().closeEvent(event)
+		self.deleteLater()
+
+	def close_now(self):
+		self._force_close = True
+		self.close()
 
 	def keyPressEvent(self, event):
-		# Esc не закрывает окно во время работы, отмена не предусмотрена
+		# Esc не закрывает окно во время работы
 		if event.key() == Qt.Key.Key_Escape:
 			return
 		super().keyPressEvent(event)

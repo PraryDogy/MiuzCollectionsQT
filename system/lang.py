@@ -97,6 +97,7 @@ class Lng:
 	alias = ("Имя", "Name")
 	ignore_list = ("Игнор лист", "Ignore list")
 	export_catalog = ("Экспортировать каталог", "Export catalog")
+	export = ("Экспорт", "Export")
 	export_descr = (
 		"Экспорт каталога со всеми настройками и индексированными изображениями.",
 		"Export the catalog with all settings and indexed images.",

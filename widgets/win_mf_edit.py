@@ -17,7 +17,7 @@ from system.runnable import (CatalogImporter, CatalogPreparer, ImportSession,
 
 from ._base_widgets import (AllertWin, ArrowActionWidget, ConfirmWin,
                             DarkGroupBox, MfAliasWidget, MfPathWidget,
-                            PleaseWainWin, SaveChangesWidget, TitleWidget,
+                            PleaseWaitWin, SaveChangesWidget, TitleWidget,
                             TransparentWidget, UMainWindow, UMenu, UPushButton)
 
 
@@ -227,7 +227,7 @@ class NewMfWin(UMainWindow):
 		self._progress_id += 1
 		pid = self._progress_id
 
-		self.progress_win = PleaseWainWin(Lng.import_progress, "regular", "blue")
+		self.progress_win = PleaseWaitWin(Lng.import_progress, "regular", "blue")
 		self.progress_win.center_to_parent(self)
 		self.progress_win.show()
 
@@ -500,7 +500,7 @@ class EditMfAliasWin(UMainWindow):
 		self._min_time_passed = False
 		self._job_result = None
 
-		self.progress_win = PleaseWainWin(Lng.please_wait, "regular", "blue")
+		self.progress_win = PleaseWaitWin(Lng.please_wait, "regular", "blue")
 		self.progress_win.center_to_parent(self)
 		self.progress_win.show()
 

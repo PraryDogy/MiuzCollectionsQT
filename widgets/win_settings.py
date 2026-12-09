@@ -34,7 +34,7 @@ from ._base_widgets import (ActiveButton, AllertWin, ArrowActionWidget,
                             SaveChangesWidget, TitleWidget, TransparentFrame,
                             TransparentLabel, TransparentWidget, UListWidget,
                             UListWidgetItem, UMainWindow, UMenu, UPushButton,
-                            USep, USpinBox, PleaseWainWin)
+                            USep, USpinBox, PleaseWaitWin)
 from .win_mf_edit import EditMfAliasWin, NewMfWin
 
 
@@ -1214,6 +1214,7 @@ class ExportMf(ArrowActionWidget):
 		self._start_progress()
 
 		self.worker = CatalogExporter(self.mf)
+		self.worker.sigs.progress_.connect(self._on_progress)
 		self.worker.sigs.finished_.connect(self._on_worker_finished)
 		self.worker.sigs.error_.connect(self._on_worker_error)
 		UThreadPool.start(self.worker)
@@ -1222,13 +1223,21 @@ class ExportMf(ArrowActionWidget):
 		self._progress_id += 1
 		pid = self._progress_id
 
-		self.progress_win = PleaseWainWin(Lng.please_wait, "regular", "blue")
+		self.progress_win = PleaseWaitWin(text=self._progress_text(0))
 		self.progress_win.center_to_parent(self.window())
 		self.progress_win.show()
 
 		self.min_time_passed = False
 		self.export_result = None
 		QTimer.singleShot(1000, lambda: self._on_min_time_passed(pid))
+
+	def _progress_text(self, pct: int) -> str:
+		return f"{Lng.please_wait}\n{Lng.export} {pct}%"
+
+	def _on_progress(self, pct: int):
+		if self.progress_win is None:
+			return
+		self.progress_win.set_text(self._progress_text(pct))
 
 	def _on_min_time_passed(self, pid: int):
 		if pid != self._progress_id:
@@ -1250,7 +1259,7 @@ class ExportMf(ArrowActionWidget):
 			return
 
 		if self.progress_win is not None:
-			self.progress_win.deleteLater()
+			self.progress_win.close_now()
 			self.progress_win = None
 
 		kind, value = self.export_result
