@@ -404,9 +404,9 @@ class MfScan:
         db_dirs = self._load_db_dirs()
         if force_full or not db_dirs:
             self._run_full(db_dirs, force_full)
-            print(self.mf.mf_alias, "FULL scan, dirs in db:", len(db_dirs))
+            print("Scaner full", self.mf.mf_alias)
         else:
-            print(self.mf.mf_alias, "INCREMENTAL scan, dirs in db:", len(db_dirs))
+            print("Scaner incremental", self.mf.mf_alias)
             self._run_incremental(db_dirs)
 
     def _run_full(self, db_dirs: list[DirItem], force_full: bool) -> None:
@@ -436,7 +436,7 @@ class MfScan:
         self.env.queue.put(ScanProgress("search_dirs", self.mf.mf_alias))
         changed_db, gone_db = self._probe_db_dirs(db_dirs)
         if not changed_db and not gone_db:
-            print(self.mf.mf_alias, "not changed")
+            print("scaner, mf not changed", self.mf.mf_alias)
             return
 
         stop = StopList(self.mf.mf_stop_list)
@@ -456,6 +456,8 @@ class MfScan:
         # 1. пропавшие папки: вместе с их поддеревом
         for d in gone_db:
             drop_subtree(d.rel_path)
+
+        print("scaner incremental, changed dirs count:", len(changed_db))
 
         # 2. изменившиеся папки
         for d in changed_db:
