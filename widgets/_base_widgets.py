@@ -1077,18 +1077,19 @@ class PleaseWaitWin(UMainWindow):
 		self.central_layout.setSpacing(0)
 		self.central_layout.setAlignment(Qt.AlignmentFlag.AlignTop)
 
-		self.description_label = TransparentLabel(self, text)
+		self.description_label = TransparentLabel(text, self)
+		self.description_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
 		self.description_label.set_style("gray", "regular", "regular")
 		self.central_layout.addWidget(
 			self.description_label,
 			alignment=Qt.AlignmentFlag.AlignCenter,
 		)
 
-		self.set_fixed_height_wraps()
+		self.adjustSize()
+		self.setFixedHeight(self.height())
 
 	def set_text(self, text: str):
 		self.description_label.setText(text)
-		self.set_fixed_height_wraps()
 
 	def closeEvent(self, event):
 		# окно закрывает только вызывающий код через close_now()

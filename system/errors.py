@@ -49,16 +49,17 @@ class ErrorReporter(QObject):
             return
         self._dialog_open = True
         try:
-            d = QDialog()
-            d.setWindowTitle("Ошибка")
-            lay = QVBoxLayout(d)
-            txt = QTextEdit()
-            txt.setReadOnly(True)
-            txt.setPlainText(f"{text}\n{'*' * 40}\n{ABOUT_TEXT}")
-            lay.addWidget(txt)
-            lay.addWidget(QPushButton("Закрыть", clicked=d.close))
-            d.resize(600, 400)
-            d.exec()
+            pass
+            # d = QDialog()
+            # d.setWindowTitle("Ошибка")
+            # lay = QVBoxLayout(d)
+            # txt = QTextEdit()
+            # txt.setReadOnly(True)
+            # txt.setPlainText(f"{text}\n{'*' * 40}\n{ABOUT_TEXT}")
+            # lay.addWidget(txt)
+            # lay.addWidget(QPushButton("Закрыть", clicked=d.close))
+            # d.resize(600, 400)
+            # d.exec()
         finally:
             self._dialog_open = False
 
