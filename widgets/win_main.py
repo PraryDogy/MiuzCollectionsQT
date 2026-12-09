@@ -778,9 +778,7 @@ class WinMain(UMainWindow):
 
 	def _reset_all_filters(self):
 		Dynamic.reset_filters()
-		self.bar_top.search_wid.blockSignals(True)
-		self.bar_top.search_wid.clear()
-		self.bar_top.search_wid.blockSignals(False)
+		self.bar_top.search_wid.reset_text()
 		self.load_st_grid()
 
 	def reset_img_search(self):

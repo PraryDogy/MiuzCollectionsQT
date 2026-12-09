@@ -388,6 +388,13 @@ class ULineEdit(TransparentLineEdit):
 		text = Utils.pyqt_paste_text()
 		self.insert(text)
 
+	def reset_text(self, emit_cleared: bool = False):
+		"""Очищает текст программно и синхронно скрывает кнопку очистки."""
+		self.clear()
+		self._update_clear_btn(self.text())
+		if emit_cleared:
+			self.cleared.emit()
+
 	def contextMenuEvent(self, a0: QContextMenuEvent | None) -> None:
 		self.menu_ = UMenu(parent=self)
 
