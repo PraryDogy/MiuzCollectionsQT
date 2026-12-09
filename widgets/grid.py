@@ -655,6 +655,7 @@ class Grid(UScrollVerticalArea):
 	open_word_search = pyqtSignal()
 	clear_img_search = pyqtSignal()
 	open_img_search = pyqtSignal()
+	reset_all_filters = pyqtSignal()
 
 	def __init__(self):
 		super().__init__()
@@ -739,7 +740,7 @@ class Grid(UScrollVerticalArea):
 		self.tags_widget.open_word_search.connect(self.open_word_search.emit)
 		self.tags_widget.clear_img_search.connect(self.clear_img_search.emit)
 		self.tags_widget.clear_word_search.connect(self.clear_word_search.emit)
-		self.tags_widget.reset_all_filters.connect(self._reset_all_filters)
+		self.tags_widget.reset_all_filters.connect(self.reset_all_filters.emit)
 		tags_lay.addWidget(self.tags_widget)
 
 		self.scroll_layout.addWidget(self.tags_block)
@@ -758,12 +759,6 @@ class Grid(UScrollVerticalArea):
 
 	def _update_tags_visibility(self):
 		self.tags_block.setVisible(TagsWidget._has_filters())
-
-	def _reset_all_filters(self):
-		Dynamic.reset_filters()
-		self.tags_widget.refresh()
-		self._update_tags_visibility()
-		self.load_st_grid.emit()
 
 	def _on_apps_found(self, apps: dict[str, str]):
 		# слот вызывается в GUI-потоке (сигнал пришёл из пула через очередь)
