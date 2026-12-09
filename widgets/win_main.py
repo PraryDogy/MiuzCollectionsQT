@@ -783,14 +783,16 @@ class WinMain(UMainWindow):
 			lambda: self.reset_img_search()
 		)
 		self.grid.reset_all_filters.connect(
-			self._reset_all_filters()
+			lambda: self._reset_all_filters()
 		)
 
 		self.right_layout.addWidget(self.grid)
 
 	def _reset_all_filters(self):
 		Dynamic.reset_filters()
-		self.bar_top.search_wid.clear_text()
+		self.bar_top.search_wid.blockSignals(True)
+		self.bar_top.search_wid.clear()
+		self.bar_top.search_wid.blockSignals(False)
 		self.load_st_grid()
 
 	def reset_img_search(self):
