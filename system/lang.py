@@ -911,10 +911,10 @@ class Lng:
 		"Disabled"
 	)
 	show = (
-		"Показывать",
-		"Show info"
+		"Вкл.",
+		"On"
 	)
 	not_show = (
-		"Не показывать",
-		"Do not show"
+		"Выкл.",
+		"Off"
 	)

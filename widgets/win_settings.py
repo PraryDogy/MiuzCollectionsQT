@@ -222,7 +222,7 @@ class RebootableSettings(LightGroupBox):
 
 	def _create_root_folder_widget(self, layout):
 		self.root_folder_btn = UPushButton("")
-		self.root_folder_btn.setFixedWidth(110)
+		self.root_folder_btn.setFixedWidth(60)
 		self._update_root_folder_btn()
 
 
@@ -237,7 +237,7 @@ class RebootableSettings(LightGroupBox):
 		for title, val in languages:
 			action = QAction(title, menu)
 			action.triggered.connect(
-				lambda value=val: self._toggle_root_folder(value)
+				lambda e, value=val: self._toggle_root_folder(value)
 			)
 			menu.addAction(action)
 			self.lang_actions.append(action)
@@ -259,6 +259,8 @@ class RebootableSettings(LightGroupBox):
 		self.show_root_folder = value
 		self._update_root_folder_btn()
 		self.changed.emit()
+
+		print(value)
 
 	def _update_root_folder_btn(self):
 		self.root_folder_btn.setText(Lng.show if self.show_root_folder else Lng.not_show)
