@@ -126,26 +126,34 @@ class ProgressWidget(TransparentLabel):
 	set_warning = pyqtSignal()
 	set_green_checkmark = pyqtSignal()
 	set_arrow_terminal = pyqtSignal()
-	path_visible_changed = pyqtSignal(bool)  # True, когда показан путь
+	path_visible_changed = pyqtSignal(bool)
 
 	def __init__(self):
 		super().__init__("")
-		self.set_elide(True)  # сокращается сам, когда не помещается в строку
+
+		self.set_elide(True)
 
 		self._last_text: str | None = None
+		self._last_progress: ScanProgress | None = None
 		self._active = False
 		self._path_visible = False
 
 		self.total_seconds = JsonData.scaner_minutes * 60
+
 		self.timer = QTimer(self)
 		self.timer.timeout.connect(self._on_tick)
+
 		self.reset()
+
+		Lng._register_callback(self.update_langs)
 
 	# --- Публичный интерфейс для WinMain ---
 
 	def show_status(self, progress: ScanProgress):
 		"""Прогресс сканера. Таймер останавливается, чтобы не перебивать текст."""
 		self.timer.stop()
+		self._last_progress = progress
+
 		alias, text = self.scan_progress_parts(progress)
 		self._show(alias, text, active=True)
 
@@ -157,12 +165,16 @@ class ProgressWidget(TransparentLabel):
 	def show_loading(self):
 		"""Запуск сканера до первого прогресса."""
 		self.timer.stop()
+		self._last_progress = None
+
 		self._show("", Lng.loading, active=False)
 		self.set_arrow_terminal.emit()
 
 	def show_timer(self):
 		"""Обратный отсчёт до следующего сканирования."""
+		self._last_progress = None
 		self.total_seconds = JsonData.scaner_minutes * 60
+
 		self._show("", self._timer_text(), active=False)
 		self.set_arrow_terminal.emit()
 		self.timer.start(1000)
@@ -170,19 +182,40 @@ class ProgressWidget(TransparentLabel):
 	def reset(self):
 		"""Пустое состояние без таймера."""
 		self.timer.stop()
+		self._last_progress = None
+
 		self._show("", "", active=False)
 		self.set_arrow_terminal.emit()
+
+	# --- Локализация ---
+
+	def update_langs(self):
+		if self._last_progress is not None:
+			alias, text = self.scan_progress_parts(self._last_progress)
+			self._show(alias, text, active=True)
+
+		elif self.timer.isActive():
+			self._show("", self._timer_text(), active=False)
+
+		elif self._last_text == Lng.loading:
+			self._show("", Lng.loading, active=False)
 
 	# --- Внутреннее ---
 
 	def _show(self, alias: str, text: str, active: bool):
 		full = f"{alias}{text}"
+
 		if full == self._last_text and active == self._active:
 			return
+
 		self._last_text = full
 		self._active = active
 
-		self.set_style("regular" if active else "gray", "small", "regular")
+		self.set_style(
+			"regular" if active else "gray",
+			"small",
+			"regular"
+		)
 		self.setText(full)
 
 		path_visible = bool(alias)
@@ -192,9 +225,11 @@ class ProgressWidget(TransparentLabel):
 
 	def _on_tick(self):
 		self.total_seconds -= 1
+
 		if self.total_seconds <= 0:
 			self.timer.stop()
 			return
+
 		self._show("", self._timer_text(), active=False)
 
 	def _timer_text(self) -> str:
@@ -203,10 +238,15 @@ class ProgressWidget(TransparentLabel):
 		return f"{Lng.next_search} {minutes:02d}:{seconds:02d}"
 
 	def scan_progress_parts(self, progress: ScanProgress) -> tuple[str, str]:
-		"""Подпись слева и текст статуса отдельно. Строится только в GUI-потоке, где доступен Lng."""
+		"""Подпись слева и текст статуса отдельно."""
 		if progress.kind == "search_dirs":
-			return f"{progress.mf_alias}: ", Lng.search_in_catalog.lower()
-		return f"{self._short_dir(progress.dir_path)}: ", (
+			return (
+				f"{progress.mf_alias}: ",
+				Lng.search_in_catalog.lower()
+			)
+
+		return (
+			f"{self._short_dir(progress.dir_path)}: ",
 			f"{Lng.indexing_files.lower()} "
 			f"{progress.current} {Lng.from_} {progress.total}"
 		)
@@ -214,18 +254,20 @@ class ProgressWidget(TransparentLabel):
 	# --- Отладка ---
 
 	def run_demo(self, step_ms: int = 3000):
-		"""Отладка: короткий, средний и длинный текст по кругу. Удаляется этим методом."""
+		"""Отладка: короткий, средний и длинный текст по кругу."""
 		texts = [
 			"ок",
 			"индексация файлов 12 из 340",
 			"/Users/evlosh/Library/Application Support/AddressBook/Sources/78F2B3EB-422E-4261-A7D8-75B254689072: индексация 9 из 10000",
 		]
+
 		self._demo_index = 0
 		self._demo_texts = texts
 
 		if not hasattr(self, "_demo_timer"):
 			self._demo_timer = QTimer(self)
 			self._demo_timer.timeout.connect(self._demo_step)
+
 		self._demo_timer.start(step_ms)
 		self._demo_step()
 
@@ -238,8 +280,10 @@ class ProgressWidget(TransparentLabel):
 	def _short_dir(path: str, max_parts: int = 15) -> str:
 		"""/Users/me/Downloads/Folder 1/images folder -> /…/Folder 1/images folder"""
 		parts = [p for p in path.split(os.sep) if p]
+
 		if len(parts) <= max_parts:
 			return os.sep + os.sep.join(parts)
+
 		return os.sep + "…" + os.sep + os.sep.join(parts[-max_parts:])
 
 
