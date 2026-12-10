@@ -381,55 +381,61 @@ class GridModeWidget(UPushButton):
 
 
 class GridSortWidget(TransparentWidget):
-	load_st_grid = pyqtSignal()
+    load_st_grid = pyqtSignal()
 
-	def __init__(self):
-		super().__init__()
+    def __init__(self):
+        super().__init__()
 
-		self.sort_icon = QIcon(str(gray("sort 2.svg")))
+        self.sort_icon = QIcon(str(gray("sort 2.svg")))
 
-		self.h_lay = QHBoxLayout(self)
-		self.h_lay.setContentsMargins(0, 0, 0, 0)
-		self.h_lay.setSpacing(5)
-		self.h_lay.setAlignment(Qt.AlignmentFlag.AlignVCenter)
+        self.h_lay = QHBoxLayout(self)
+        self.h_lay.setContentsMargins(0, 0, 0, 0)
+        self.h_lay.setSpacing(5)
+        self.h_lay.setAlignment(Qt.AlignmentFlag.AlignVCenter)
 
-		self.button = UPushButton("")
-		self.set_button_width()
-		self.set_sort_button_text()
-		self.button.setIcon(self.sort_icon)
-		self.h_lay.addWidget(self.button)
+        self.button = UPushButton("")
+        self.button.setIcon(self.sort_icon)
+        self.h_lay.addWidget(self.button)
 
-		register(self.button, "sort 2.svg")
+        register(self.button, "sort 2.svg")
 
-		self.button_menu = UMenu(parent=self)
-		self.button.setMenu(self.button_menu)
+        self.button_menu = UMenu(parent=self)
+        self.button.setMenu(self.button_menu)
 
-		mod_action = QAction(Lng.sort_by_mod, self.button_menu)
-		mod_action.triggered.connect(lambda: self.sort_btn_cmd(True))
-		self.button_menu.addAction(mod_action)
+        self.mod_action = QAction(Lng.sort_by_mod, self.button_menu)
+        self.mod_action.triggered.connect(lambda: self.sort_btn_cmd(True))
+        self.button_menu.addAction(self.mod_action)
 
-		recent_action = QAction(Lng.sort_by_recent, self.button_menu)
-		recent_action.triggered.connect(lambda: self.sort_btn_cmd(False))
-		self.button_menu.addAction(recent_action)
+        self.recent_action = QAction(Lng.sort_by_recent, self.button_menu)
+        self.recent_action.triggered.connect(lambda: self.sort_btn_cmd(False))
+        self.button_menu.addAction(self.recent_action)
 
-	def set_button_width(self):
-		word = max((Lng.sort_by_mod, Lng.sort_by_recent), key=len)
-		self.button.setText(word)
-		self.button.adjustSize()
-		offset = 40 # иконка слева и стрелочка справа
-		self.button.setFixedWidth(self.button.width() + offset)
+        self.update_langs()
 
-	def sort_btn_cmd(self, value: bool):
-		Dynamic.sort_by_mod_enabled = value
-		self.set_sort_button_text()
-		self.load_st_grid.emit()
+        Lng._register_callback(self.update_langs)
 
-	def set_sort_button_text(self):
-		if Dynamic.sort_by_mod_enabled:
-			text = Lng.sort_by_mod
-		else:
-			text = Lng.sort_by_recent
-		self.button.setText(text)
+    def update_langs(self):
+        # Обновляем пункты меню
+        self.mod_action.setText(Lng.sort_by_mod)
+        self.recent_action.setText(Lng.sort_by_recent)
+
+        # Обновляем текст кнопки и её ширину
+        text = Lng.sort_by_mod if Dynamic.sort_by_mod_enabled else Lng.sort_by_recent
+        self.button.setText(text)
+
+        metrics = QFontMetrics(self.button.font())
+        text_width = max(
+            metrics.horizontalAdvance(Lng.sort_by_mod),
+            metrics.horizontalAdvance(Lng.sort_by_recent)
+        )
+
+        # Запас под иконку и стрелку меню
+        self.button.setFixedWidth(text_width + 55)
+
+    def sort_btn_cmd(self, value: bool):
+        Dynamic.sort_by_mod_enabled = value
+        self.update_langs()
+        self.load_st_grid.emit()
 
 
 class GridFiltersWidget(TransparentWidget):
@@ -762,12 +768,8 @@ class Grid(UScrollVerticalArea):
 		self.grid_controls_widget.grid_mode_widget.setText(
 			Lng.captions_off if JsonData.square_thumbs else Lng.captions_on
 		)
-		self.grid_controls_widget.sort_widget.button.setText(
-			Lng.sort_by_mod if Dynamic.sort_by_mod_enabled else Lng.sort_by_recent
-		)
-		self.grid_controls_widget.filters_widget.button.setText(
-			Lng.filters
-		)
+		self.grid_controls_widget.sort_widget.update_langs()	
+		self.grid_controls_widget.filters_widget.button.setText(Lng.filters)
 
 	# --- Приложения ---
 
