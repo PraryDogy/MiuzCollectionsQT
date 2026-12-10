@@ -139,8 +139,6 @@ class RebootableSettings(LightGroupBox):
 	def __init__(self):
 		super().__init__()
 
-		self.show_root_folder = JsonData.root_folder_name
-
 		self.rus_flag_icon = QIcon(str(Static.COLOR_ICONS / "rus_flag.svg"))
 		self.eng_flag_icon = QIcon(str(Static.COLOR_ICONS / "eng_flag.svg"))
 
@@ -311,8 +309,8 @@ class RebootableSettings(LightGroupBox):
 		pass
 
 	def _toggle_root_folder(self, value: bool):
-		self.show_root_folder = value
 		JsonData.root_folder_name = value
+		JsonData.write_json_data()
 		self.set_root_btn_text()
 
 	def change_scan_time(self, value: int):
