@@ -598,8 +598,14 @@ class WinMain(UMainWindow):
 		self.settings_win.mf_created.connect(lambda mf: self.on_mf_created(mf, show_alert=False))
 		self.settings_win.mf_renamed.connect(self.on_mf_renamed)
 		self.settings_win.catalogs_reordered.connect(self.on_catalogs_reordered)
+		self.settings_win.update_root_thumbnails.connect(self.on_root_thumbnails_changed)
 		self.settings_win.center_to_parent(self.window())
 		self.settings_win.show()
+
+	def on_root_thumbnails_changed(self, _show_root: bool):
+		# высота подписи зависит от настройки, поэтому пересобираем сетку;
+		# выделение и прокрутка сохраняются
+		self._load_grid(keep_view=True)
 
 	def on_catalogs_reordered(self):
 		"""Порядок каталогов изменён в настройках: обновляем меню каталогов в шапке."""

@@ -1,5 +1,4 @@
 import os
-import re
 
 from PyQt6.QtCore import (QMimeData, QPoint, QRect, QSize, Qt, QTimer, QUrl,
 						  pyqtSignal)
@@ -98,6 +97,8 @@ class ThumbFilenameWid(TransparentLabel):
 
 
 class ThumbModWidget(TransparentLabel):
+	"""Подпись даты изменения. При включённой корневой папке добавляется вторая строка с каталогом."""
+
 	def __init__(self, data_item: DataItem):
 		super().__init__("")
 		self.data_item = data_item
@@ -106,32 +107,21 @@ class ThumbModWidget(TransparentLabel):
 		self.set_style("gray", "regular", "regular")
 		self.set_text()
 
-	def set_text(self):
-		day_month_year = f"{Lng.changed_short} {self.data_item.day_month_year}"
-		self.setText(day_month_year)
+	@staticmethod
+	def lines_count() -> int:
+		return 2 if JsonData.root_folder_name else 1
 
-
-class ThumbModCollWidget(TransparentLabel):
-	COLLECTION_RE = re.compile(r"^/+(?:\d+\s+)?([^/]+)")
-
-	def __init__(self, data_item: DataItem):
-		super().__init__("")
-		self.data_item = data_item
-		self.setAlignment(Qt.AlignmentFlag.AlignCenter)
-		self.set_elide(True)
-		self.set_style("gray", "regular", "regular")
-		self.set_text()
-
-	def set_text(self):
+	def _root_folder_name(self) -> str:
 		root = os.path.dirname(self.data_item.rel_path)
 		if len(root) == 1:
-			root_folder = Mf.current_mf.mf_alias
-		else:
-			paths_list = root.split(os.sep)
-			root_folder = paths_list[1]
-		day_month_year = f"{Lng.changed_short} {self.data_item.day_month_year}"
-		text = f"{day_month_year}\n{root_folder}"
-		self.setText(text)
+			return Mf.current_mf.mf_alias
+		return root.split(os.sep)[1]
+
+	def set_text(self):
+		lines = [f"{Lng.changed_short} {self.data_item.day_month_year}"]
+		if JsonData.root_folder_name:
+			lines.append(self._root_folder_name())
+		self.setText("\n".join(lines))
 
 
 class Thumb(TransparentFrame):
@@ -142,7 +132,6 @@ class Thumb(TransparentFrame):
 	img_h = 0       # высота области картинки
 	frame_w = 0     # полная ширина виджета Thumb
 	frame_h = 0     # полная высота виджета Thumb
-	blue_text_class = ThumbModWidget
 	BORDER_W = 2  # должна совпадать с border в QSS для Thumb и SquareThumb
 
 	# не передавай PARENT в Thumb, иначе не отображаются
@@ -194,7 +183,7 @@ class Thumb(TransparentFrame):
 		# Оценка по метрикам шрифта: имя файла + строки даты,
 		# плюс spacing и addSpacing(5) между элементами лейаута
 		fm = QFontMetrics(QApplication.font())
-		lines = 2 if cls.blue_text_class is ThumbModCollWidget else 1
+		lines = ThumbModWidget.lines_count()
 		return fm.height() * (1 + lines) + 5 + 3 * 3
 
 	@classmethod
@@ -202,9 +191,6 @@ class Thumb(TransparentFrame):
 		ind = Dynamic.current_pixmap_size_index
 		cls.thumb_width = Static.THUMB_WIDTHS[ind]
 		cls.thumb_offset = Static.THUMB_OFFSETS[ind]
-
-		if JsonData.root_folder_name:
-			Thumb.blue_text_class = ThumbModCollWidget
 
 		cls.img_w, cls.img_h = cls._img_box_size()
 		left, top, right, bottom = cls._margins()
@@ -219,7 +205,7 @@ class Thumb(TransparentFrame):
 		self.v_lay.addSpacing(2)
 		self.filename_widget = ThumbFilenameWid(self.data_item.filename)
 		self.v_lay.addWidget(self.filename_widget, alignment=Qt.AlignmentFlag.AlignCenter)
-		self.mod_widget = self.blue_text_class(self.data_item)
+		self.mod_widget = ThumbModWidget(self.data_item)
 		self.v_lay.addWidget(self.mod_widget, alignment=Qt.AlignmentFlag.AlignCenter)
 
 	def update_langs(self):

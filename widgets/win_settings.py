@@ -6,10 +6,10 @@ from functools import partial
 from pathlib import Path
 
 from PyQt6 import sip
-from PyQt6.QtCore import QEvent, QSize, Qt, QTimer, pyqtSignal
+from PyQt6.QtCore import QEvent, QObject, QSize, Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import QAction, QContextMenuEvent, QIcon, QImage, QPixmap
 from PyQt6.QtSvgWidgets import QSvgWidget
-from PyQt6.QtWidgets import (QAbstractItemView, QApplication, QGridLayout,
+from PyQt6.QtWidgets import (QAbstractItemView, QGridLayout,
 							 QHBoxLayout, QLineEdit, QSizePolicy, QSpacerItem,
 							 QSplitter, QVBoxLayout)
 
@@ -37,21 +37,34 @@ from .win_mf_edit import EditMfAliasWin, NewMfWin
 def restart_app():
 	ProcessWorker.stop_all()
 	os.execl(sys.executable, sys.executable, *sys.argv)
-	QApplication.exit(0)
 
 
 def show_files_cmd(*args):
 	try:
-		subprocess.Popen(["open", Static.APP_DATA_DIR])
+		subprocess.Popen(["open", str(Static.APP_DATA_DIR)])
 	except Exception as e:
 		print(e)
 
 
-class CancelChangesWin(ConfirmWin):
-	def __init__(self, text):
-		super().__init__(text, "red", "yellow")
-		self.confirm_btn.setText(Lng.do_not_save)
-		self.cancel_btn.setText(Lng.keep_editing)
+class DebouncedAction(QObject):
+	"""Откладывает вызов: серия быстрых срабатываний превращается в одну запись."""
+
+	def __init__(self, callback, delay_ms: int = 500, parent=None):
+		super().__init__(parent)
+		self._callback = callback
+		self._timer = QTimer(self)
+		self._timer.setSingleShot(True)
+		self._timer.setInterval(delay_ms)
+		self._timer.timeout.connect(self._callback)
+
+	def trigger(self):
+		self._timer.start()
+
+	def flush(self):
+		"""Выполняет отложенный вызов немедленно, если он ещё не выполнен."""
+		if self._timer.isActive():
+			self._timer.stop()
+			self._callback()
 
 
 class RowArrowWidget(TransparentFrame):
@@ -127,16 +140,22 @@ class RowArrowWidget(TransparentFrame):
 
 
 class RebootableSettings(LightGroupBox):
-	changed = pyqtSignal()
+	update_root_thumbnails = pyqtSignal(bool)
 
 	SPIN_MAX = 60
 	SPIN_MIN = 0
+	SAVE_DELAY_MS = 500
 
 	def __init__(self):
 		super().__init__()
 
 		self.rus_flag_icon = QIcon(str(Static.COLOR_ICONS / "rus_flag.svg"))
 		self.eng_flag_icon = QIcon(str(Static.COLOR_ICONS / "eng_flag.svg"))
+
+		# кнопка меняется сразу, в JSON пишем с задержкой
+		self._root_draft = bool(JsonData.root_folder_name)
+		self._scan_saver = DebouncedAction(self._save_scan_time, self.SAVE_DELAY_MS, self)
+		self._root_saver = DebouncedAction(self._save_root_folder, self.SAVE_DELAY_MS, self)
 
 		main_layout = QVBoxLayout(self)
 		main_layout.setContentsMargins(8, 5, 8, 5)
@@ -150,7 +169,6 @@ class RebootableSettings(LightGroupBox):
 
 		self._create_root_folder_widget(main_layout)
 
-		# Регистрируем окно один раз
 		Lng._register_callback(self.update_langs)
 
 	def _create_language_widget(self, layout):
@@ -182,7 +200,6 @@ class RebootableSettings(LightGroupBox):
 			action.triggered.connect(
 				lambda checked=False, i=index: self.set_language(i)
 			)
-
 			menu.addAction(action)
 			self.lang_actions.append(action)
 
@@ -190,13 +207,10 @@ class RebootableSettings(LightGroupBox):
 		layout.addWidget(self.lng_row)
 
 		self._update_language_icon()
-		self._update_language_checked()
 
 	def _create_scanner_widget(self, layout):
 		self.spin = USpinBox(self)
-		self.spin.setContextMenuPolicy(
-			Qt.ContextMenuPolicy.NoContextMenu
-		)
+		self.spin.setContextMenuPolicy(Qt.ContextMenuPolicy.NoContextMenu)
 		self.spin.setRange(self.SPIN_MIN, self.SPIN_MAX)
 		self.spin.findChild(QLineEdit).setTextMargins(3, 0, 3, 0)
 		self.spin.setSuffix(f" {Lng.minutes}")
@@ -211,12 +225,11 @@ class RebootableSettings(LightGroupBox):
 			hoverable=False,
 			margins=(5, 0, 5, 0),
 		)
-
 		layout.addWidget(self.scanner_row)
 
 	def _create_root_folder_widget(self, layout):
-		self.shot_roow_btn = UPushButton("")
-		self.shot_roow_btn.setFixedWidth(60)
+		self.root_folder_btn = UPushButton("")
+		self.root_folder_btn.setFixedWidth(60)
 
 		menu = UMenu(parent=self)
 		self.root_folder_actions = []
@@ -229,60 +242,43 @@ class RebootableSettings(LightGroupBox):
 		for title, value in options:
 			action = QAction(title, menu)
 			action.triggered.connect(
-				lambda checked=False, v=value: self._toggle_root_folder(v)
+				lambda checked=False, v=value: self._on_root_folder_chosen(v)
 			)
-
 			menu.addAction(action)
 			self.root_folder_actions.append(action)
 
-		self.shot_roow_btn.setMenu(menu)
+		self.root_folder_btn.setMenu(menu)
 
 		self.root_folder_row = RowArrowWidget(
 			Lng.advanced_info,
 			Static.COLOR_ICONS / "base_folder.svg",
-			right_widget=self.shot_roow_btn,
+			right_widget=self.root_folder_btn,
 			arrow=False,
 			hoverable=False,
 			margins=(5, 0, 5, 0),
 		)
-
 		layout.addWidget(self.root_folder_row)
-
 
 		self.set_root_btn_text()
 
 	def set_root_btn_text(self):
-		if JsonData.root_folder_name:
-			self.shot_roow_btn.setText(Lng.show)
-		else:
-			self.shot_roow_btn.setText(Lng.not_show)
+		self.root_folder_btn.setText(Lng.show if self._root_draft else Lng.not_show)
 
 	def update_langs(self):
-		# Подписи
 		self.lng_row.text_widget.setText(Lng.language_max)
 		self.scanner_row.text_widget.setText(Lng.search_interval)
 		self.root_folder_row.text_widget.setText(Lng.advanced_info)
 		self.set_root_btn_text()
 
-		# SpinBox
 		self.spin.setSuffix(f" {Lng.minutes}")
 
-		# Меню языков
-		for action, text in zip(
-			self.lang_actions,
-			(Lng.lng_menu_rus, Lng.lng_menu_eng)
-		):
+		for action, text in zip(self.lang_actions, (Lng.lng_menu_rus, Lng.lng_menu_eng)):
 			action.setText(text)
 
-		# Меню корневой папки
-		for action, text in zip(
-			self.root_folder_actions,
-			(Lng.show, Lng.not_show)
-		):
+		for action, text in zip(self.root_folder_actions, (Lng.show, Lng.not_show)):
 			action.setText(text)
 
 		self._update_language_icon()
-		self._update_language_checked()
 
 	def set_language(self, index):
 		if JsonData.lng_index == index:
@@ -290,41 +286,57 @@ class RebootableSettings(LightGroupBox):
 
 		JsonData.lng_index = index
 		Lng.init_lang(index)
-
 		JsonData.write_json_data()
 
 	def _update_language_icon(self):
-		icon = (
-			self.rus_flag_icon
-			if JsonData.lng_index == 0
-			else self.eng_flag_icon
-		)
+		icon = self.rus_flag_icon if JsonData.lng_index == 0 else self.eng_flag_icon
 		self.lng_btn.setIcon(icon)
 
-	def _update_language_checked(self):
-		pass
+	# --- корневая папка ---------------------------------------------------
 
-	def _toggle_root_folder(self, value: bool):
-		JsonData.root_folder_name = value
-		JsonData.write_json_data()
+	def _on_root_folder_chosen(self, value: bool):
+		if value == self._root_draft:
+			return
+		self._root_draft = value
 		self.set_root_btn_text()
+		self._root_saver.trigger()
+
+	def _save_root_folder(self):
+		if self._root_draft == bool(JsonData.root_folder_name):
+			return
+		JsonData.root_folder_name = self._root_draft
+		JsonData.write_json_data()
+		self.update_root_thumbnails.emit(self._root_draft)
+
+	# --- интервал сканера -------------------------------------------------
 
 	def change_scan_time(self, value: int):
+		# при переходе через границу спин «заворачивается»; сохраняем то, что показано
 		if value == self.SPIN_MAX:
-			self.spin.blockSignals(True)
-			self.spin.setValue(self.SPIN_MIN + 1)
-			self.spin.blockSignals(False)
-			value = self.SPIN_MIN
-
+			self._set_spin_silently(self.SPIN_MIN + 1)
 		elif value == self.SPIN_MIN:
-			self.spin.blockSignals(True)
-			self.spin.setValue(self.SPIN_MAX - 1)
-			self.spin.blockSignals(False)
-			value = self.SPIN_MAX
+			self._set_spin_silently(self.SPIN_MAX - 1)
 
+		self._scan_saver.trigger()
+
+	def _set_spin_silently(self, value: int):
+		self.spin.blockSignals(True)
+		self.spin.setValue(value)
+		self.spin.blockSignals(False)
+
+	def _save_scan_time(self):
+		value = self.spin.value()
+		if value == JsonData.scaner_minutes:
+			return
 		JsonData.scaner_minutes = value
-
 		JsonData.write_json_data()
+
+	# --- ----------------------------------------------------------------
+
+	def flush(self):
+		"""Записывает отложенные значения сразу. Вызывать при уходе со страницы и закрытии окна."""
+		self._scan_saver.flush()
+		self._root_saver.flush()
 
 
 class StatRow(TransparentWidget):
@@ -520,7 +532,6 @@ class SizesWin(UMainWindow):
 
 class CatalogOrderWin(UMainWindow):
 	order_saved = pyqtSignal()
-	ROW_HEIGHT = 30   # совпадает с height у UListWidget::item в QSS
 
 	def __init__(self, parent=None):
 		super().__init__(parent)
@@ -587,9 +598,8 @@ class CatalogOrderWin(UMainWindow):
 		for alias in aliases:
 			item = UListWidgetItem(parent=self.list_widget, text=alias)
 			item.setData(Qt.ItemDataRole.UserRole, alias)
-			self.list_widget.addItem(item)
-
 			item.setIcon(QIcon(str(Static.COLOR_ICONS / "image_folder.svg")))
+			self.list_widget.addItem(item)
 
 		self.list_widget.setCurrentRow(0)
 
@@ -603,6 +613,9 @@ class CatalogOrderWin(UMainWindow):
 		self._fill_list(sorted(self._current_aliases(), key=str.lower))
 
 	def _save(self):
+		# окно закрываем, поэтому алерт центрируем относительно родителя
+		host = self.parentWidget() or self
+
 		new_order = self._current_aliases()
 		by_alias = {mf.mf_alias: mf for mf in Mf.items}
 		Mf.items[:] = [by_alias[alias] for alias in new_order if alias in by_alias]
@@ -613,7 +626,7 @@ class CatalogOrderWin(UMainWindow):
 
 		self.allert = AllertWin(Lng.changes_saved, "blue", "green")
 		self.allert.ok_clicked.connect(self.allert.deleteLater)
-		self.allert.center_to_parent(self.window())
+		self.allert.center_to_parent(host)
 		self.allert.show()
 
 	def keyPressEvent(self, a0):
@@ -657,13 +670,12 @@ class NonRebootableSettings(LightGroupBox):
 		Lng._register_callback(self.update_langs)
 
 	def show_order_win(self, *args):
-		self.order_win = CatalogOrderWin()
+		self.order_win = CatalogOrderWin(parent=self.window())
 		self.order_win.order_saved.connect(self.catalog_order_changed.emit)
 		self.order_win.center_to_parent(self.window())
 		self.order_win.show()
 
 	def erase_all_data(self, *args):
-
 		def fin():
 			self.hide()
 			shutil.rmtree(Static.APP_DATA_DIR, ignore_errors=True)
@@ -891,10 +903,8 @@ class AboutWid(LightGroupBox):
 
 
 class GeneralSettings(DarkGroupBox):
-	changed = pyqtSignal()
-	restart_scaner = pyqtSignal()
 	catalogs_reordered = pyqtSignal()
-	saved = pyqtSignal()
+	update_root_thumbnails = pyqtSignal(bool)
 
 	def __init__(self):
 		super().__init__()
@@ -908,7 +918,9 @@ class GeneralSettings(DarkGroupBox):
 		v_lay.addWidget(self.title_wid)
 
 		self.rebootable_settings = RebootableSettings()
-		self.rebootable_settings.changed.connect(self.changed.emit)
+		self.rebootable_settings.update_root_thumbnails.connect(
+			self.update_root_thumbnails.emit
+		)
 		v_lay.addWidget(self.rebootable_settings)
 
 		non_rebootable = NonRebootableSettings()
@@ -926,29 +938,11 @@ class GeneralSettings(DarkGroupBox):
 	def update_langs(self):
 		self.title_wid.set_text(Lng.general_settings)
 
-	def save_changes(self):
-		pass
-
-	@staticmethod
-	def _save_with_restart(lng_index: int, scaner: int, theme, root: bool):
-		JsonData.lng_index = lng_index
-		JsonData.scaner_minutes = scaner
-		JsonData.theme = theme
-		JsonData.root_folder_name = root
-		JsonData.write_json_data()
-		restart_app()
-
-	@staticmethod
-	def _write_json(scaner: int, theme, root: bool):
-		JsonData.scaner_minutes = scaner
-		JsonData.theme = theme
-		JsonData.root_folder_name = root
-		JsonData.write_json_data()
+	def flush(self):
+		self.rebootable_settings.flush()
 
 
 class MfRepairGroup(LightHoverGroupBox):
-
-	# WIDTH = 330
 	def __init__(self, title, description):
 		super().__init__()
 		self.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -989,22 +983,12 @@ class MfRepairWin(UMainWindow):
 		big_repair.clicked.connect(self.full_repair_clicked.emit)
 		self.h_lay.addWidget(big_repair)
 
-		btn_wrapper = TransparentWidget()
-		self.central_layout.addWidget(btn_wrapper)
-		btn_wrapper_lay = QHBoxLayout(btn_wrapper)
-		btn_wrapper_lay.setContentsMargins(0, 0, 0, 0)
-		btn_wrapper_lay.setSpacing(5)
-
-		btn_wrapper_lay.addStretch()
-
 		self.central_layout.setSpacing(5)
 
 		close_wrapper = TransparentWidget()
 		close_layout = QHBoxLayout(close_wrapper)
 		close_layout.setContentsMargins(0, 0, 0, 0)
 		close_layout.setSpacing(0)
-
-		# close_layout.addStretch(1)
 
 		close_btn = ActiveButton(Lng.close)
 		close_btn.clicked.connect(self.deleteLater)
@@ -1040,159 +1024,140 @@ class MfRemoveWidget(ArrowActionWidget):
 
 
 class IgnoreListWin(UMainWindow):
-    ok_clicked = pyqtSignal(list)
+	ok_clicked = pyqtSignal(list)
 
-    def __init__(self, mf: Mf, parent=None):
-        super().__init__(parent)
-        self.set_always_on_top()
-        self.set_close_only()
-        self.setWindowTitle(Lng.ignore_list)
+	def __init__(self, mf: Mf, parent=None):
+		super().__init__(parent)
+		self.set_always_on_top()
+		self.set_close_only()
+		self.setWindowTitle(Lng.ignore_list)
 
-        self.mf = mf
-        # Черновик: изменения применяются только после нажатия «Сохранить»
-        self.draft_stop_list = list(self.mf.mf_stop_list)
+		self.mf = mf
+		# черновик: изменения применяются только после нажатия «Сохранить»
+		self.draft_stop_list = list(self.mf.mf_stop_list)
 
-        self.group_box = DarkGroupBox()
-        self.group_lay = QVBoxLayout(self.group_box)
-        self.group_lay.setContentsMargins(10, 5, 10, 10)
-        self.group_lay.setSpacing(10)
+		self.group_box = DarkGroupBox()
+		self.group_lay = QVBoxLayout(self.group_box)
+		self.group_lay.setContentsMargins(10, 5, 10, 10)
+		self.group_lay.setSpacing(10)
 
-        self.title_widget = TitleWidget(
-            Lng.ignore_list,
-            Lng.ignore_list_descr_short,
-            Static.COLOR_ICONS / "stop.svg",
-            sep=False
-        )
-        self.title_widget.set_margins(5, 0, 5, 0)
-        self.group_lay.addWidget(self.title_widget)
+		self.title_widget = TitleWidget(
+			Lng.ignore_list,
+			Lng.ignore_list_descr_short,
+			Static.COLOR_ICONS / "stop.svg",
+			sep=False
+		)
+		self.title_widget.set_margins(5, 0, 5, 0)
+		self.group_lay.addWidget(self.title_widget)
 
-        self.v_list_widget = UListWidget()
-        self.v_list_widget.setContextMenuPolicy(
-            Qt.ContextMenuPolicy.CustomContextMenu
-        )
-        self.v_list_widget.customContextMenuRequested.connect(
-            self._show_item_menu
-        )
-        self.group_lay.addWidget(self.v_list_widget)
-        self.v_list_widget.installEventFilter(self)
+		self.v_list_widget = UListWidget()
+		self.v_list_widget.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+		self.v_list_widget.customContextMenuRequested.connect(self._show_item_menu)
+		self.group_lay.addWidget(self.v_list_widget)
+		self.v_list_widget.installEventFilter(self)
 
-        # Заглушка внутри списка
-        self.empty_lbl = TransparentLabel(
-            Lng.list_empty,
-            parent=self.v_list_widget
-        )
-        self.empty_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.empty_lbl.hide()
+		# заглушка внутри списка
+		self.empty_lbl = TransparentLabel(Lng.list_empty, parent=self.v_list_widget)
+		self.empty_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
+		self.empty_lbl.hide()
 
-        self._refresh_list()
+		self._refresh_list()
 
-        self.central_layout.addWidget(self.group_box)
+		self.central_layout.addWidget(self.group_box)
 
-        btns_wrapper = TransparentWidget()
-        self.central_layout.addWidget(btns_wrapper)
+		btns_wrapper = TransparentWidget()
+		self.central_layout.addWidget(btns_wrapper)
 
-        btns_lay = QHBoxLayout(btns_wrapper)
-        btns_lay.setContentsMargins(0, 0, 0, 0)
-        btns_lay.setSpacing(5)
+		btns_lay = QHBoxLayout(btns_wrapper)
+		btns_lay.setContentsMargins(0, 0, 0, 0)
+		btns_lay.setSpacing(5)
 
-        remove_btn = UPushButton(Lng.delete)
-        remove_btn.clicked.connect(self.btn_cmd)
-        btns_lay.addWidget(remove_btn)
+		remove_btn = UPushButton(Lng.delete)
+		remove_btn.clicked.connect(self.btn_cmd)
+		btns_lay.addWidget(remove_btn)
 
-        btns_lay.addStretch()
+		btns_lay.addStretch()
 
-        close_btn = UPushButton(Lng.close)
-        close_btn.clicked.connect(self._try_close)
-        btns_lay.addWidget(close_btn)
+		close_btn = UPushButton(Lng.close)
+		close_btn.clicked.connect(self._try_close)
+		btns_lay.addWidget(close_btn)
 
-        save_btn = ActiveButton(Lng.save)
-        save_btn.clicked.connect(self.save_changes)
-        btns_lay.addWidget(save_btn)
+		save_btn = ActiveButton(Lng.save)
+		save_btn.clicked.connect(self.save_changes)
+		btns_lay.addWidget(save_btn)
 
-        self.resize(380, 100)
-        self.setMinimumWidth(380)
-        self.set_fixed_height_wraps()
+		self.resize(380, 100)
+		self.setMinimumWidth(380)
+		self.set_fixed_height_wraps()
 
-    def btn_cmd(self):
-        item = self.v_list_widget.currentItem()
-        if item is None:
-            self.allert = AllertWin(
-                Lng.select_item_to_remove,
-                "blue",
-                "blue"
-            )
-            self.allert.center_to_parent(self)
-            self.allert.show()
-            return
+	def btn_cmd(self):
+		item = self.v_list_widget.currentItem()
+		if item is None:
+			self.allert = AllertWin(Lng.select_item_to_remove, "blue", "blue")
+			self.allert.center_to_parent(self)
+			self.allert.show()
+			return
 
-        self.remove_from_stop_list(item.rel_path)
+		self.remove_from_stop_list(item.rel_path)
 
-    def _refresh_list(self):
-        """Перерисовывает список по черновику."""
-        self.v_list_widget.clear()
+	def _refresh_list(self):
+		"""Перерисовывает список по черновику."""
+		self.v_list_widget.clear()
 
-        for path in self.draft_stop_list:
-            p = self.mf.create_abs_path(path)
-            item = UListWidgetItem(
-                parent=self.v_list_widget,
-                text=p
-            )
-            item.setToolTip(p)
-            item.rel_path = path
+		for path in self.draft_stop_list:
+			p = self.mf.create_abs_path(path)
+			item = UListWidgetItem(parent=self.v_list_widget, text=p)
+			item.setToolTip(p)
+			item.rel_path = path
 
-        self.empty_lbl.setVisible(not self.draft_stop_list)
-        self._place_empty_lbl()
+		self.empty_lbl.setVisible(not self.draft_stop_list)
+		self._place_empty_lbl()
 
-    def _place_empty_lbl(self):
-        """Центрирует заглушку в области списка."""
-        lw = self.v_list_widget
-        self.empty_lbl.setGeometry(0, 0, lw.width(), lw.height())
+	def _place_empty_lbl(self):
+		"""Центрирует заглушку в области списка."""
+		lw = self.v_list_widget
+		self.empty_lbl.setGeometry(0, 0, lw.width(), lw.height())
 
-    def eventFilter(self, obj, event):
-        if (
-            obj is self.v_list_widget
-            and event.type() == QEvent.Type.Resize
-        ):
-            self._place_empty_lbl()
+	def eventFilter(self, obj, event):
+		if obj is self.v_list_widget and event.type() == QEvent.Type.Resize:
+			self._place_empty_lbl()
 
-        return super().eventFilter(obj, event)
+		return super().eventFilter(obj, event)
 
-    def _show_item_menu(self, pos):
-        item = self.v_list_widget.itemAt(pos)
-        if item is None:
-            return
+	def _show_item_menu(self, pos):
+		item = self.v_list_widget.itemAt(pos)
+		if item is None:
+			return
 
-        menu = UMenu(parent=self)
-        act = QAction(Lng.remove_from_ignore_list, menu)
-        act.triggered.connect(
-            lambda: self.remove_from_stop_list(item.rel_path)
-        )
-        menu.addAction(act)
-        menu.exec(self.v_list_widget.mapToGlobal(pos))
+		menu = UMenu(parent=self)
+		act = QAction(Lng.remove_from_ignore_list, menu)
+		act.triggered.connect(lambda: self.remove_from_stop_list(item.rel_path))
+		menu.addAction(act)
+		menu.exec(self.v_list_widget.mapToGlobal(pos))
 
-    def remove_from_stop_list(self, path: str):
-        """Удаляет элемент только из черновика."""
-        if path not in self.draft_stop_list:
-            return
+	def remove_from_stop_list(self, path: str):
+		"""Удаляет элемент только из черновика."""
+		if path not in self.draft_stop_list:
+			return
 
-        self.draft_stop_list.remove(path)
-        self._refresh_list()
+		self.draft_stop_list.remove(path)
+		self._refresh_list()
 
-    def save_changes(self):
-        """Применяет изменения и закрывает окно."""
-        self.ok_clicked.emit(list(self.draft_stop_list))
-        self.deleteLater()
+	def save_changes(self):
+		"""Применяет изменения и закрывает окно."""
+		self.ok_clicked.emit(list(self.draft_stop_list))
+		self.deleteLater()
 
-    def _try_close(self):
-        """Закрывает окно без сохранения изменений."""
-        self.deleteLater()
+	def _try_close(self):
+		"""Закрывает окно без сохранения изменений."""
+		self.deleteLater()
 
-    def keyPressEvent(self, a0):
-        if a0.key() == Qt.Key.Key_Escape:
-            self._try_close()
-            return
+	def keyPressEvent(self, a0):
+		if a0.key() == Qt.Key.Key_Escape:
+			self._try_close()
+			return
 
-        super().keyPressEvent(a0)
+		super().keyPressEvent(a0)
 
 
 class MfStopListWidget(LightHoverGroupBox):
@@ -1201,7 +1166,6 @@ class MfStopListWidget(LightHoverGroupBox):
 	def __init__(self, mf: Mf):
 		super().__init__()
 		self.mf = mf
-		self.draft_stop_list = list(self.mf.mf_stop_list)
 		self.ignore_win = None
 		self.alert = None
 
@@ -1247,7 +1211,6 @@ class MfStopListWidget(LightHoverGroupBox):
 			return
 
 		self.mf.mf_stop_list = list(stop_list)
-		self.draft_stop_list = list(stop_list)
 		Mf.write_json_data()
 
 		alert = AllertWin(Lng.stop_list_updated, "blue", "green")
@@ -1263,8 +1226,6 @@ class MfStopListWidget(LightHoverGroupBox):
 
 
 class ExportMf(ArrowActionWidget):
-	applied = pyqtSignal()
-
 	def __init__(self, mf: Mf):
 		super().__init__(
 			title=Lng.export_catalog,
@@ -1369,13 +1330,21 @@ class MfSettings(DarkGroupBox):
 	mf_removed = pyqtSignal()
 	repair_done = pyqtSignal(str)   # clean_type: "simple_repair" или "full_repair"
 	restart_scaner = pyqtSignal()   # папка изменена, сканер нужно перезапустить
-	saved = pyqtSignal()            # изменения записаны, WinSettings может закрыться
+	saved = pyqtSignal()            # изменения записаны
 	renamed = pyqtSignal(str)
 
 	def __init__(self, mf: Mf):
 		super().__init__()
 
 		self.mf = mf
+
+		# состояние окон и задач, которое создаётся позже
+		self.repair_win = None
+		self.edit_mf_alias = None
+		self.cleaner_win = None
+		self.cleaner_result = None
+		self.cleaner_min_time = False
+		self._cleaner_pid = 0
 
 		main_lay = QVBoxLayout(self)
 		main_lay.setContentsMargins(10, 10, 10, 15)
@@ -1505,7 +1474,7 @@ class MfSettings(DarkGroupBox):
 			self._start_cleaner_with_progress(clean_type)
 			return
 
-		# ремонт без окна ожидания, как раньше
+		# ремонт без окна ожидания
 		self.reset_task = MfCleaner(self.mf, clean_type)
 		self.reset_task.sigs.finished_.connect(
 			lambda ok: self._on_cleaner_finished(ok, clean_type)
@@ -1513,7 +1482,7 @@ class MfSettings(DarkGroupBox):
 		UThreadPool.start(self.reset_task)
 
 	def _start_cleaner_with_progress(self, clean_type: str):
-		self._cleaner_pid = getattr(self, "_cleaner_pid", 0) + 1
+		self._cleaner_pid += 1
 		pid = self._cleaner_pid
 
 		self.cleaner_win = PleaseWaitWin(text=self._cleaner_text(0))
@@ -1574,89 +1543,15 @@ class MfSettings(DarkGroupBox):
 		return super().mouseReleaseEvent(a0)
 
 
-class MfOrderPage(DarkGroupBox):
-	order_changed = pyqtSignal()
-	DEBOUNCE_MS = 1000
-
-	def __init__(self):
-		super().__init__()
-
-		main_lay = QVBoxLayout(self)
-		main_lay.setContentsMargins(10, 10, 10, 10)
-		main_lay.setSpacing(10)
-
-		title = TitleWidget(
-			title=Lng.catalog_sort,
-			descr=Lng.catalog_sort_descr,
-			sep=False
-		)
-		title.set_margins(5, 0, 5, 0)
-		main_lay.addWidget(title)
-
-		self.list_widget = UListWidget()
-		self.list_widget.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
-		self.list_widget.setDragEnabled(True)
-		self.list_widget.setAcceptDrops(True)
-		self.list_widget.setDropIndicatorShown(True)
-		self.list_widget.setDragDropMode(QAbstractItemView.DragDropMode.InternalMove)
-		self.list_widget.setDefaultDropAction(Qt.DropAction.MoveAction)
-		self.list_widget.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
-		main_lay.addWidget(self.list_widget)
-
-		# в данные строки кладём alias, по нему потом восстанавливаем порядок Mf
-		for mf in Mf.items:
-			item = UListWidgetItem(parent=self.list_widget, text=mf.mf_alias)
-			item.setData(Qt.ItemDataRole.UserRole, mf.mf_alias)
-			self.list_widget.addItem(item)
-
-		self._timer = QTimer(self)
-		self._timer.setSingleShot(True)
-		self._timer.timeout.connect(self._commit)
-
-		# при перетаскивании Qt может испустить любой из этих сигналов, debounce схлопывает их
-		model = self.list_widget.model()
-		model.rowsMoved.connect(self._schedule)
-		model.rowsInserted.connect(self._schedule)
-		model.rowsRemoved.connect(self._schedule)
-
-		self.list_widget.setCurrentRow(0)
-
-		self.ensurePolished()
-
-	def _schedule(self, *args):
-		self._timer.start(self.DEBOUNCE_MS)
-
-	def flush(self):
-		"""Записывает отложенное изменение немедленно (при уходе со страницы или закрытии)."""
-		if not self._timer.isActive():
-			return
-		self._timer.stop()
-		self._commit()
-
-	def _commit(self):
-		new_order = [
-			self.list_widget.item(i).data(Qt.ItemDataRole.UserRole)
-			for i in range(self.list_widget.count())
-		]
-		current_order = [mf.mf_alias for mf in Mf.items]
-		if new_order == current_order:
-			return
-
-		by_alias = {mf.mf_alias: mf for mf in Mf.items}
-		Mf.items[:] = [by_alias[alias] for alias in new_order if alias in by_alias]
-		Mf.write_json_data()
-		self.order_changed.emit()
-
-
 class WinSettings(UMainWindow):
 	closed = pyqtSignal()
 	mf_removed = pyqtSignal()
 	repair_done = pyqtSignal(str)
 	restart_scaner = pyqtSignal()
 	mf_created = pyqtSignal(object)
-	catalogs_reordered = pyqtSignal()   # главному окну: порядок каталогов изменён
+	catalogs_reordered = pyqtSignal()
 	mf_renamed = pyqtSignal(str)
-	load_st_grid = pyqtSignal()
+	update_root_thumbnails = pyqtSignal(bool)   # наружу, главному окну
 	WIDTH = 700
 
 	def __init__(self):
@@ -1734,11 +1629,7 @@ class WinSettings(UMainWindow):
 		self.left_menu.setCurrentRow(row)
 		self._switch_page(row)
 
-		self.allert = AllertWin(
-			Lng.mf_created.format(mf_alias=mf.mf_alias),
-			"blue",
-			"green"
-		)
+		self.allert = AllertWin(Lng.mf_created.format(mf_alias=mf.mf_alias), "blue", "green")
 		self.allert.center_to_parent(self)
 		QTimer.singleShot(500, self.allert.show)
 
@@ -1750,11 +1641,7 @@ class WinSettings(UMainWindow):
 		self.left_menu.setCurrentRow(row)
 		self._switch_page(row)
 
-		self.allert = AllertWin(
-			Lng.catalog_removed.format(mf_alias=mf.mf_alias),
-			"blue",
-			"green"
-		)
+		self.allert = AllertWin(Lng.catalog_removed.format(mf_alias=mf.mf_alias), "blue", "green")
 		self.allert.center_to_parent(self)
 		self.allert.show()
 
@@ -1766,8 +1653,8 @@ class WinSettings(UMainWindow):
 
 		if data is None:
 			r_wid = GeneralSettings()
-			r_wid.restart_scaner.connect(self.restart_scaner.emit)
 			r_wid.catalogs_reordered.connect(self._on_catalogs_reordered)
+			r_wid.update_root_thumbnails.connect(self.update_root_thumbnails.emit)
 		else:
 			r_wid = MfSettings(data)
 			r_wid.mf_removed.connect(lambda: self._on_mf_removed(data))
@@ -1791,29 +1678,17 @@ class WinSettings(UMainWindow):
 
 		self.mf_renamed.emit(new_alias)
 
-	def _on_order_changed(self):
-		# порядок в Mf.items уже записан: перестраиваем меню и сообщаем главному окну
-		self.left_menu.blockSignals(True)
-		self._build_left_menu()
-		self.left_menu.setCurrentRow(1)
-		self.current_idx = 1
-		self.left_menu.blockSignals(False)
-
-		self.catalogs_reordered.emit()
-
-	def _flush_page(self):
-		# отложенная запись сортировки не должна потеряться при уходе со страницы
-		if isinstance(self.current_page, MfOrderPage):
-			self.current_page.flush()
-
 	def _on_repair_done(self, clean_type: str):
 		self.repair_done.emit(clean_type)
 
 	def clear_right_side(self):
-		wids = (GeneralSettings, MfSettings)
-		right_wid = self.right_wid.findChild(wids)
-		if right_wid is not None:
-			right_wid.deleteLater()
+		page = self.current_page
+		if page is not None:
+			# отложенные значения общих настроек записываем до удаления страницы
+			if isinstance(page, GeneralSettings):
+				page.flush()
+			self.right_lay.removeWidget(page)
+			page.deleteLater()
 		self.current_page = None
 
 	def left_menu_click(self, *args):
@@ -1822,7 +1697,6 @@ class WinSettings(UMainWindow):
 			return
 
 		self._switch_page(new_idx)
-
 
 	def _switch_page(self, idx: int):
 		self.clear_right_side()
@@ -1842,6 +1716,12 @@ class WinSettings(UMainWindow):
 		self.left_menu.blockSignals(False)
 
 		self.catalogs_reordered.emit()
+
+	def closeEvent(self, event):
+		if isinstance(self.current_page, GeneralSettings):
+			self.current_page.flush()
+		self.closed.emit()
+		super().closeEvent(event)
 
 	def keyPressEvent(self, a0):
 		if a0.key() == Qt.Key.Key_Escape:

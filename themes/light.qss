@@ -178,10 +178,6 @@ ThumbModWidget {
     font-size: 11px;
 }
 
-/* PY: размер шрифта 11px — QFont в коде. */
-ThumbModCollWidget {
-    font-size: 11px;
-}
 
 #TitleLabel {
     font-weight: bold;
