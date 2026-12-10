@@ -756,6 +756,19 @@ class Grid(UScrollVerticalArea):
 
 		self.verticalScrollBar().valueChanged.connect(self.checkScrollValue)
 
+		Lng._register_callback(self.update_langs)
+
+	def update_langs(self):
+		self.grid_controls_widget.grid_mode_widget.setText(
+			Lng.captions_off if JsonData.square_thumbs else Lng.captions_on
+		)
+		self.grid_controls_widget.sort_widget.button.setText(
+			Lng.sort_by_mod if Dynamic.sort_by_mod_enabled else Lng.sort_by_recent
+		)
+		self.grid_controls_widget.filters_widget.button.setText(
+			Lng.filters
+		)
+
 	# --- Приложения ---
 
 	def _update_tags_visibility(self):
