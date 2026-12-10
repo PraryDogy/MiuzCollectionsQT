@@ -6,11 +6,8 @@
 
 import os
 import shutil
-import sqlite3
 import subprocess
 import sys
-import tempfile
-import zipfile
 from datetime import datetime
 from pathlib import Path
 
@@ -61,65 +58,6 @@ def include_files(source_dir: Path, exclude_dirs: frozenset[str] = frozenset()):
     return data_files
 
 
-def _clean_db_copy(src_db: Path, tmp_dir: Path) -> Path:
-    """Копия БД с очищенной таблицей properties. Оригинал не меняется."""
-    db_table = "properties"
-    copy_db = tmp_dir / src_db.name
-
-    src = sqlite3.connect(f"{src_db.resolve().as_uri()}?mode=ro", uri=True)
-    dst = sqlite3.connect(copy_db)
-    try:
-        src.backup(dst)  # согласованная копия, в том числе при WAL
-    finally:
-        src.close()
-
-    try:
-        dst.execute(f"DELETE FROM {db_table}")
-        dst.commit()
-        dst.execute("VACUUM")
-    finally:
-        dst.close()
-
-    return copy_db
-
-
-# кэш перекрашенных иконок создаётся при запуске, в сборку не нужен
-PACK_EXCLUDE_DIRS = frozenset({"icon_cache"})
-
-
-def pack_files() -> Path:
-    root = Static.APP_DATA_DIR
-    db_file = Static.DB_FILE
-    dest = Static.MIUZ_ZIP
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    if dest.exists():
-        dest.unlink()
-
-    # служебные файлы SQLite не нужны: в архиве только сама БД
-    db_side_files = {db_file.name, f"{db_file.name}-wal", f"{db_file.name}-shm", f"{db_file.name}-journal"}
-
-    with tempfile.TemporaryDirectory() as tmp:
-        clean_db = _clean_db_copy(db_file, Path(tmp))
-
-        with zipfile.ZipFile(dest, "w", zipfile.ZIP_DEFLATED) as zf:
-            for path in sorted(root.rglob("*")):
-                rel = path.relative_to(root)
-                if any(part in PACK_EXCLUDE_DIRS for part in rel.parts):
-                    continue
-                if not path.is_file() or path.name == ".DS_Store":
-                    continue
-                if path.parent == root and path.name in db_side_files and path.name != db_file.name:
-                    continue
-
-                arcname = rel.as_posix()
-                if path.resolve() == db_file.resolve():
-                    zf.write(clean_db, arcname)
-                else:
-                    zf.write(path, arcname)
-
-    return dest
-
-
 # ****************** YOUR DATA ******************
 
 AUTHOR = "Evgeny Loshkarev"
@@ -163,16 +101,11 @@ sys.argv.append(PY2APP)
 
 try:
     remove_trash()
-    answer = input("1 - обновить и добавить miuz.zip: ")
-    if answer == "1":
-        pack_files()
 
-    # список собираем после упаковки, чтобы свежий miuz.zip попал в сборку
     data_files = [
         *include_files(Static.ICONS),
         *include_files(Static.SCRIPTS),
         *include_files(Static.THEMES),
-        *include_files(Static.FILES, exclude_dirs=frozenset()),
     ]
 
     setup(

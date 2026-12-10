@@ -5,15 +5,14 @@ from pathlib import Path
 
 from PyQt6.QtCore import QSize, Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import QAction, QIcon
-from PyQt6.QtWidgets import (QApplication, QFileDialog, QHBoxLayout,
-                             QVBoxLayout)
+from PyQt6.QtWidgets import QApplication, QFileDialog, QHBoxLayout, QVBoxLayout
 
 from cfg import JsonData, Static
 from system.icon_cache import gray
 from system.items import Mf
 from system.lang import Lng
 from system.runnable import (CatalogImporter, CatalogPreparer, ImportSession,
-                             MfRenamer, UThreadPool, ZipMiuzExtractor)
+                             MfRenamer, UThreadPool)
 
 from ._base_widgets import (AllertWin, ArrowActionWidget, ConfirmWin,
                             DarkGroupBox, MfAliasWidget, MfPathWidget,
@@ -624,22 +623,6 @@ class EditMfAliasWin(UMainWindow):
 		return super().keyPressEvent(a0)
 
 
-class MiuzGroup(ArrowActionWidget):
-	clicked = pyqtSignal()
-
-	def __init__(self):
-		super().__init__(
-			title="MIUZ Diamonds",
-			description=Lng.miuz_diamonds_descr,
-			icon=Static.COLOR_ICONS / "miuz.svg"
-		)
-
-	def mouseReleaseEvent(self, event):
-		if event.button() == Qt.MouseButton.LeftButton and self.rect().contains(event.pos()):
-			self.clicked.emit()
-		super().mouseReleaseEvent(event)
-
-
 class FirstLoadWin(NewMfWin):
 	TEMP_FILE = Static.APP_DATA_DIR / "temp_new_mf.json"
 
@@ -680,13 +663,6 @@ class FirstLoadWin(NewMfWin):
 		self.lng_button.setFixedWidth(self.lng_button.width() + 10)
 		self.main_title_lay.addWidget(self.lng_button)
 
-		if os.path.exists(Static.MIUZ_ZIP):
-			idx = self.group_lay.indexOf(self.mf_path_widget) + 1
-
-			self.miuz_wid = MiuzGroup()
-			self.miuz_wid.clicked.connect(self.copy_zip_cmd)
-			self.group_lay.insertWidget(idx, self.miuz_wid)
-
 		self.setFixedWidth(500)
 		self.set_fixed_height_wraps()
 		self.setFixedHeight(self.height() + 5)
@@ -717,19 +693,6 @@ class FirstLoadWin(NewMfWin):
 		JsonData.lng_index = index
 		JsonData.write_json_data()
 		restart_app()
-
-	def copy_zip_cmd(self):
-
-		def fin():
-			JsonData.lng_index = Lng.CURRENT_LNG_INDEX
-			JsonData.write_json_data()
-			restart_app()
-
-		self.copy_task = ZipMiuzExtractor()
-		self.copy_task.sigs.finished.connect(fin)
-		self.hide()
-		UThreadPool.init()
-		UThreadPool.start(self.copy_task)
 
 	def after_save(self):
 		restart_app()

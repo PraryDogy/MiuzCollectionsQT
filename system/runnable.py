@@ -286,7 +286,7 @@ class ThumbnailsLoader(URunnable):
 				if not key:
 					continue
 
-				# ключ из БД содержится в запросе: "miuz2301" находит "2301miuz"
+				# ключ из БД содержится в запросе: "folder2301" находит "2301folder"
 				forward = Thumbs.name_key.like(
 					f"%{Utils.escape_like(key)}%", escape="\\"
 				)

@@ -112,12 +112,12 @@ class ThumbModCollWidget(TransparentLabel):
 	def __init__(self, data_item: DataItem):
 		root = os.path.dirname(data_item.rel_path)
 		if len(root) == 1:
-			miuz_collection_name = Mf.current_mf.mf_alias
+			root_folder = Mf.current_mf.mf_alias
 		else:
 			paths_list = root.split(os.sep)
-			miuz_collection_name = paths_list[1]
+			root_folder = paths_list[1]
 		day_month_year = f"{Lng.changed_short} {data_item.day_month_year}"
-		super().__init__(f"{day_month_year}\n{miuz_collection_name}")
+		super().__init__(f"{day_month_year}\n{root_folder}")
 		self.setAlignment(Qt.AlignmentFlag.AlignCenter)
 		self.set_elide(True)
 		self.set_style("gray", "regular", "regular")
@@ -191,8 +191,9 @@ class Thumb(TransparentFrame):
 		ind = Dynamic.current_pixmap_size_index
 		cls.thumb_width = Static.THUMB_WIDTHS[ind]
 		cls.thumb_offset = Static.THUMB_OFFSETS[ind]
-		if Static.MIUZ_ZIP.exists():
-			Thumb.blue_text_class = ThumbModCollWidget
+
+		print("теперь тут парсим какой виджет показывать")
+		# Thumb.blue_text_class = ThumbModCollWidget
 
 		cls.img_w, cls.img_h = cls._img_box_size()
 		left, top, right, bottom = cls._margins()
