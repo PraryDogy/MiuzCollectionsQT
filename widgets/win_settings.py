@@ -638,27 +638,29 @@ class NonRebootableSettings(LightGroupBox):
 		main_layout.setContentsMargins(8, 5, 8, 5)
 		main_layout.setSpacing(5)
 
-		data_size_wid = RowArrowWidget(Lng.data_storage_title, Static.COLOR_ICONS / "hdd.svg")
-		data_size_wid.clicked.connect(self.show_sizes_win)
-		main_layout.addWidget(data_size_wid)
+		self.storage_row = RowArrowWidget(Lng.data_storage_title, Static.COLOR_ICONS / "hdd.svg")
+		self.storage_row.clicked.connect(self.show_sizes_win)
+		main_layout.addWidget(self.storage_row)
 
 		main_layout.addWidget(USep())
 
-		order_wid = RowArrowWidget(Lng.catalog_sort, Static.COLOR_ICONS / "sort_folder.svg")
-		order_wid.clicked.connect(self.show_order_win)
-		main_layout.addWidget(order_wid)
+		self.order_row = RowArrowWidget(Lng.catalog_sort, Static.COLOR_ICONS / "sort_folder.svg")
+		self.order_row.clicked.connect(self.show_order_win)
+		main_layout.addWidget(self.order_row)
 
 		main_layout.addWidget(USep())
 
-		show_files_wid = RowArrowWidget(Lng.show_system_files, Static.COLOR_ICONS / "finder.svg")
-		show_files_wid.clicked.connect(show_files_cmd)
-		main_layout.addWidget(show_files_wid)
+		self.finder_row = RowArrowWidget(Lng.show_system_files, Static.COLOR_ICONS / "finder.svg")
+		self.finder_row.clicked.connect(show_files_cmd)
+		main_layout.addWidget(self.finder_row)
 
 		main_layout.addWidget(USep())
 
-		erase_data_wid = RowArrowWidget(Lng.erase_data, Static.COLOR_ICONS / "red_trash.svg")
-		erase_data_wid.clicked.connect(self.erase_all_data)
-		main_layout.addWidget(erase_data_wid)
+		self.erase_row = RowArrowWidget(Lng.erase_data, Static.COLOR_ICONS / "red_trash.svg")
+		self.erase_row.clicked.connect(self.erase_all_data)
+		main_layout.addWidget(self.erase_row)
+
+		Lng._register_callback(self.update_langs)
 
 	def show_order_win(self, *args):
 		self.order_win = CatalogOrderWin()
@@ -683,6 +685,12 @@ class NonRebootableSettings(LightGroupBox):
 		self.sizes_win = SizesWin()
 		self.sizes_win.center_to_parent(self.window())
 		self.sizes_win.show()
+
+	def update_langs(self):
+		self.storage_row.text_widget.setText(Lng.data_storage_title)
+		self.order_row.text_widget.setText(Lng.catalog_sort)
+		self.finder_row.text_widget.setText(Lng.show_system_files)
+		self.erase_row.text_widget.setText(Lng.erase_data)
 
 
 class ThemeBtn(TransparentFrame):
