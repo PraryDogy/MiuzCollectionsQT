@@ -144,7 +144,7 @@ class RebootableSettings(LightGroupBox):
 
 	SPIN_MAX = 60
 	SPIN_MIN = 0
-	SAVE_DELAY_MS = 500
+	SAVE_DELAY_MS = 500   # только для интервала сканера
 
 	def __init__(self):
 		super().__init__()
@@ -152,10 +152,8 @@ class RebootableSettings(LightGroupBox):
 		self.rus_flag_icon = QIcon(str(Static.COLOR_ICONS / "rus_flag.svg"))
 		self.eng_flag_icon = QIcon(str(Static.COLOR_ICONS / "eng_flag.svg"))
 
-		# кнопка меняется сразу, в JSON пишем с задержкой
-		self._root_draft = bool(JsonData.root_folder_name)
+		# интервал сканера пишем с задержкой, корневая папка применяется сразу
 		self._scan_saver = DebouncedAction(self._save_scan_time, self.SAVE_DELAY_MS, self)
-		self._root_saver = DebouncedAction(self._save_root_folder, self.SAVE_DELAY_MS, self)
 
 		main_layout = QVBoxLayout(self)
 		main_layout.setContentsMargins(8, 5, 8, 5)
@@ -262,7 +260,7 @@ class RebootableSettings(LightGroupBox):
 		self.set_root_btn_text()
 
 	def set_root_btn_text(self):
-		self.root_folder_btn.setText(Lng.show if self._root_draft else Lng.not_show)
+		self.root_folder_btn.setText(Lng.show if JsonData.root_folder_name else Lng.not_show)
 
 	def update_langs(self):
 		self.lng_row.text_widget.setText(Lng.language_max)
@@ -292,23 +290,18 @@ class RebootableSettings(LightGroupBox):
 		icon = self.rus_flag_icon if JsonData.lng_index == 0 else self.eng_flag_icon
 		self.lng_btn.setIcon(icon)
 
-	# --- корневая папка ---------------------------------------------------
+	# --- корневая папка: применяется сразу ---------------------------------
 
 	def _on_root_folder_chosen(self, value: bool):
-		if value == self._root_draft:
+		if value == bool(JsonData.root_folder_name):
 			return
-		self._root_draft = value
-		self.set_root_btn_text()
-		self._root_saver.trigger()
 
-	def _save_root_folder(self):
-		if self._root_draft == bool(JsonData.root_folder_name):
-			return
-		JsonData.root_folder_name = self._root_draft
+		JsonData.root_folder_name = value
 		JsonData.write_json_data()
-		self.update_root_thumbnails.emit(self._root_draft)
+		self.set_root_btn_text()
+		self.update_root_thumbnails.emit(value)
 
-	# --- интервал сканера -------------------------------------------------
+	# --- интервал сканера: с задержкой -------------------------------------
 
 	def change_scan_time(self, value: int):
 		# при переходе через границу спин «заворачивается»; сохраняем то, что показано
@@ -331,12 +324,11 @@ class RebootableSettings(LightGroupBox):
 		JsonData.scaner_minutes = value
 		JsonData.write_json_data()
 
-	# --- ----------------------------------------------------------------
+	# --- ------------------------------------------------------------------
 
 	def flush(self):
-		"""Записывает отложенные значения сразу. Вызывать при уходе со страницы и закрытии окна."""
+		"""Записывает отложенный интервал сканера. Вызывать при уходе со страницы и закрытии окна."""
 		self._scan_saver.flush()
-		self._root_saver.flush()
 
 
 class StatRow(TransparentWidget):
