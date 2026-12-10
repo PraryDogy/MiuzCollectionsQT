@@ -97,7 +97,7 @@ class ThumbFilenameWid(TransparentLabel):
 		self.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
 
-class ThumbBlueTextWidget(TransparentLabel):
+class ThumbModWidget(TransparentLabel):
 	def __init__(self, data_item: DataItem):
 		day_month_year = f"{Lng.changed_short} {data_item.day_month_year}"
 		super().__init__(day_month_year)
@@ -106,7 +106,7 @@ class ThumbBlueTextWidget(TransparentLabel):
 		self.set_style("gray", "regular", "regular")
 
 
-class ThumbMiuzBlueTextWidget(TransparentLabel):
+class ThumbModCollWidget(TransparentLabel):
 	COLLECTION_RE = re.compile(r"^/+(?:\d+\s+)?([^/]+)")
 
 	def __init__(self, data_item: DataItem):
@@ -131,7 +131,7 @@ class Thumb(TransparentFrame):
 	img_h = 0       # высота области картинки
 	frame_w = 0     # полная ширина виджета Thumb
 	frame_h = 0     # полная высота виджета Thumb
-	blue_text_class = ThumbBlueTextWidget
+	blue_text_class = ThumbModWidget
 	BORDER_W = 2  # должна совпадать с border в QSS для Thumb и SquareThumb
 
 	# не передавай PARENT в Thumb, иначе не отображаются
@@ -183,7 +183,7 @@ class Thumb(TransparentFrame):
 		# Оценка по метрикам шрифта: имя файла + строки даты,
 		# плюс spacing и addSpacing(5) между элементами лейаута
 		fm = QFontMetrics(QApplication.font())
-		lines = 2 if cls.blue_text_class is ThumbMiuzBlueTextWidget else 1
+		lines = 2 if cls.blue_text_class is ThumbModCollWidget else 1
 		return fm.height() * (1 + lines) + 5 + 3 * 3
 
 	@classmethod
@@ -192,7 +192,7 @@ class Thumb(TransparentFrame):
 		cls.thumb_width = Static.THUMB_WIDTHS[ind]
 		cls.thumb_offset = Static.THUMB_OFFSETS[ind]
 		if Static.MIUZ_ZIP.exists():
-			Thumb.blue_text_class = ThumbMiuzBlueTextWidget
+			Thumb.blue_text_class = ThumbModCollWidget
 
 		cls.img_w, cls.img_h = cls._img_box_size()
 		left, top, right, bottom = cls._margins()

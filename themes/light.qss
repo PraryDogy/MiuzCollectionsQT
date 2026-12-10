@@ -174,12 +174,12 @@ ThumbFilenameWid {
 }
 
 /* PY: размер шрифта 11px — QFont в коде. */
-ThumbBlueTextWidget {
+ThumbModWidget {
     font-size: 11px;
 }
 
 /* PY: размер шрифта 11px — QFont в коде. */
-ThumbMiuzBlueTextWidget {
+ThumbModCollWidget {
     font-size: 11px;
 }
 

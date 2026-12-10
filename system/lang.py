@@ -394,10 +394,6 @@ class Lng:
 		"Английский",
 		"English"
 	)
-	miuz_diamonds = (
-		"MIUZ Diamonds",
-		"MIUZ Diamonds"
-	)
 	choose_period = ("Выбрать период", "Choose period")
 	find_catalog = ("Найти каталог", "Find folder")
 	choose_folder = ("Выбрать папку", "Choose folder")
@@ -803,11 +799,6 @@ class Lng:
 			"Каталог с изображениями будет проиндексирован для быстрого поиска и просмотра.",
 			"The image catalog will be indexed for fast searching and browsing.",
 		)
-
-	miuz_diamonds_descr = (
-		"Загрузить настройки для MIUZ Diamonds",  # rus
-		"Load settings for MIUZ Diamonds",        # eng
-	)
 	settings_saved = (
 		"Настройки сохранены",   # ru
 		"Settings saved",        # en

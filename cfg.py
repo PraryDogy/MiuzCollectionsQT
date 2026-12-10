@@ -71,8 +71,6 @@ class Static:
     COLOR_ICONS = ICONS / "color"
 
     FILES = RES / "files"
-    MIUZ_ZIP = FILES / "miuz.zip"
-
 
     # максимально возможный размер миниатюры в HASHDIR
     THUMB_MAX_SIZE = 350
