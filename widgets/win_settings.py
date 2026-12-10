@@ -754,73 +754,90 @@ class ThemeBtn(TransparentFrame):
 
 
 class ThemesWidget(LightGroupBox):
-	def __init__(self):
-		super().__init__()
-		main_lay = QVBoxLayout(self)
-		main_lay.setContentsMargins(10, 5, 10, 10)
-		main_lay.setSpacing(5)
+    def __init__(self):
+        super().__init__()
 
-		title_wid = RowArrowWidget(
-			Lng.theme,
-			gray("day_night.svg"),
-			arrow=False,
-			hoverable=False,
-			margins=(5, 5, 5, 5),
-		)
-		register(title_wid.left_icon, "day_night.svg")
-		main_lay.addWidget(title_wid)
+        main_lay = QVBoxLayout(self)
+        main_lay.setContentsMargins(10, 5, 10, 10)
+        main_lay.setSpacing(5)
 
-		register(title_wid.left_icon, "day_night.svg")
+        self.title_wid = RowArrowWidget(
+            Lng.theme,
+            gray("day_night.svg"),
+            arrow=False,
+            hoverable=False,
+            margins=(5, 5, 5, 5),
+        )
+        register(self.title_wid.left_icon, "day_night.svg")
+        main_lay.addWidget(self.title_wid)
 
-		main_lay.addWidget(USep())
-		main_lay.addSpacing(5)
+        main_lay.addWidget(USep())
+        main_lay.addSpacing(5)
 
-		themes_wid = TransparentWidget()
-		themes_layout = QHBoxLayout(themes_wid)
-		themes_layout.setContentsMargins(0, 0, 0, 0)
-		themes_layout.setSpacing(20)
-		themes_layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
-		main_lay.addWidget(themes_wid)
+        themes_wid = TransparentWidget()
+        themes_layout = QHBoxLayout(themes_wid)
+        themes_layout.setContentsMargins(0, 0, 0, 0)
+        themes_layout.setSpacing(20)
+        themes_layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        main_lay.addWidget(themes_wid)
 
-		themes_mappings = (
-			(Themes.theme_auto, Lng.theme_auto, gray("day_night.svg"), "day_night.svg"),
-			(Themes.theme_light, Lng.theme_light, gray("day.svg"), "day.svg"),
-			(Themes.theme_dark, Lng.theme_dark, gray("night.svg"), "night.svg"),
-		)
+        themes_mappings = (
+            (Themes.theme_auto, gray("day_night.svg"), "day_night.svg"),
+            (Themes.theme_light, gray("day.svg"), "day.svg"),
+            (Themes.theme_dark, gray("night.svg"), "night.svg"),
+        )
 
-		self.selected_theme = JsonData.theme
-		self.theme_btns = []
+        self.selected_theme = JsonData.theme
+        self.theme_btns = []
 
-		for theme_type, theme_name, icon, text in themes_mappings:
-			btn = ThemeBtn(theme_name, icon)
-			btn.clicked.connect(
-				partial(self.on_btn_clicked, theme_type, btn)
-			)
-			themes_layout.addWidget(btn)
-			self.theme_btns.append((theme_type, btn))
+        for theme_type, icon, text in themes_mappings:
+            btn = ThemeBtn("", icon)
 
-			register(btn.svg_widget, text)
+            btn.clicked.connect(
+                partial(self.on_btn_clicked, theme_type, btn)
+            )
 
-		self._refresh_selection()
+            themes_layout.addWidget(btn)
+            self.theme_btns.append((theme_type, btn, text))
 
-	def _refresh_selection(self):
-		for theme_type, btn in self.theme_btns:
-			if theme_type == self.selected_theme:
-				btn.select()
-			else:
-				btn.clear_selection()
+            register(btn.svg_widget, text)
 
-	def on_btn_clicked(self, theme_type: str, btn: ThemeBtn):
-		if theme_type == self.selected_theme:
-			return
-		self.selected_theme = theme_type
-		self._refresh_selection()
-		# Тема сразу сохраняется и применяется, без участия в несохранённых изменениях
-		JsonData.theme = theme_type
-		JsonData.write_json_data()
-		ThemeChanger.init()
+        self.update_langs()
+        self._refresh_selection()
 
-		refresh()
+        Lng._register_callback(self.update_langs)
+
+    def update_langs(self):
+        self.title_wid.text_widget.setText(Lng.theme)
+
+        theme_names = (
+            Lng.theme_auto,
+            Lng.theme_light,
+            Lng.theme_dark,
+        )
+
+        for (_, btn, _), name in zip(self.theme_btns, theme_names):
+            btn.text_widget.setText(name)
+
+    def _refresh_selection(self):
+        for theme_type, btn, _ in self.theme_btns:
+            if theme_type == self.selected_theme:
+                btn.select()
+            else:
+                btn.clear_selection()
+
+    def on_btn_clicked(self, theme_type: str, btn: ThemeBtn):
+        if theme_type == self.selected_theme:
+            return
+
+        self.selected_theme = theme_type
+        self._refresh_selection()
+
+        JsonData.theme = theme_type
+        JsonData.write_json_data()
+        ThemeChanger.init()
+
+        refresh()
 
 
 class AboutWidLabel(TransparentLabel):
