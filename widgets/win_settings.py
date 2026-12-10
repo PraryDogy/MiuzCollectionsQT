@@ -1620,6 +1620,7 @@ class WinSettings(UMainWindow):
 	mf_created = pyqtSignal(object)
 	catalogs_reordered = pyqtSignal()   # главному окну: порядок каталогов изменён
 	mf_renamed = pyqtSignal(str)
+	load_st_grid = pyqtSignal()
 	WIDTH = 700
 
 	def __init__(self):
