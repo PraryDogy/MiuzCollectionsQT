@@ -1,7 +1,7 @@
 from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtGui import QAction, QIcon
 from PyQt6.QtSvgWidgets import QSvgWidget
-from PyQt6.QtWidgets import (QAbstractItemView, QGridLayout, QHBoxLayout,
+from PyQt6.QtWidgets import (QGridLayout, QHBoxLayout,
                              QSizePolicy, QVBoxLayout)
 
 from cfg import Dynamic, Static

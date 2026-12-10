@@ -1,5 +1,4 @@
 import weakref
-from typing import Callable
 
 
 CALLBACKS: list[weakref.WeakMethod] = []

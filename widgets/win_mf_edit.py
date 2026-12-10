@@ -14,7 +14,7 @@ from system.lang import Lng
 from system.runnable import (CatalogImporter, CatalogPreparer, ImportSession,
                              MfRenamer, UThreadPool)
 
-from ._base_widgets import (AllertWin, ArrowActionWidget, ConfirmWin,
+from ._base_widgets import (AllertWin, ConfirmWin,
                             DarkGroupBox, MfAliasWidget, MfPathWidget,
                             PleaseWaitWin, SaveChangesWidget, TitleWidget,
                             TransparentWidget, UMainWindow, UMenu, UPushButton)

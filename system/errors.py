@@ -3,8 +3,6 @@ import traceback
 from datetime import datetime
 
 from PyQt6.QtCore import QObject, Qt, pyqtSignal
-from PyQt6.QtWidgets import (QDialog, QPushButton, QTextEdit,
-                             QVBoxLayout)
 
 from cfg import Static
 
