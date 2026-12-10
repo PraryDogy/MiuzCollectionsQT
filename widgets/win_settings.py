@@ -141,6 +141,7 @@ class RowArrowWidget(TransparentFrame):
 
 class RebootableSettings(LightGroupBox):
 	update_root_thumbnails = pyqtSignal(bool)
+	scan_interval_changed = pyqtSignal()   # интервал записан, WinMain пересчитает таймер
 
 	SPIN_MAX = 60
 	SPIN_MIN = 0
@@ -323,6 +324,7 @@ class RebootableSettings(LightGroupBox):
 			return
 		JsonData.scaner_minutes = value
 		JsonData.write_json_data()
+		self.scan_interval_changed.emit()
 
 	# --- ------------------------------------------------------------------
 
@@ -897,6 +899,7 @@ class AboutWid(LightGroupBox):
 class GeneralSettings(DarkGroupBox):
 	catalogs_reordered = pyqtSignal()
 	update_root_thumbnails = pyqtSignal(bool)
+	scan_interval_changed = pyqtSignal()
 
 	def __init__(self):
 		super().__init__()
@@ -912,6 +915,9 @@ class GeneralSettings(DarkGroupBox):
 		self.rebootable_settings = RebootableSettings()
 		self.rebootable_settings.update_root_thumbnails.connect(
 			self.update_root_thumbnails.emit
+		)
+		self.rebootable_settings.scan_interval_changed.connect(
+			self.scan_interval_changed.emit
 		)
 		v_lay.addWidget(self.rebootable_settings)
 
@@ -1544,6 +1550,8 @@ class WinSettings(UMainWindow):
 	catalogs_reordered = pyqtSignal()
 	mf_renamed = pyqtSignal(str)
 	update_root_thumbnails = pyqtSignal(bool)   # наружу, главному окну
+	scan_interval_changed = pyqtSignal()   # наружу, главному окну
+
 	WIDTH = 700
 
 	def __init__(self):
@@ -1647,6 +1655,7 @@ class WinSettings(UMainWindow):
 			r_wid = GeneralSettings()
 			r_wid.catalogs_reordered.connect(self._on_catalogs_reordered)
 			r_wid.update_root_thumbnails.connect(self.update_root_thumbnails.emit)
+			r_wid.scan_interval_changed.connect(self.scan_interval_changed.emit)
 		else:
 			r_wid = MfSettings(data)
 			r_wid.mf_removed.connect(lambda: self._on_mf_removed(data))

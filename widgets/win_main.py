@@ -590,6 +590,16 @@ class WinMain(UMainWindow):
 		self.new_mf_win.center_to_parent(self)
 		self.new_mf_win.show()
 
+	def apply_scan_interval(self):
+		"""Новый интервал применяется сразу, без запуска сканирования."""
+		if not hasattr(self, "scaner_check_timer"):
+			return   # сканер ещё ни разу не запускался (noscan)
+		scaner = getattr(self, "scaner_task", None)
+		if scaner is not None and scaner.is_alive():
+			return   # сканер идёт, новый интервал применится при следующем старте
+		# QTimer.start перезапускает таймер, отдельный stop не нужен
+		self.scaner_check_timer.start(JsonData.scaner_minutes * 60 * 1000)
+
 	def open_settings_win(self):
 		self.settings_win = WinSettings()
 		self.settings_win.mf_removed.connect(self.on_mf_removed)
@@ -599,6 +609,7 @@ class WinMain(UMainWindow):
 		self.settings_win.mf_renamed.connect(self.on_mf_renamed)
 		self.settings_win.catalogs_reordered.connect(self.on_catalogs_reordered)
 		self.settings_win.update_root_thumbnails.connect(self.on_root_thumbnails_changed)
+		self.settings_win.scan_interval_changed.connect(self.apply_scan_interval)
 		self.settings_win.center_to_parent(self.window())
 		self.settings_win.show()
 
