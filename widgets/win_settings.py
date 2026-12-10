@@ -909,9 +909,9 @@ class GeneralSettings(DarkGroupBox):
 		v_lay.setSpacing(10)
 		v_lay.setContentsMargins(10, 10, 10, 10)
 
-		title = TitleWidget(title=Lng.general_settings, sep=False)
-		title.set_margins(2, 0, 2, 0)
-		v_lay.addWidget(title)
+		self.title_wid = TitleWidget(title=Lng.general_settings, sep=False)
+		self.title_wid.set_margins(2, 0, 2, 0)
+		v_lay.addWidget(self.title_wid)
 
 		self.rebootable_settings = RebootableSettings()
 		self.rebootable_settings.changed.connect(self.changed.emit)
@@ -927,6 +927,10 @@ class GeneralSettings(DarkGroupBox):
 		v_lay.addWidget(AboutWid())
 
 		self.ensurePolished()
+		Lng._register_callback(self.update_langs)
+
+	def update_langs(self):
+		self.title_wid.set_text(Lng.general_settings)
 
 	def save_changes(self):
 		new_lng = self.rebootable_settings.lng_index
@@ -1744,6 +1748,11 @@ class WinSettings(UMainWindow):
 
 		self.adjustSize()
 		self.setFixedHeight(self.height() + 30)
+		Lng._register_callback(self.update_langs)
+
+	def update_langs(self):
+		self.left_menu.item(0).setText(Lng.general_settings)
+		self.setWindowTitle(Lng.settings)
 
 	def import_finished(self, mf: Mf):
 		self._build_left_menu()
