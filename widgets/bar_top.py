@@ -363,6 +363,7 @@ class BarTop(TransparentFrame):
 
 	def update_langs(self):
 		self.catalog_widget.text_widget.setText(Lng.catalog)
+		self.catalog_widget.rebuild_menu()
 		self.search_wid.update_placeholder()
 
 	def open_no_connection_window(self):
