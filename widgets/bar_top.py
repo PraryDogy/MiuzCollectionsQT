@@ -182,6 +182,7 @@ class CatalogWidget(TransparentWidget):
 
 
 class NoConnectionWin(UMainWindow):
+	open_conn_win = pyqtSignal()
 	WIDTH = 380
 
 	def __init__(self, parent=None):
@@ -219,6 +220,12 @@ class NoConnectionWin(UMainWindow):
 		self.central_layout.addWidget(btn_wid)
 		btn_lay = QHBoxLayout(btn_wid)
 		btn_lay.setContentsMargins(0, 0, 0, 0)
+
+		connections_btn = UPushButton(Lng.connections)
+		connections_btn.setIcon(QIcon(gray("connections.svg")))
+		connections_btn.clicked.connect(self.open_conn_win.emit)
+		btn_lay.addWidget(connections_btn)
+
 		btn_lay.addStretch()
 
 		close_btn = ActiveButton(Lng.close)
@@ -342,6 +349,7 @@ class BarTop(TransparentFrame):
 			self.connection_restored.emit()
 			return
 		self.no_connection_win = NoConnectionWin()
+		self.no_connection_win.open_conn_win.connect(self.open_server_window)
 		self.no_connection_win.center_to_parent(self.window())
 		self.no_connection_win.show()
 
