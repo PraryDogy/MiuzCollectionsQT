@@ -868,8 +868,8 @@ class Lng:
 		"Success"
 	)
 	import_progress = (
-		"Импорт каталога, пожалуйста подождите",
-		"Importing catalog, please wait",
+		"Импорт каталога",
+		"Importing catalog",
 	)
 	import_error = (
 		"Ошибка импорта",
@@ -898,4 +898,8 @@ class Lng:
 	rename = (
 		"Переименовать",
 		"Rename"
+	)
+	removing_catalog = (
+		"Удаление каталога",
+		"Catalog is removing"
 	)

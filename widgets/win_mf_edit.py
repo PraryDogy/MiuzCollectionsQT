@@ -219,15 +219,19 @@ class NewMfWin(UMainWindow):
 		self._start_progress()
 
 		self.preparer = CatalogPreparer(Path(zip_path))
+		self.preparer.sigs.progress_.connect(self._on_import_progress)
 		self.preparer.sigs.prepared.connect(self._on_prepared)
 		self.preparer.sigs.error_.connect(self._on_import_error)
 		UThreadPool.start(self.preparer)
+
+	def _import_text(self, pct: int) -> str:
+		return f"{Lng.please_wait}\n{Lng.import_progress} {pct}%"
 
 	def _start_progress(self):
 		self._progress_id += 1
 		pid = self._progress_id
 
-		self.progress_win = PleaseWaitWin(Lng.import_progress, "regular", "blue")
+		self.progress_win = PleaseWaitWin(self._import_text(0))
 		self.progress_win.center_to_parent(self)
 		self.progress_win.show()
 
@@ -235,9 +239,13 @@ class NewMfWin(UMainWindow):
 		self.import_result = None
 		QTimer.singleShot(1000, lambda: self._on_min_time_passed(pid))
 
+	def _on_import_progress(self, pct: int):
+		if self.progress_win is not None:
+			self.progress_win.set_text(self._import_text(pct))
+
 	def _close_progress(self):
 		if self.progress_win is not None:
-			self.progress_win.deleteLater()
+			self.progress_win.close_now()
 			self.progress_win = None
 
 	def _on_min_time_passed(self, pid: int):
@@ -500,7 +508,7 @@ class EditMfAliasWin(UMainWindow):
 		self._min_time_passed = False
 		self._job_result = None
 
-		self.progress_win = PleaseWaitWin(Lng.please_wait, "regular", "blue")
+		self.progress_win = PleaseWaitWin(Lng.please_wait)
 		self.progress_win.center_to_parent(self)
 		self.progress_win.show()
 
@@ -526,7 +534,7 @@ class EditMfAliasWin(UMainWindow):
 		self._busy = False
 
 		if self.progress_win is not None:
-			self.progress_win.deleteLater()
+			self.progress_win.close_now()
 			self.progress_win = None
 
 		if not ok:

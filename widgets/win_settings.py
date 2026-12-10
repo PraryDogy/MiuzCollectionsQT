@@ -1419,23 +1419,77 @@ class MfSettings(DarkGroupBox):
 			self.repair_win = None
 		self.start_mf_cleaner(clean_type)
 
+	def _cleaner_text(self, pct: int) -> str:
+		return f"{Lng.please_wait}\n{Lng.removing_catalog} {pct}%"
+
 	def start_mf_cleaner(self, clean_type: str):
+		if clean_type == "remove_mf":
+			self._start_cleaner_with_progress(clean_type)
+			return
 
-		def on_finish(success: bool):
-			if not success:
-				self.allert = AllertWin(Lng.repair_failed, "blue", "yellow")
-				self.allert.center_to_parent(self.window())
-				self.allert.show()
-				return
+		# ремонт без окна ожидания, как раньше
+		self.reset_task = MfCleaner(self.mf, clean_type)
+		self.reset_task.sigs.finished_.connect(
+			lambda ok: self._on_cleaner_finished(ok, clean_type)
+		)
+		UThreadPool.start(self.reset_task)
 
-			if clean_type == "remove_mf":
-				self.mf_removed.emit()
-			else:
-				self.repair_done.emit(clean_type)
+	def _start_cleaner_with_progress(self, clean_type: str):
+		self._cleaner_pid = getattr(self, "_cleaner_pid", 0) + 1
+		pid = self._cleaner_pid
+
+		self.cleaner_win = PleaseWaitWin(text=self._cleaner_text(0))
+		self.cleaner_win.center_to_parent(self.window())
+		self.cleaner_win.show()
+
+		self.cleaner_result = None
+		self.cleaner_min_time = False
+		QTimer.singleShot(1000, lambda: self._on_cleaner_min_time(pid))
 
 		self.reset_task = MfCleaner(self.mf, clean_type)
-		self.reset_task.sigs.finished_.connect(on_finish)
+		self.reset_task.sigs.progress_.connect(self._on_cleaner_progress)
+		self.reset_task.sigs.finished_.connect(
+			lambda ok: self._on_cleaner_done(ok, clean_type)
+		)
 		UThreadPool.start(self.reset_task)
+
+	def _on_cleaner_progress(self, pct: int):
+		if self.cleaner_win is not None:
+			self.cleaner_win.set_text(self._cleaner_text(pct))
+
+	def _on_cleaner_min_time(self, pid: int):
+		if pid != self._cleaner_pid:
+			return
+		self.cleaner_min_time = True
+		self._try_finish_cleaner()
+
+	def _on_cleaner_done(self, ok: bool, clean_type: str):
+		self.cleaner_result = (ok, clean_type)
+		self._try_finish_cleaner()
+
+	def _try_finish_cleaner(self):
+		# окно ожидания закрываем только когда прошла секунда и работа завершена
+		if not (self.cleaner_min_time and self.cleaner_result):
+			return
+
+		if self.cleaner_win is not None:
+			self.cleaner_win.close_now()
+			self.cleaner_win = None
+
+		ok, clean_type = self.cleaner_result
+		self._on_cleaner_finished(ok, clean_type)
+
+	def _on_cleaner_finished(self, success: bool, clean_type: str):
+		if not success:
+			self.allert = AllertWin(Lng.repair_failed, "blue", "yellow")
+			self.allert.center_to_parent(self.window())
+			self.allert.show()
+			return
+
+		if clean_type == "remove_mf":
+			self.mf_removed.emit()
+		else:
+			self.repair_done.emit(clean_type)
 
 	def mouseReleaseEvent(self, a0):
 		self.setFocus()

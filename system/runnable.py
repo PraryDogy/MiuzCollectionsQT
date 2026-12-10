@@ -342,6 +342,7 @@ class ThumbnailsLoader(URunnable):
 class MfCleaner(URunnable):
 
 	class Sigs(QObject):
+		progress_ = pyqtSignal(int)
 		finished_ = pyqtSignal(bool)
 
 	def __init__(self, mf: Mf, clean_type: Literal["remove_mf", "simple_repair", "full_repair"]):
@@ -361,6 +362,7 @@ class MfCleaner(URunnable):
 			success = True
 		except Exception:
 			print(traceback.format_exc())
+		self.sigs.progress_.emit(100)
 		self.sigs.finished_.emit(success)
 
 	def _task(self):
@@ -379,6 +381,8 @@ class MfCleaner(URunnable):
 				self.clean_dir_table(conn)
 				rel_paths = self.get_rel_thumb_paths(conn)
 				self.clean_thumbs_table(conn)
+
+		self.sigs.progress_.emit(10)
 
 		# файлы удаляем только после коммита: если БД откатилась, миниатюры остаются
 		if rel_paths:
@@ -421,18 +425,25 @@ class MfCleaner(URunnable):
 	def remove_thumb_images(self, rel_paths: list[str]):
 		hashdir = Static.HASHDIR.resolve()
 		parents = set()
+		total = len(rel_paths)
+		last_pct = 10
 
-		for rel_path in rel_paths:
+		for i, rel_path in enumerate(rel_paths, 1):
 			abs_thumb = Path(Mf.get_abs_thumb_path(rel_path)).resolve()
 			# удаляем только файлы строго внутри HASHDIR
-			if hashdir not in abs_thumb.parents:
+			if hashdir in abs_thumb.parents:
+				try:
+					abs_thumb.unlink(missing_ok=True)
+				except OSError as e:
+					print(f"Mf data cleaner error: {abs_thumb}: {e}")
+				parents.add(abs_thumb.parent)
+			else:
 				print(f"Mf data cleaner: путь вне HASHDIR пропущен: {abs_thumb}")
-				continue
-			try:
-				abs_thumb.unlink(missing_ok=True)
-			except OSError as e:
-				print(f"Mf data cleaner error: {abs_thumb}: {e}")
-			parents.add(abs_thumb.parent)
+
+			pct = 10 + int(90 * i / total)
+			if pct != last_pct:
+				last_pct = pct
+				self.sigs.progress_.emit(pct)
 
 		# чистим подпапки hashdir, но не сам hashdir
 		for parent in parents:
@@ -1038,9 +1049,10 @@ class ImportSession:
 
 
 class CatalogPreparer(URunnable):
-	"""Этап 1: распаковка и все проверки. В приложении ничего не меняет."""
+	"""Этап 1: распаковка и все проверки. В приложении ничего не меняет. Сигнал progress_(int) для окна ожидания."""
 
 	class Sigs(QObject):
+		progress_ = pyqtSignal(int)
 		prepared = pyqtSignal(object)   # ImportSession
 		error_ = pyqtSignal()
 
@@ -1055,7 +1067,9 @@ class CatalogPreparer(URunnable):
 		try:
 			self.prepare()
 			self.extract_zip()
+			self.sigs.progress_.emit(40)
 			self.read_remote_mf_json()
+			self.sigs.progress_.emit(50)
 			self.verify_db_and_thumbs()
 		except CatalogImportError as e:
 			print(f"CatalogPreparer: {e}")
@@ -1065,6 +1079,7 @@ class CatalogPreparer(URunnable):
 			print(traceback.format_exc())
 			self._fail()
 			return
+		self.sigs.progress_.emit(100)
 		self.sigs.prepared.emit(ImportSession(self.zip_path, self.temp_folder, self.remote_data))
 
 	def _fail(self):
@@ -1093,13 +1108,21 @@ class CatalogPreparer(URunnable):
 				raise CatalogImportError(f"missing files: {sorted(missing)}")
 
 			target = self.temp_folder.resolve()
-			for member in zf.infolist():
+			members = zf.infolist()
+			total = len(members) or 1
+			last_pct = 0
+
+			for i, member in enumerate(members, 1):
 				# защита от путей вида ../ внутри архива
 				dest = (target / member.filename).resolve()
 				if target not in dest.parents and dest != target:
 					raise CatalogImportError(f"unsafe path: {member.filename}")
+				zf.extract(member, target)
 
-			zf.extractall(target)
+				pct = int(40 * i / total)
+				if pct != last_pct:
+					last_pct = pct
+					self.sigs.progress_.emit(pct)
 
 	def read_remote_mf_json(self):
 		mf_json = self.temp_folder / Static.MF_JSON.name
@@ -1147,13 +1170,20 @@ class CatalogPreparer(URunnable):
 
 		hashdir_name = Static.HASHDIR.name
 		missing_files = []
-		for rel in thumb_paths:
+		total = len(thumb_paths) or 1
+		last_pct = 50
+
+		for i, rel in enumerate(thumb_paths, 1):
 			clean = rel.strip(os.sep)
 			if not clean.startswith(hashdir_name + os.sep):
 				missing_files.append(clean)
-				continue
-			if not (self.temp_folder / clean).is_file():
+			elif not (self.temp_folder / clean).is_file():
 				missing_files.append(clean)
+
+			pct = 50 + int(50 * i / total)
+			if pct != last_pct:
+				last_pct = pct
+				self.sigs.progress_.emit(pct)
 
 		if missing_files:
 			raise CatalogImportError(
