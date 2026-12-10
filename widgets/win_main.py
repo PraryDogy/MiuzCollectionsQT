@@ -180,6 +180,9 @@ class WinMain(UMainWindow):
 		self.bar_top.mf_open.connect(
 			lambda mf: self.on_mf_clicked(mf)
 		)
+		self.bar_top.connection_restored.connect(
+			lambda: self._replace_unavailable(())
+		)
 		self._render_connection_state()
 
 		# Создаем QSplitter
@@ -878,13 +881,6 @@ class WinMain(UMainWindow):
 				self.start_scaner_task()
 		else:
 			self.scaner_poll_timer.start(ms)
-
-	def refresh_connection_state(self):
-		for i in Mf.items:
-			if not i.is_root_alive():
-				self.bar_top.no_connection_btn.show()
-				break
-		self.bar_top.no_connection_btn.hide()
 
 	def on_dirs_ready(self, data: DirsReady):
 		"""Папки записаны в Dirs: перестраиваем дерево, сетку не трогаем."""

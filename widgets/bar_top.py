@@ -1,6 +1,5 @@
-
 from PyQt6.QtCore import Qt, pyqtSignal
-from PyQt6.QtGui import QAction, QIcon, QKeyEvent
+from PyQt6.QtGui import QAction, QIcon
 from PyQt6.QtSvgWidgets import QSvgWidget
 from PyQt6.QtWidgets import (QAbstractItemView, QGridLayout, QHBoxLayout,
                              QSizePolicy, QVBoxLayout)
@@ -13,10 +12,13 @@ from system.lang import Lng
 from ._base_widgets import (ActiveButton, DarkGroupBox, SvgBg, TitleWidget,
                             TransparentFrame, TransparentLabel,
                             TransparentWidget, ULineEdit, UListWidget,
-                            UListWidgetItem, UMainWindow, UMenu, UPushButton,
-                            USep)
+                            UListWidgetItem, UMainWindow, UMenu, UPushButton)
 from .win_servers import ServersWin
 from .win_text_search import WinTextSearch
+
+
+def count_unavailable() -> int:
+	return sum(1 for mf in Mf.items if not RootProbe.is_available(mf.mf_path))
 
 
 class SearchWidLineEdit(ULineEdit):
@@ -43,7 +45,6 @@ class SearchWidLineEdit(ULineEdit):
 		self.update_buttons_position()
 
 	def open_win_text_search(self):
-		text = ", ".join(Dynamic.search_words_list)
 		self.win_text_search = WinTextSearch()
 		self.win_text_search.ok_clicked.connect(self.win_text_search_cmd)
 		self.win_text_search.reset_clicked.connect(self.clear_search)
@@ -86,7 +87,7 @@ class SearchWidLineEdit(ULineEdit):
 		Dynamic.loaded_thumbs = 0
 		self.reload_thumbnails.emit()
 
-	def keyPressEvent(self, event: QKeyEvent | None):
+	def keyPressEvent(self, event):
 		if event.key() in (Qt.Key.Key_Enter, Qt.Key.Key_Return):
 			self.delayed_search()
 		elif event.key() == Qt.Key.Key_Escape:
@@ -100,16 +101,11 @@ class CatalogWidget(TransparentWidget):
 
 	MAX_BTN_WIDTH = 200  # максимальная ширина кнопки
 	MIN_BTN_WIDTH = 80   # минимальная ширина, чтобы кнопка не схлопывалась в точку
-	ICON_SIZE = 15
-	ICON_GAP = 6         # отступ между иконкой и текстом
-	ARROW_AREA = 20      # место под стрелку меню
 
 	def __init__(self):
 		super().__init__()
 		self.setSizePolicy(QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Fixed)
 		self._full_text = ""
-		self.image_folder_icon = QIcon(str(Static.COLOR_ICONS / "image_folder.svg"))
-		self.new_folder_icon = QIcon(str(Static.COLOR_ICONS / "new_folder.svg"))
 
 		self.h_lay = QHBoxLayout(self)
 		self.h_lay.setContentsMargins(0, 0, 0, 0)
@@ -135,12 +131,8 @@ class CatalogWidget(TransparentWidget):
 
 		for i in Mf.items:
 			action = QAction(i.mf_alias, self.button_menu)
-			# action.setCheckable(True)
 			action.triggered.connect(lambda checked=False, mf=i: self.mf_open_cmd(mf))
 			self.button_menu.addAction(action)
-
-			# if Mf.current_mf.mf_alias == i.mf_alias:
-				# action.setChecked(True)
 
 		self.button_menu.addSeparator()
 
@@ -167,7 +159,6 @@ class CatalogWidget(TransparentWidget):
 		"""Подгоняет ширину кнопки под текст. Если текст не помещается в максимум, элидит его по середине."""
 		btn = self.button
 
-		# natural width с полным текстом: стиль, иконка, отступы и стрелка меню учтены самой кнопкой
 		btn.setText(self._full_text)
 		natural = btn.sizeHint().width()
 
@@ -192,7 +183,6 @@ class CatalogWidget(TransparentWidget):
 
 class NoConnectionWin(UMainWindow):
 	WIDTH = 380
-	all_available = pyqtSignal()   # все каталоги доступны: иконку можно скрыть
 
 	def __init__(self, parent=None):
 		super().__init__(parent)
@@ -223,8 +213,7 @@ class NoConnectionWin(UMainWindow):
 		self.list_widget.setMinimumHeight(100)
 		card_lay.addWidget(self.list_widget)
 
-		if self._fill_unavailable() == 0:
-			self.all_available.emit()
+		self._fill_unavailable()
 
 		btn_wid = TransparentWidget()
 		self.central_layout.addWidget(btn_wid)
@@ -238,28 +227,26 @@ class NoConnectionWin(UMainWindow):
 
 		self.set_fixed_height_wraps()
 
-	def _fill_unavailable(self) -> int:
-		"""Обход Mf.items при открытии окна. Возвращает число недоступных каталогов."""
+	def _fill_unavailable(self):
+		"""Обход Mf.items при открытии окна: список недоступных каталогов."""
 		self.list_widget.clear()
-		unavailable = 0
 		for mf in Mf.items:
 			if RootProbe.is_available(mf.mf_path):
 				continue
-			unavailable += 1
 			item = UListWidgetItem(parent=self.list_widget, text=mf.mf_alias)
 			item.setToolTip(mf.mf_path)
 			item.setIcon(QIcon(str(Static.COLOR_ICONS / "image_folder.svg")))
 			self.list_widget.addItem(item)
-		return unavailable
 
 	def keyPressEvent(self, a0):
 		if a0.key() == Qt.Key.Key_Escape:
 			self.close()
 			return
 		return super().keyPressEvent(a0)
-	
+
 
 class BarTop(TransparentFrame):
+	connection_restored = pyqtSignal()   # все каталоги доступны, иконку можно скрыть
 	open_settings_win = pyqtSignal()
 	open_img_search_win = pyqtSignal()
 	start_text_search = pyqtSignal()
@@ -299,7 +286,7 @@ class BarTop(TransparentFrame):
 		center_lay.addSpacing(5)
 
 		self.search_wid = SearchWidLineEdit()
-		self.search_wid.setMaximumWidth(300)  # шире не растягивается
+		self.search_wid.setMaximumWidth(300)
 		self.search_wid.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
 		self.search_wid.reload_thumbnails.connect(self.start_text_search.emit)
 		center_lay.addWidget(self.search_wid)
@@ -334,10 +321,10 @@ class BarTop(TransparentFrame):
 		right.setMinimumWidth(side_width)
 
 		self.grid.addWidget(left, 0, 0)
-		self.grid.addWidget(center, 0, 1)  # без alignment: ячейка растягивает блок
+		self.grid.addWidget(center, 0, 1)
 		self.grid.addWidget(right, 0, 2)
 		center.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
-		center.setMaximumWidth(28 + 5 + 300)  # камера + отступ + поле
+		center.setMaximumWidth(28 + 5 + 300)
 
 		# одинаковый коэффициент растяжения у боковых колонок даёт точный центр
 		self.grid.setColumnStretch(0, 1)
@@ -350,18 +337,13 @@ class BarTop(TransparentFrame):
 		self.search_wid.setFixedHeight(self.height() - 2)
 
 	def open_no_connection_window(self):
-		win = NoConnectionWin()
-		win.all_available.connect(self._on_all_available)
-		if win.list_widget.count() == 0:
-			# все доступны: окно не нужно, иконку скрыли сигналом
-			win.deleteLater()
+		# окно нужно только если есть недоступные каталоги; иначе сообщаем, что всё доступно
+		if count_unavailable() == 0:
+			self.connection_restored.emit()
 			return
-		self.no_connection_win = win
+		self.no_connection_win = NoConnectionWin()
 		self.no_connection_win.center_to_parent(self.window())
 		self.no_connection_win.show()
-
-	def _on_all_available(self):
-		self.no_connection_btn.hide()
 
 	def mouseReleaseEvent(self, a0):
 		self.setFocus()
