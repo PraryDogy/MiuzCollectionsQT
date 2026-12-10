@@ -832,7 +832,6 @@ class GeneralSettings(DarkGroupBox):
 	changed = pyqtSignal()
 	restart_scaner = pyqtSignal()
 	catalogs_reordered = pyqtSignal()
-	display_changed = pyqtSignal()   # опция отображения сохранена без перезапуска
 	saved = pyqtSignal()
 
 	def __init__(self):
@@ -888,10 +887,6 @@ class GeneralSettings(DarkGroupBox):
 			self.allert = AllertWin(Lng.settings_saved, "blue", "green")
 			self.allert.center_to_parent(self.window())
 			self.allert.show()
-
-		# 3. Опция отображения: сетка перестраивается в WinMain
-		if root_changed:
-			self.display_changed.emit()
 
 		self.saved.emit()
 
@@ -1625,7 +1620,6 @@ class WinSettings(UMainWindow):
 	mf_created = pyqtSignal(object)
 	catalogs_reordered = pyqtSignal()   # главному окну: порядок каталогов изменён
 	mf_renamed = pyqtSignal(str)
-	display_changed = pyqtSignal()      # главному окну: опция отображения сохранена, сетку перезагрузить
 	WIDTH = 700
 
 	def __init__(self):
@@ -1754,7 +1748,6 @@ class WinSettings(UMainWindow):
 			r_wid = GeneralSettings()
 			r_wid.restart_scaner.connect(self.restart_scaner.emit)
 			r_wid.catalogs_reordered.connect(self._on_catalogs_reordered)
-			r_wid.display_changed.connect(self.display_changed.emit)
 			r_wid.saved.connect(self._on_page_saved)
 		else:
 			r_wid = MfSettings(data)
