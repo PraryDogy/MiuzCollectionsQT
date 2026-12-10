@@ -99,28 +99,39 @@ class ThumbFilenameWid(TransparentLabel):
 
 class ThumbModWidget(TransparentLabel):
 	def __init__(self, data_item: DataItem):
-		day_month_year = f"{Lng.changed_short} {data_item.day_month_year}"
-		super().__init__(day_month_year)
+		super().__init__("")
+		self.data_item = data_item
 		self.set_elide(True)
 		self.setAlignment(Qt.AlignmentFlag.AlignCenter)
 		self.set_style("gray", "regular", "regular")
+		self.set_text()
+
+	def set_text(self):
+		day_month_year = f"{Lng.changed_short} {self.data_item.day_month_year}"
+		self.setText(day_month_year)
 
 
 class ThumbModCollWidget(TransparentLabel):
 	COLLECTION_RE = re.compile(r"^/+(?:\d+\s+)?([^/]+)")
 
 	def __init__(self, data_item: DataItem):
-		root = os.path.dirname(data_item.rel_path)
+		super().__init__("")
+		self.data_item = data_item
+		self.setAlignment(Qt.AlignmentFlag.AlignCenter)
+		self.set_elide(True)
+		self.set_style("gray", "regular", "regular")
+		self.set_text()
+
+	def set_text(self):
+		root = os.path.dirname(self.data_item.rel_path)
 		if len(root) == 1:
 			root_folder = Mf.current_mf.mf_alias
 		else:
 			paths_list = root.split(os.sep)
 			root_folder = paths_list[1]
-		day_month_year = f"{Lng.changed_short} {data_item.day_month_year}"
-		super().__init__(f"{day_month_year}\n{root_folder}")
-		self.setAlignment(Qt.AlignmentFlag.AlignCenter)
-		self.set_elide(True)
-		self.set_style("gray", "regular", "regular")
+		day_month_year = f"{Lng.changed_short} {self.data_item.day_month_year}"
+		text = f"{day_month_year}\n{root_folder}"
+		self.setText(text)
 
 
 class Thumb(TransparentFrame):
@@ -206,10 +217,13 @@ class Thumb(TransparentFrame):
 	def _add_captions(self):
 		self.v_lay.setContentsMargins(*self._margins())
 		self.v_lay.addSpacing(2)
-		self.white_text_wid = ThumbFilenameWid(self.data_item.filename)
-		self.v_lay.addWidget(self.white_text_wid, alignment=Qt.AlignmentFlag.AlignCenter)
-		self.blue_text_wid = self.blue_text_class(self.data_item)
-		self.v_lay.addWidget(self.blue_text_wid, alignment=Qt.AlignmentFlag.AlignCenter)
+		self.filename_widget = ThumbFilenameWid(self.data_item.filename)
+		self.v_lay.addWidget(self.filename_widget, alignment=Qt.AlignmentFlag.AlignCenter)
+		self.mod_widget = self.blue_text_class(self.data_item)
+		self.v_lay.addWidget(self.mod_widget, alignment=Qt.AlignmentFlag.AlignCenter)
+
+	def update_langs(self):
+		self.mod_widget.set_text()
 
 	# --- Стили ---
 
@@ -281,7 +295,7 @@ class Thumb(TransparentFrame):
 		self.data_item.filename = f"{self.sym_star} {base}" if value else base
 
 	def _update_caption(self):
-		self.white_text_wid.setText(self.data_item.filename)
+		self.filename_widget.setText(self.data_item.filename)
 
 	def set_fav(self, value: int):
 		self._set_fav_data(value)
@@ -770,6 +784,10 @@ class Grid(UScrollVerticalArea):
 		)
 		self.grid_controls_widget.sort_widget.update_langs()	
 		self.grid_controls_widget.filters_widget.button.setText(Lng.filters)
+
+		for url, thumb in self.url_to_wid.items():
+			thumb.update_langs()
+
 
 	# --- Приложения ---
 
