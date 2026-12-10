@@ -141,6 +141,7 @@ class RebootableSettings(LightGroupBox):
 
 		self.lng_index = JsonData.lng_index
 		self.scanner_minutes = JsonData.scaner_minutes
+		self.show_root_folder = JsonData.root_folder_name
 
 		self.rus_flag_icon = QIcon(str(Static.COLOR_ICONS / "rus_flag.svg"))
 		self.eng_flag_icon = QIcon(str(Static.COLOR_ICONS / "eng_flag.svg"))
@@ -153,6 +154,9 @@ class RebootableSettings(LightGroupBox):
 		main_layout.addWidget(USep())
 
 		self._create_scanner_widget(main_layout)
+		main_layout.addWidget(USep())
+
+		self._create_root_folder_widget(main_layout)
 
 	def _create_language_widget(self, layout):
 		self.lng_btn = UPushButton("")
@@ -215,6 +219,30 @@ class RebootableSettings(LightGroupBox):
 			margins=(5, 0, 5, 0),
 		)
 		layout.addWidget(widget)
+
+	def _create_root_folder_widget(self, layout):
+		self.root_folder_btn = UPushButton("")
+		self.root_folder_btn.setFixedWidth(70)
+		self.root_folder_btn.clicked.connect(self._toggle_root_folder)
+		self._update_root_folder_btn()
+
+		widget = RowArrowWidget(
+			Lng.advanced_info,
+			Static.COLOR_ICONS / "base_folder.svg",
+			right_widget=self.root_folder_btn,
+			arrow=False,
+			hoverable=False,
+			margins=(5, 0, 5, 0),
+		)
+		layout.addWidget(widget)
+
+	def _toggle_root_folder(self):
+		self.show_root_folder = not self.show_root_folder
+		self._update_root_folder_btn()
+		self.changed.emit()
+
+	def _update_root_folder_btn(self):
+		self.root_folder_btn.setText(Lng.on if self.show_root_folder else Lng.off)
 
 	def set_language(self, index):
 		if self.lng_index == index:
@@ -793,6 +821,7 @@ class GeneralSettings(DarkGroupBox):
 	changed = pyqtSignal()
 	restart_scaner = pyqtSignal()
 	catalogs_reordered = pyqtSignal()
+	display_changed = pyqtSignal()   # опция отображения сохранена без перезапуска
 	saved = pyqtSignal()
 
 	def __init__(self):
@@ -825,12 +854,13 @@ class GeneralSettings(DarkGroupBox):
 		new_lng = self.rebootable_settings.lng_index
 		new_scaner = self.rebootable_settings.scanner_minutes
 		new_theme = self.themes.selected_theme
+		new_root = self.rebootable_settings.show_root_folder
 
 		# 1. Сменился язык: подтверждение, запись, перезапуск приложения
 		if new_lng != JsonData.lng_index:
 			self.confirm = ConfirmWin(Lng.app_will_restarted, "blue", "blue")
 			self.confirm.ok_clicked.connect(
-				partial(self._save_with_restart, new_lng, new_scaner, new_theme)
+				partial(self._save_with_restart, new_lng, new_scaner, new_theme, new_root)
 			)
 			self.confirm.center_to_parent(self.window())
 			self.confirm.show()
@@ -838,7 +868,8 @@ class GeneralSettings(DarkGroupBox):
 
 		# 2. Язык не менялся: сохраняем всё сразу
 		scaner_changed = new_scaner != JsonData.scaner_minutes
-		self._write_json(new_scaner, new_theme)
+		root_changed = new_root != JsonData.root_folder_name
+		self._write_json(new_scaner, new_theme, new_root)
 
 		if scaner_changed:
 			self.restart_scaner.emit()
@@ -847,21 +878,26 @@ class GeneralSettings(DarkGroupBox):
 			self.allert.center_to_parent(self.window())
 			self.allert.show()
 
-		# 3. Тема или любая другая настройка: ничего не перезапускаем
+		# 3. Опция отображения: сетка перестраивается в WinMain
+		if root_changed:
+			self.display_changed.emit()
+
 		self.saved.emit()
 
 	@staticmethod
-	def _save_with_restart(lng_index: int, scaner: int, theme):
+	def _save_with_restart(lng_index: int, scaner: int, theme, root: bool):
 		JsonData.lng_index = lng_index
 		JsonData.scaner_minutes = scaner
 		JsonData.theme = theme
+		JsonData.root_folder_name = root
 		JsonData.write_json_data()
 		restart_app()
 
 	@staticmethod
-	def _write_json(scaner: int, theme):
+	def _write_json(scaner: int, theme, root: bool):
 		JsonData.scaner_minutes = scaner
 		JsonData.theme = theme
+		JsonData.root_folder_name = root
 		JsonData.write_json_data()
 
 
@@ -1578,6 +1614,7 @@ class WinSettings(UMainWindow):
 	mf_created = pyqtSignal(object)
 	catalogs_reordered = pyqtSignal()   # главному окну: порядок каталогов изменён
 	mf_renamed = pyqtSignal(str)
+	display_changed = pyqtSignal()      # главному окну: опция отображения сохранена, сетку перезагрузить
 	WIDTH = 700
 
 	def __init__(self):
@@ -1706,6 +1743,7 @@ class WinSettings(UMainWindow):
 			r_wid = GeneralSettings()
 			r_wid.restart_scaner.connect(self.restart_scaner.emit)
 			r_wid.catalogs_reordered.connect(self._on_catalogs_reordered)
+			r_wid.display_changed.connect(self.display_changed.emit)
 			r_wid.saved.connect(self._on_page_saved)
 		else:
 			r_wid = MfSettings(data)

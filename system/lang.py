@@ -898,3 +898,15 @@ class Lng:
 		"Переименование каталога",
 		"Renaming catalog"
 	)
+	advanced_info = (
+		"Дополнительная информация",
+		"Advanced info"
+	)
+	on = (
+		"Включено",
+		"Enabled"
+	)
+	off = (
+		"Выключено",
+		"Disabled"
+	)

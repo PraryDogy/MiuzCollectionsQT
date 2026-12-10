@@ -154,7 +154,7 @@ class JsonData:
             "scaner_minutes": cls.scaner_minutes,
             "hide_digits_mf_lst": cls.hide_digits_mf_lst,
             "square_thumbs": cls.square_thumbs,
-            "show_root_folder_name": cls.show_root_folder_name,
+            "root_folder_name": cls.root_folder_name,
         }
     
     @classmethod
