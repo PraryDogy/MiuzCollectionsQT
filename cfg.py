@@ -143,6 +143,7 @@ class JsonData:
     scaner_minutes = 20
     hide_digits_mf_lst = []
     square_thumbs = False
+    root_folder_name = False
 
     @classmethod
     def get_data(cls):
@@ -152,7 +153,8 @@ class JsonData:
             "theme": cls.theme,
             "scaner_minutes": cls.scaner_minutes,
             "hide_digits_mf_lst": cls.hide_digits_mf_lst,
-            "square_thumbs": cls.square_thumbs
+            "square_thumbs": cls.square_thumbs,
+            "show_root_folder_name": cls.show_root_folder_name,
         }
     
     @classmethod

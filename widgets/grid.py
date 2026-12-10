@@ -192,8 +192,8 @@ class Thumb(TransparentFrame):
 		cls.thumb_width = Static.THUMB_WIDTHS[ind]
 		cls.thumb_offset = Static.THUMB_OFFSETS[ind]
 
-		print("теперь тут парсим какой виджет показывать")
-		# Thumb.blue_text_class = ThumbModCollWidget
+		if JsonData.root_folder_name:
+			Thumb.blue_text_class = ThumbModCollWidget
 
 		cls.img_w, cls.img_h = cls._img_box_size()
 		left, top, right, bottom = cls._margins()
