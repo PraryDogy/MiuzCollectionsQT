@@ -300,7 +300,8 @@ class NewMfWin(UMainWindow):
 
 		kind, value = self.import_result
 		if kind == "ok":
-			self._show_done(value)
+			self.imported_mf = value
+			self._finish_import()
 		else:
 			self._show_error()
 
