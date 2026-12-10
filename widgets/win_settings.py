@@ -162,7 +162,7 @@ class RebootableSettings(LightGroupBox):
 		self.lng_btn.setIconSize(QSize(17, 17))
 		self.lng_btn.setFixedWidth(50)
 
-		self.lang_row_arrow = RowArrowWidget(
+		self.lng_row = RowArrowWidget(
 			Lng.language_max,
 			Static.COLOR_ICONS / "language.svg",
 			right_widget=self.lng_btn,
@@ -171,10 +171,10 @@ class RebootableSettings(LightGroupBox):
 			margins=(5, 0, 5, 0),
 		)
 		Lng._register_widget(
-			self.lang_row_arrow.text_widget,
-			lambda: self.lang_row_arrow.text_widget.setText(Lng.language_max)
+			self.lng_row.text_widget,
+			lambda: self.lng_row.text_widget.setText(Lng.language_max)
 		)
-		menu = UMenu(parent=self)
+		menu = UMenu()
 		self.lang_actions = []
 
 		languages = (
@@ -185,17 +185,20 @@ class RebootableSettings(LightGroupBox):
 		for title, icon, index in languages:
 			action = QAction(title, menu)
 			action.setIcon(icon)
-			action.setIconVisibleInMenu(True)
-			action.triggered.connect(
-				lambda checked=False, i=index: self.set_language(i)
-			)
 
 			menu.addAction(action)
 			self.lang_actions.append(action)
 
+			# Lng._register_widget(
+			# 	action,
+			# 	lambda a=action, i=index: a.setText(
+			# 		(Lng.lng_menu_rus, Lng.lng_menu_eng)[i]
+			# 	)
+			# )
+
 		self.lng_btn.setMenu(menu)
 
-		layout.addWidget(self.lang_row_arrow)
+		layout.addWidget(self.lng_row)
 
 		self._update_language_icon()
 		self._update_language_checked()
@@ -209,6 +212,11 @@ class RebootableSettings(LightGroupBox):
 		self.spin.setValue(self.scanner_minutes)
 		self.spin.valueChanged.connect(self.change_scan_time)
 
+		Lng._register_widget(
+			self.spin,
+			lambda: self.spin.setSuffix(f" {Lng.minutes}")
+		)
+
 		widget = RowArrowWidget(
 			Lng.search_interval,
 			Static.COLOR_ICONS / "clock.svg",
@@ -219,10 +227,15 @@ class RebootableSettings(LightGroupBox):
 		)
 		layout.addWidget(widget)
 
+
+		Lng._register_widget(
+			self.spin,
+			lambda: widget.text_widget.setText(Lng.search_interval)
+		)
+
 	def _create_root_folder_widget(self, layout):
-		self.root_folder_btn = UPushButton("")
-		self.root_folder_btn.setFixedWidth(60)
-		self._update_root_folder_btn()
+		btn = UPushButton("")
+		btn.setFixedWidth(60)
 
 		menu = UMenu(parent=self)
 		self.lang_actions = []
@@ -240,26 +253,25 @@ class RebootableSettings(LightGroupBox):
 			menu.addAction(action)
 			self.lang_actions.append(action)
 
-		self.root_folder_btn.setMenu(menu)
-
+		btn.setMenu(menu)
 
 		widget = RowArrowWidget(
 			Lng.advanced_info,
 			Static.COLOR_ICONS / "base_folder.svg",
-			right_widget=self.root_folder_btn,
+			right_widget=btn,
 			arrow=False,
 			hoverable=False,
 			margins=(5, 0, 5, 0),
 		)
 		layout.addWidget(widget)
 
-	def _toggle_root_folder(self, value: bool):
-		self.show_root_folder = value
-		self._update_root_folder_btn()
-		self.changed.emit()
+		Lng._register_widget(
+			widget.text_widget,
+			lambda: widget.text_widget.setText(Lng.advanced_info)
+		)
 
-	def _update_root_folder_btn(self):
-		self.root_folder_btn.setText(Lng.show if self.show_root_folder else Lng.not_show)
+	def _toggle_root_folder(self, value: bool):
+		JsonData.root_folder_name = value
 
 	def set_language(self, index):
 		if self.lng_index == index:
@@ -272,8 +284,6 @@ class RebootableSettings(LightGroupBox):
 		self.lng_index = index
 		self._update_language_icon()
 		self._update_language_checked()
-		self.update_widget_texts()
-		# self.changed.emit()
 
 	def _update_language_icon(self):
 		icon = self.rus_flag_icon if self.lng_index == 0 else self.eng_flag_icon
@@ -296,10 +306,6 @@ class RebootableSettings(LightGroupBox):
 
 		self.scanner_minutes = value
 		self.changed.emit()
-
-	def update_widget_texts(self):
-		self.lang_row_arrow.text_widget.setText(Lng.language_max)
-		print(Lng.language_max)
 
 
 class StatRow(TransparentWidget):
