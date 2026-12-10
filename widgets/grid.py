@@ -97,19 +97,16 @@ class ThumbFilenameWid(TransparentLabel):
 
 
 class ThumbModWidget(TransparentLabel):
-	"""Подпись даты изменения. При включённой корневой папке добавляется вторая строка с каталогом."""
+	"""Подпись даты изменения. При show_root добавляется вторая строка с каталогом."""
 
-	def __init__(self, data_item: DataItem):
+	def __init__(self, data_item: DataItem, show_root: bool):
 		super().__init__("")
 		self.data_item = data_item
+		self.show_root = show_root
 		self.set_elide(True)
 		self.setAlignment(Qt.AlignmentFlag.AlignCenter)
 		self.set_style("gray", "regular", "regular")
 		self.set_text()
-
-	@staticmethod
-	def lines_count() -> int:
-		return 2 if JsonData.root_folder_name else 1
 
 	def _root_folder_name(self) -> str:
 		root = os.path.dirname(self.data_item.rel_path)
@@ -119,7 +116,7 @@ class ThumbModWidget(TransparentLabel):
 
 	def set_text(self):
 		lines = [f"{Lng.changed_short} {self.data_item.day_month_year}"]
-		if JsonData.root_folder_name:
+		if self.show_root:
 			lines.append(self._root_folder_name())
 		self.setText("\n".join(lines))
 
@@ -132,6 +129,7 @@ class Thumb(TransparentFrame):
 	img_h = 0       # высота области картинки
 	frame_w = 0     # полная ширина виджета Thumb
 	frame_h = 0     # полная высота виджета Thumb
+	show_root_folder = False   # решается один раз в calculate_size, общее для всей сетки
 	BORDER_W = 2  # должна совпадать с border в QSS для Thumb и SquareThumb
 
 	# не передавай PARENT в Thumb, иначе не отображаются
@@ -183,7 +181,7 @@ class Thumb(TransparentFrame):
 		# Оценка по метрикам шрифта: имя файла + строки даты,
 		# плюс spacing и addSpacing(5) между элементами лейаута
 		fm = QFontMetrics(QApplication.font())
-		lines = ThumbModWidget.lines_count()
+		lines = 2 if cls.show_root_folder else 1
 		return fm.height() * (1 + lines) + 5 + 3 * 3
 
 	@classmethod
@@ -191,6 +189,7 @@ class Thumb(TransparentFrame):
 		ind = Dynamic.current_pixmap_size_index
 		cls.thumb_width = Static.THUMB_WIDTHS[ind]
 		cls.thumb_offset = Static.THUMB_OFFSETS[ind]
+		cls.show_root_folder = bool(JsonData.root_folder_name)
 
 		cls.img_w, cls.img_h = cls._img_box_size()
 		left, top, right, bottom = cls._margins()
@@ -205,7 +204,7 @@ class Thumb(TransparentFrame):
 		self.v_lay.addSpacing(2)
 		self.filename_widget = ThumbFilenameWid(self.data_item.filename)
 		self.v_lay.addWidget(self.filename_widget, alignment=Qt.AlignmentFlag.AlignCenter)
-		self.mod_widget = ThumbModWidget(self.data_item)
+		self.mod_widget = ThumbModWidget(self.data_item, self.show_root_folder)
 		self.v_lay.addWidget(self.mod_widget, alignment=Qt.AlignmentFlag.AlignCenter)
 
 	def update_langs(self):
