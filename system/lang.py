@@ -1,12 +1,18 @@
-class Lng:
+class LngMeta(type):
+
+    def __getattribute__(cls, name):
+        value = super().__getattribute__(name)
+        if isinstance(value, tuple):
+            return value[super().__getattribute__("CURRENT_LNG_INDEX")]
+        return value
+
+
+class Lng(metaclass=LngMeta):
 	CURRENT_LNG_INDEX = 0
 
 	@classmethod
 	def init_lang(cls, lng_index: int):
 		cls.CURRENT_LNG_INDEX = lng_index
-		for key, value in vars(cls).copy().items():
-			if isinstance(value, tuple):
-				setattr(cls, key, value[lng_index])
 
 	file_size = ("Размер", "Size")
 	info = ("Инфо", "Info")

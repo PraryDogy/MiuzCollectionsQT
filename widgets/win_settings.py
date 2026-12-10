@@ -162,7 +162,7 @@ class RebootableSettings(LightGroupBox):
 		self.lng_btn.setIconSize(QSize(17, 17))
 		self.lng_btn.setFixedWidth(50)
 
-		widget = RowArrowWidget(
+		self.lang_row_arrow = RowArrowWidget(
 			Lng.language_max,
 			Static.COLOR_ICONS / "language.svg",
 			right_widget=self.lng_btn,
@@ -191,7 +191,7 @@ class RebootableSettings(LightGroupBox):
 
 		self.lng_btn.setMenu(menu)
 
-		layout.addWidget(widget)
+		layout.addWidget(self.lang_row_arrow)
 
 		self._update_language_icon()
 		self._update_language_checked()
@@ -261,11 +261,14 @@ class RebootableSettings(LightGroupBox):
 		if self.lng_index == index:
 			return
 
+		JsonData.lng_index = index
+		Lng.init_lang(index)
+
 		self.lng_index = index
 		self._update_language_icon()
 		self._update_language_checked()
-
-		self.changed.emit()
+		self.update_widget_texts()
+		# self.changed.emit()
 
 	def _update_language_icon(self):
 		icon = self.rus_flag_icon if self.lng_index == 0 else self.eng_flag_icon
@@ -288,6 +291,10 @@ class RebootableSettings(LightGroupBox):
 
 		self.scanner_minutes = value
 		self.changed.emit()
+
+	def update_widget_texts(self):
+		self.lang_row_arrow.text_widget.setText(Lng.language_max)
+		print(Lng.language_max)
 
 
 class StatRow(TransparentWidget):
