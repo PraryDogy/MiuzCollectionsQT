@@ -250,7 +250,7 @@ class RebootableSettings(LightGroupBox):
 
 		self.root_folder_row = RowArrowWidget(
 			Lng.advanced_info,
-			Static.COLOR_ICONS / "advanced_info.svg",
+			Static.COLOR_ICONS / "info 2.svg",
 			right_widget=self.root_folder_btn,
 			arrow=False,
 			hoverable=False,
