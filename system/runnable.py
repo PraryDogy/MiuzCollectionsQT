@@ -1300,6 +1300,7 @@ class CatalogImporter(URunnable):
 # ==========================================
 
 class MfRenamerSignals(QObject):
+	progress_ = pyqtSignal(int)        # прогресс в процентах
 	finished = pyqtSignal(bool, str)   # ok, сообщение
 
 
@@ -1309,9 +1310,9 @@ class MfRenamer(URunnable):
 	Mf в памяти и mf.json обновляет GUI-поток по сигналу finished.
 
 	Порядок:
-	  1. собрать папки миниатюр: из БД (родители short_hash) + по имени (строгий шаблон)
-	  2. переименовать папки на диске
-	  3. обновить thumbs.short_hash и brand, dirs.brand в одной транзакции
+	  1. собрать папки миниатюр: из БД (родители short_hash) + по имени (строгий шаблон)  0-10%
+	  2. переименовать папки на диске                                                    10-80%
+	  3. обновить thumbs.short_hash и brand, dirs.brand в одной транзакции              80-100%
 
 	Если шаг 3 падает, откатываются шаги 2.
 	"""
@@ -1329,6 +1330,7 @@ class MfRenamer(URunnable):
 		except Exception as e:
 			print(traceback.format_exc())
 			ok, msg = False, f"неожиданная ошибка: {e}"
+		self.signals.progress_.emit(100)
 		self.signals.finished.emit(ok, msg)
 
 	def _validate(self, mf: Mf) -> str | None:
@@ -1419,6 +1421,8 @@ class MfRenamer(URunnable):
 			)
 
 	def _rename(self) -> tuple[bool, str]:
+		self.signals.progress_.emit(0)
+
 		mf = next((m for m in Mf.items if m.mf_alias == self.old_alias), None)
 		if mf is None:
 			return False, f"архив {self.old_alias!r} не найден"
@@ -1440,16 +1444,25 @@ class MfRenamer(URunnable):
 				return False, f"папка миниатюр уже существует: {dst.name}"
 			plan.append((src, dst))
 
+		self.signals.progress_.emit(10)
+
 		old_pairs = list(rows)
 		new_pairs = [(tid, self._swap_hash(h)) for tid, h in rows]
 
 		renamed: list[tuple[Path, Path]] = []
 		db_done = False
+		total = len(plan) or 1
+		last_pct = 10
 		try:
-			for src, dst in plan:
+			for i, (src, dst) in enumerate(plan, 1):
 				os.rename(src, dst)
 				renamed.append((src, dst))
+				pct = 10 + int(70 * i / total)
+				if pct != last_pct:
+					last_pct = pct
+					self.signals.progress_.emit(pct)
 
+			self.signals.progress_.emit(80)
 			self._write_hashes(new_pairs, self.new_alias)
 			db_done = True
 

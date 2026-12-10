@@ -502,21 +502,29 @@ class EditMfAliasWin(UMainWindow):
 		self.confirm.center_to_parent(self)
 		self.confirm.show()
 
+	def _rename_text(self, pct: int) -> str:
+		return f"{Lng.please_wait}\n{Lng.renaming_catalog} {pct}%"
+
 	def _start_rename(self, new_alias: str):
 		self._pending_alias = new_alias
 		self._busy = True
 		self._min_time_passed = False
 		self._job_result = None
 
-		self.progress_win = PleaseWaitWin(Lng.please_wait)
+		self.progress_win = PleaseWaitWin(self._rename_text(0))
 		self.progress_win.center_to_parent(self)
 		self.progress_win.show()
 
 		QTimer.singleShot(1000, self._on_min_time_passed)
 
 		self.job = MfRenamer(self.original_alias, new_alias)
+		self.job.signals.progress_.connect(self._on_rename_progress)
 		self.job.signals.finished.connect(self._on_rename_finished)
 		UThreadPool.start(self.job)
+
+	def _on_rename_progress(self, pct: int):
+		if self.progress_win is not None:
+			self.progress_win.set_text(self._rename_text(pct))
 
 	def _on_min_time_passed(self):
 		self._min_time_passed = True

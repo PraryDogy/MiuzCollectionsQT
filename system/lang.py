@@ -903,3 +903,7 @@ class Lng:
 		"Удаление каталога",
 		"Catalog is removing"
 	)
+	renaming_catalog = (
+		"Переименование каталога",
+		"Renaming catalog"
+	)
