@@ -183,6 +183,9 @@ class WinMain(UMainWindow):
 		self.bar_top.connection_restored.connect(
 			lambda: self._replace_unavailable(())
 		)
+		self.bar_top.open_smb_win.connect(
+			lambda mf: self.open_win_smb(mf)
+		)
 		self._render_connection_state()
 
 		# Создаем QSplitter

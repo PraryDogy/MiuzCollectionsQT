@@ -183,6 +183,7 @@ class CatalogWidget(TransparentWidget):
 
 class NoConnectionWin(UMainWindow):
 	open_conn_win = pyqtSignal()
+	open_smb_win = pyqtSignal(Mf)
 	WIDTH = 380
 
 	def __init__(self, parent=None):
@@ -209,10 +210,10 @@ class NoConnectionWin(UMainWindow):
 		card_lay.addSpacing(5)
 
 		self.list_widget = UListWidget()
-		self.list_widget.setCurrentRow(0)
 		# self.list_widget.setSelectionMode(QAbstractItemView.SelectionMode.NoSelection)
 		# self.list_widget.setFocusPolicy(Qt.FocusPolicy.NoFocus)
 		self.list_widget.setMinimumHeight(100)
+		self.list_widget.itemClicked.connect(self.on_item_click)
 		card_lay.addWidget(self.list_widget)
 
 		self._fill_unavailable()
@@ -242,9 +243,15 @@ class NoConnectionWin(UMainWindow):
 			if RootProbe.is_available(mf.mf_path):
 				continue
 			item = UListWidgetItem(parent=self.list_widget, text=mf.mf_alias)
+			item.mf = mf
 			item.setToolTip(mf.mf_path)
 			item.setIcon(QIcon(str(Static.COLOR_ICONS / "image_folder.svg")))
 			self.list_widget.addItem(item)
+		self.list_widget.setCurrentRow(0)
+
+	def on_item_click(self, item: UListWidgetItem):
+		mf = item.mf
+		self.open_smb_win.emit(mf)
 
 	def keyPressEvent(self, a0):
 		if a0.key() == Qt.Key.Key_Escape:
@@ -260,6 +267,7 @@ class BarTop(TransparentFrame):
 	start_text_search = pyqtSignal()
 	mf_open = pyqtSignal(Mf)
 	mf_new = pyqtSignal()
+	open_smb_win = pyqtSignal(Mf)
 
 	def __init__(self):
 		super().__init__()
@@ -352,6 +360,7 @@ class BarTop(TransparentFrame):
 		self.no_connection_win = NoConnectionWin()
 		self.no_connection_win.open_conn_win.connect(self.open_server_window)
 		self.no_connection_win.center_to_parent(self.window())
+		self.no_connection_win.open_smb_win.connect(self.open_smb_win.emit)
 		self.no_connection_win.show()
 
 	def mouseReleaseEvent(self, a0):
