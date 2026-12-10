@@ -132,7 +132,6 @@ class RowArrowWidget(TransparentFrame):
 
 class RebootableSettings(LightGroupBox):
 	changed = pyqtSignal()
-	lang_changed = pyqtSignal()
 	SPIN_MAX = 60
 	SPIN_MIN = 0
 
@@ -267,7 +266,6 @@ class RebootableSettings(LightGroupBox):
 		self._update_language_checked()
 
 		self.changed.emit()
-		self.lang_changed.emit()
 
 	def _update_language_icon(self):
 		icon = self.rus_flag_icon if self.lng_index == 0 else self.eng_flag_icon
