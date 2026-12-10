@@ -1753,6 +1753,7 @@ class WinSettings(UMainWindow):
 	def update_langs(self):
 		self.left_menu.item(0).setText(Lng.general_settings)
 		self.setWindowTitle(Lng.settings)
+		self.new_catalog_btn.setText(Lng.new_catalog)
 
 	def import_finished(self, mf: Mf):
 		self._build_left_menu()
