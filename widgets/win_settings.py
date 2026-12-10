@@ -250,14 +250,13 @@ class RebootableSettings(LightGroupBox):
 
 		self.root_folder_row = RowArrowWidget(
 			Lng.advanced_info,
-			gray("paper.svg"),
+			Static.COLOR_ICONS / "advanced_info.svg",
 			right_widget=self.root_folder_btn,
 			arrow=False,
 			hoverable=False,
 			margins=(5, 0, 5, 0),
 		)
 		layout.addWidget(self.root_folder_row)
-		register(self.root_folder_row.left_icon, "paper.svg")
 		self.set_root_btn_text()
 
 	def set_root_btn_text(self):
