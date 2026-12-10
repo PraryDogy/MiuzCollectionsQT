@@ -186,6 +186,7 @@ class RebootableSettings(LightGroupBox):
 		for title, icon, index in languages:
 			action = QAction(title, menu)
 			action.setIcon(icon)
+			action.setIconVisibleInMenu(True)
 			action.triggered.connect(
 				lambda checked=False, i=index: self.set_language(i)
 			)
@@ -1754,6 +1755,9 @@ class WinSettings(UMainWindow):
 		self.left_menu.item(0).setText(Lng.general_settings)
 		self.setWindowTitle(Lng.settings)
 		self.new_catalog_btn.setText(Lng.new_catalog)
+
+		self.save_widget.cancel_button.setText(Lng.close)
+		self.save_widget.save_button.setText(Lng.save_changes_text)
 
 	def import_finished(self, mf: Mf):
 		self._build_left_menu()
