@@ -183,16 +183,12 @@ class RebootableSettings(LightGroupBox):
 			action = QAction(title, menu)
 			action.setIcon(icon)
 			action.setIconVisibleInMenu(True)
-			action.setCheckable(True)
 			action.triggered.connect(
 				lambda checked=False, i=index: self.set_language(i)
 			)
 
 			menu.addAction(action)
 			self.lang_actions.append(action)
-
-			if index == self.lng_index:
-				action.setChecked(True)
 
 		self.lng_btn.setMenu(menu)
 
@@ -224,7 +220,6 @@ class RebootableSettings(LightGroupBox):
 		self.root_folder_btn = UPushButton("")
 		self.root_folder_btn.setFixedWidth(60)
 		self._update_root_folder_btn()
-
 
 		menu = UMenu(parent=self)
 		self.lang_actions = []
@@ -281,8 +276,7 @@ class RebootableSettings(LightGroupBox):
 		self.lng_btn.setIcon(icon)
 
 	def _update_language_checked(self):
-		for i, action in enumerate(self.lang_actions):
-			action.setChecked(i == self.lng_index)
+		pass
 
 	def change_scan_time(self, value: int):
 		if value == self.SPIN_MAX:
