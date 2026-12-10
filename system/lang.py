@@ -918,3 +918,7 @@ class Lng:
 		"Выкл.",
 		"Off"
 	)
+	choose = (
+		"Выбрать",
+		"Choose"
+	)

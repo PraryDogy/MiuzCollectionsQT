@@ -210,10 +210,7 @@ class NoConnectionWin(UMainWindow):
 		card_lay.addSpacing(5)
 
 		self.list_widget = UListWidget()
-		# self.list_widget.setSelectionMode(QAbstractItemView.SelectionMode.NoSelection)
-		# self.list_widget.setFocusPolicy(Qt.FocusPolicy.NoFocus)
 		self.list_widget.setMinimumHeight(100)
-		self.list_widget.itemClicked.connect(self.on_item_click)
 		card_lay.addWidget(self.list_widget)
 
 		self._fill_unavailable()
@@ -222,6 +219,7 @@ class NoConnectionWin(UMainWindow):
 		self.central_layout.addWidget(btn_wid)
 		btn_lay = QHBoxLayout(btn_wid)
 		btn_lay.setContentsMargins(0, 0, 0, 0)
+		btn_lay.setSpacing(5)
 
 		connections_btn = UPushButton(Lng.connections)
 		connections_btn.setIcon(QIcon(gray("connections.svg")))
@@ -230,9 +228,13 @@ class NoConnectionWin(UMainWindow):
 
 		btn_lay.addStretch()
 
-		close_btn = ActiveButton(Lng.close)
+		close_btn = UPushButton(Lng.close)
 		close_btn.clicked.connect(self.close)
 		btn_lay.addWidget(close_btn)
+
+		smb_btn = ActiveButton(Lng.choose)
+		smb_btn.clicked.connect(self.open_smb_click)
+		btn_lay.addWidget(smb_btn)
 
 		self.set_fixed_height_wraps()
 
@@ -250,6 +252,11 @@ class NoConnectionWin(UMainWindow):
 		self.list_widget.setCurrentRow(0)
 
 	def on_item_click(self, item: UListWidgetItem):
+		mf = item.mf
+		self.open_smb_win.emit(mf)
+
+	def open_smb_click(self):
+		item = self.list_widget.currentItem()
 		mf = item.mf
 		self.open_smb_win.emit(mf)
 
