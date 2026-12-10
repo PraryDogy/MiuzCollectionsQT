@@ -875,7 +875,7 @@ class WinMain(UMainWindow):
 			if self.stop_list_changed:
 				self.load_st_grid()
 				self.stop_list_changed = False
-			self.left_menu.init_ui()
+			self.left_menu.refresh_tree()
 
 			if self.forced_scaner_dirs:
 				self.start_scaner_task()
@@ -883,10 +883,10 @@ class WinMain(UMainWindow):
 			self.scaner_poll_timer.start(ms)
 
 	def on_dirs_ready(self, data: DirsReady):
-		"""Папки записаны в Dirs: перестраиваем дерево, сетку не трогаем."""
+		"""Папки записаны в Dirs: мягко обновляем дерево, сетку не трогаем."""
 		if Mf.current_mf is None or Mf.current_mf.mf_alias != data.mf_alias:
 			return
-		self.left_menu.init_ui()
+		self.left_menu.refresh_tree()
 
 	def on_path_check_passed(self, data: PathCheckPassed):
 		"""Каталог совпал: старый путь больше не нужен, сбрасываем флаг."""

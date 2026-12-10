@@ -29,7 +29,6 @@ class MenuLeft(UTreeWidget):
 	on_scroll_changed = pyqtSignal(int)
 	added_to_stop_list = pyqtSignal()
 
-
 	# компилируем один раз, а не при каждом вызове
 	_leading_non_letters = re.compile(r'^[^A-Za-zА-Яа-я]+')
 
@@ -54,11 +53,13 @@ class MenuLeft(UTreeWidget):
 		return Mf.current_mf.mf_alias in JsonData.hide_digits_mf_lst
 
 	# --- сортировка ---
+
 	def strip_to_first_letter(self, s: str) -> str:
 		"""Удаляет начальные символы, которые не являются буквами, для сортировки."""
 		return self._leading_non_letters.sub('', s)
 
-	# --- построение ---
+	# --- полная перестройка (смена каталога, обновление по кнопке) ---
+
 	def init_ui(self):
 		self.clear()
 		self._build_gen += 1
@@ -100,7 +101,60 @@ class MenuLeft(UTreeWidget):
 		self._paths = [p for p in paths if p != os.sep]
 		self._rebuild()
 
-	def _rebuild(self):
+	# --- мягкое обновление (после сканера): сохраняет раскрытие, выделение и скролл ---
+
+	def refresh_tree(self):
+		"""Мягкое обновление после сканера: сохраняет раскрытие, выделение и скролл."""
+		if Mf.current_mf is None or self.root_item is None:
+			return
+
+		expanded = {
+			rel for rel, item in self.items.items()
+			if item is not self.root_item and item.isExpanded()
+		}
+		selected_rel = self.rel_selected_path
+		scroll = self.verticalScrollBar().value()
+
+		self._build_gen += 1
+		gen = self._build_gen
+
+		task = DbDirsLoader(Mf.current_mf)
+		task.sigs.finished_.connect(
+			lambda lst, g=gen: self._on_refresh_loaded(g, lst, expanded, selected_rel, scroll)
+		)
+		UThreadPool.start(task)
+
+	def _on_refresh_loaded(self, gen: int, paths: list[str], expanded: set[str],
+						   selected_rel: str, scroll: int):
+		if gen != self._build_gen:
+			return
+		self._paths = [p for p in paths if p != os.sep]
+
+		self.blockSignals(True)
+		try:
+			self._rebuild(reveal_selected=False)
+			for rel in expanded:
+				item = self.items.get(rel)
+				if item is not None:
+					item.setExpanded(True)
+
+			if selected_rel in self.items:
+				self.rel_selected_path = selected_rel
+				self.abs_selected_path = self.items[selected_rel].abs_path
+				self.setCurrentItem(self.items[selected_rel])
+			else:
+				# выбранная папка пропала: возвращаемся к корню без прокрутки к нему
+				self.rel_selected_path = os.sep
+				self.abs_selected_path = self.root_item.abs_path
+				self.setCurrentItem(self.root_item)
+		finally:
+			self.blockSignals(False)
+
+		self.verticalScrollBar().setValue(scroll)
+
+	# --- построение дерева из кэша ---
+
+	def _rebuild(self, reveal_selected: bool = True):
 		root = self.root_item
 		if root is None:
 			return
@@ -148,7 +202,8 @@ class MenuLeft(UTreeWidget):
 				self.items[path] = child
 				stack.append(path)
 
-		self.expand_to_path(self.rel_selected_path)
+		if reveal_selected:
+			self.expand_to_path(self.rel_selected_path)
 		self._refresh_geometry()
 
 	def _refresh_geometry(self):
@@ -170,6 +225,8 @@ class MenuLeft(UTreeWidget):
 		item.setExpanded(True)
 		self.setCurrentItem(item)
 		self.scrollToItem(item, UTreeWidget.ScrollHint.PositionAtCenter)
+
+	# --- клики и меню ---
 
 	def on_item_click(self, item: MenuLeftTreeWidgetItem, col: int):
 		rel_path = item.rel_path
