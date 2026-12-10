@@ -139,7 +139,6 @@ class RebootableSettings(LightGroupBox):
 	def __init__(self):
 		super().__init__()
 
-		self.scanner_minutes = JsonData.scaner_minutes
 		self.show_root_folder = JsonData.root_folder_name
 
 		self.rus_flag_icon = QIcon(str(Static.COLOR_ICONS / "rus_flag.svg"))
@@ -207,7 +206,7 @@ class RebootableSettings(LightGroupBox):
 		self.spin.setRange(self.SPIN_MIN, self.SPIN_MAX)
 		self.spin.findChild(QLineEdit).setTextMargins(3, 0, 3, 0)
 		self.spin.setSuffix(f" {Lng.minutes}")
-		self.spin.setValue(self.scanner_minutes)
+		self.spin.setValue(JsonData.scaner_minutes)
 		self.spin.valueChanged.connect(self.change_scan_time)
 
 		self.scanner_row = RowArrowWidget(
@@ -329,8 +328,9 @@ class RebootableSettings(LightGroupBox):
 			self.spin.blockSignals(False)
 			value = self.SPIN_MAX
 
-		self.scanner_minutes = value
-		self.changed.emit()
+		JsonData.scaner_minutes = value
+
+		JsonData.write_json_data()
 
 
 class StatRow(TransparentWidget):
@@ -933,23 +933,7 @@ class GeneralSettings(DarkGroupBox):
 		self.title_wid.set_text(Lng.general_settings)
 
 	def save_changes(self):
-		new_scaner = self.rebootable_settings.scanner_minutes
-		new_theme = self.themes.selected_theme
-		new_root = self.rebootable_settings.show_root_folder
-
-		# 2. Язык не менялся: сохраняем всё сразу
-		scaner_changed = new_scaner != JsonData.scaner_minutes
-		root_changed = new_root != JsonData.root_folder_name
-		self._write_json(new_scaner, new_theme, new_root)
-
-		if scaner_changed:
-			self.restart_scaner.emit()
-
-			self.allert = AllertWin(Lng.settings_saved, "blue", "green")
-			self.allert.center_to_parent(self.window())
-			self.allert.show()
-
-		self.saved.emit()
+		pass
 
 	@staticmethod
 	def _save_with_restart(lng_index: int, scaner: int, theme, root: bool):
