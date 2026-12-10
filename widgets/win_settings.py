@@ -255,8 +255,6 @@ class RebootableSettings(LightGroupBox):
 		self._update_root_folder_btn()
 		self.changed.emit()
 
-		print(value)
-
 	def _update_root_folder_btn(self):
 		self.root_folder_btn.setText(Lng.show if self.show_root_folder else Lng.not_show)
 
