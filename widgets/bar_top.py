@@ -209,8 +209,9 @@ class NoConnectionWin(UMainWindow):
 		card_lay.addSpacing(5)
 
 		self.list_widget = UListWidget()
-		self.list_widget.setSelectionMode(QAbstractItemView.SelectionMode.NoSelection)
-		self.list_widget.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+		self.list_widget.setCurrentRow(0)
+		# self.list_widget.setSelectionMode(QAbstractItemView.SelectionMode.NoSelection)
+		# self.list_widget.setFocusPolicy(Qt.FocusPolicy.NoFocus)
 		self.list_widget.setMinimumHeight(100)
 		card_lay.addWidget(self.list_widget)
 
