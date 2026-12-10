@@ -49,6 +49,8 @@ class MenuLeft(UTreeWidget):
 		self.base_stop_list_icon = QIcon(str(Static.COLOR_ICONS / "base_folder_stop_list.svg"))
 		self.home_icon = QIcon(str(Static.COLOR_ICONS / "home.svg"))
 
+		Lng._register_callback(self.update_langs)
+
 	def need_hide_digits(self) -> bool:
 		return Mf.current_mf.mf_alias in JsonData.hide_digits_mf_lst
 
@@ -60,6 +62,10 @@ class MenuLeft(UTreeWidget):
 
 	# --- полная перестройка (смена каталога, обновление по кнопке) ---
 
+	def update_langs(self):
+		if self.root_item is not None:
+			self.root_item.setText(0, Lng.all_images)
+
 	def init_ui(self):
 		self.clear()
 		self._build_gen += 1
@@ -68,21 +74,21 @@ class MenuLeft(UTreeWidget):
 		# при смене Mf или обновлении всегда начинаем с корня
 		self.rel_selected_path = os.sep
 
-		root_item = MenuLeftTreeWidgetItem(self, Lng.all_images, os.sep)
-		root_item.setIcon(0, self.home_icon)
+		self.root_item = MenuLeftTreeWidgetItem(self, Lng.all_images, os.sep)
+		self.root_item.setIcon(0, self.home_icon)
 
-		font = root_item.font(0)
+		font = self.root_item.font(0)
 		font.setBold(True)
-		root_item.setFont(0, font)
+		self.root_item.setFont(0, font)
 
-		self.root_item = root_item
-		self.items = {os.sep: root_item}
-		self.abs_selected_path = root_item.abs_path
-		self.setCurrentItem(root_item)
+		self.root_item = self.root_item
+		self.items = {os.sep: self.root_item}
+		self.abs_selected_path = self.root_item.abs_path
+		self.setCurrentItem(self.root_item)
 
 		task = DbDirsLoader(Mf.current_mf)
 		task.sigs.finished_.connect(
-			lambda lst, g=gen, r=root_item: self.build_tree(g, r, lst)
+			lambda lst, g=gen, r=self.root_item: self.build_tree(g, r, lst)
 		)
 		UThreadPool.start(task)
 

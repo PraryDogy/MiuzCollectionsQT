@@ -111,9 +111,9 @@ class CatalogWidget(TransparentWidget):
 		self.h_lay.setContentsMargins(0, 0, 0, 0)
 		self.h_lay.setSpacing(10)
 
-		tit = TransparentLabel(Lng.catalog)
-		tit.set_style("gray", "regular", "regular")
-		self.h_lay.addWidget(tit)
+		self.text_widget = TransparentLabel(Lng.catalog)
+		self.text_widget.set_style("gray", "regular", "regular")
+		self.h_lay.addWidget(self.text_widget)
 
 		self.button = UPushButton("")
 		self.button.setIcon(QIcon(gray("folder.svg")))
@@ -358,6 +358,12 @@ class BarTop(TransparentFrame):
 		for i in (self.img_search_btn, self.connect_btn, self.settings_btn):
 			i.setFixedSize(self.height() - 2, self.height() - 2)
 		self.search_wid.setFixedHeight(self.height() - 2)
+
+		Lng._register_callback(self.update_langs)
+
+	def update_langs(self):
+		self.catalog_widget.text_widget.setText(Lng.catalog)
+		self.search_wid.update_placeholder()
 
 	def open_no_connection_window(self):
 		# окно нужно только если есть недоступные каталоги; иначе сообщаем, что всё доступно
