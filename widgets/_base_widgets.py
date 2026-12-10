@@ -1075,12 +1075,19 @@ class PleaseWaitWin(UMainWindow):
 		self.setWindowTitle(Lng.attention)
 
 		self.central_layout.setContentsMargins(15, 10, 15, 15)
-		self.central_layout.setSpacing(0)
+		self.central_layout.setSpacing(10)
 		self.central_layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
+
+		self.svg_widget = QSvgWidget(str(Static.COLOR_ICONS / "info.svg"))
+		self.svg_widget.setFixedSize(65, 65)
+		self.central_layout.addWidget(
+			self.svg_widget,
+			alignment=Qt.AlignmentFlag.AlignCenter,
+		)
 
 		self.description_label = TransparentLabel(text, self)
 		self.description_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-		self.description_label.set_style("gray", "regular", "regular")
+		self.description_label.set_style("regular", "regular", "regular")
 		self.central_layout.addWidget(
 			self.description_label,
 			alignment=Qt.AlignmentFlag.AlignCenter,
