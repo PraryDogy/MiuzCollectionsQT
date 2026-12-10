@@ -936,14 +936,6 @@ class Lng(metaclass=LngMeta):
 		"Дополнительная информация",
 		"Advanced info"
 	)
-	on = (
-		"Включено",
-		"Enabled"
-	)
-	off = (
-		"Выключено",
-		"Disabled"
-	)
 	show = (
 		"Вкл.",
 		"On"

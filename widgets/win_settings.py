@@ -13,8 +13,8 @@ from PyQt6.QtCore import QEvent, QObject, QSize, Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import QAction, QContextMenuEvent, QIcon, QImage, QPixmap
 from PyQt6.QtSvgWidgets import QSvgWidget
 from PyQt6.QtWidgets import (QAbstractItemView, QApplication, QGridLayout,
-                             QHBoxLayout, QLineEdit, QSizePolicy, QSpacerItem,
-                             QSplitter, QVBoxLayout)
+							 QHBoxLayout, QLineEdit, QSizePolicy, QSpacerItem,
+							 QSplitter, QVBoxLayout)
 
 from cfg import JsonData, Static, Themes
 from system.database import DB_SCHEMA_VERSION, METADATA, Dbase, Dirs, Thumbs
@@ -23,18 +23,18 @@ from system.items import Mf
 from system.lang import Lng
 from system.multiprocess import ProcessWorker
 from system.runnable import (CatalogExporter, HashDirSize, HashDirSizeItem,
-                             MfCleaner, OrphanCleaner, OrphanThumbsSize,
-                             UThreadPool)
+							 MfCleaner, OrphanCleaner, OrphanThumbsSize,
+							 UThreadPool)
 from system.themes import ThemeChanger
 from system.utils import Utils
 
 from ._base_widgets import (ActiveButton, AllertWin, ArrowActionWidget,
-                            ConfirmWin, DarkGroupBox, LightGroupBox,
-                            LightHoverGroupBox, MfPathWidget,
-                            SaveChangesWidget, TitleWidget, TransparentFrame,
-                            TransparentLabel, TransparentWidget, UListWidget,
-                            UListWidgetItem, UMainWindow, UMenu, UPushButton,
-                            USep, USpinBox, PleaseWaitWin)
+							ConfirmWin, DarkGroupBox, LightGroupBox,
+							LightHoverGroupBox, MfPathWidget,
+							SaveChangesWidget, TitleWidget, TransparentFrame,
+							TransparentLabel, TransparentWidget, UListWidget,
+							UListWidgetItem, UMainWindow, UMenu, UPushButton,
+							USep, USpinBox, PleaseWaitWin)
 from .win_mf_edit import EditMfAliasWin, NewMfWin
 
 
@@ -132,6 +132,7 @@ class RowArrowWidget(TransparentFrame):
 
 class RebootableSettings(LightGroupBox):
 	changed = pyqtSignal()
+
 	SPIN_MAX = 60
 	SPIN_MIN = 0
 
@@ -157,6 +158,9 @@ class RebootableSettings(LightGroupBox):
 
 		self._create_root_folder_widget(main_layout)
 
+		# Регистрируем окно один раз
+		Lng._register_callback(self.update_langs)
+
 	def _create_language_widget(self, layout):
 		self.lng_btn = UPushButton("")
 		self.lng_btn.setIconSize(QSize(17, 17))
@@ -170,10 +174,7 @@ class RebootableSettings(LightGroupBox):
 			hoverable=False,
 			margins=(5, 0, 5, 0),
 		)
-		Lng._register_widget(
-			self.lng_row.text_widget,
-			lambda: self.lng_row.text_widget.setText(Lng.language_max)
-		)
+
 		menu = UMenu()
 		self.lang_actions = []
 
@@ -185,19 +186,14 @@ class RebootableSettings(LightGroupBox):
 		for title, icon, index in languages:
 			action = QAction(title, menu)
 			action.setIcon(icon)
+			action.triggered.connect(
+				lambda checked=False, i=index: self.set_language(i)
+			)
 
 			menu.addAction(action)
 			self.lang_actions.append(action)
 
-			# Lng._register_widget(
-			# 	action,
-			# 	lambda a=action, i=index: a.setText(
-			# 		(Lng.lng_menu_rus, Lng.lng_menu_eng)[i]
-			# 	)
-			# )
-
 		self.lng_btn.setMenu(menu)
-
 		layout.addWidget(self.lng_row)
 
 		self._update_language_icon()
@@ -205,19 +201,16 @@ class RebootableSettings(LightGroupBox):
 
 	def _create_scanner_widget(self, layout):
 		self.spin = USpinBox(self)
-		self.spin.setContextMenuPolicy(Qt.ContextMenuPolicy.NoContextMenu)
+		self.spin.setContextMenuPolicy(
+			Qt.ContextMenuPolicy.NoContextMenu
+		)
 		self.spin.setRange(self.SPIN_MIN, self.SPIN_MAX)
 		self.spin.findChild(QLineEdit).setTextMargins(3, 0, 3, 0)
 		self.spin.setSuffix(f" {Lng.minutes}")
 		self.spin.setValue(self.scanner_minutes)
 		self.spin.valueChanged.connect(self.change_scan_time)
 
-		Lng._register_widget(
-			self.spin,
-			lambda: self.spin.setSuffix(f" {Lng.minutes}")
-		)
-
-		widget = RowArrowWidget(
+		self.scanner_row = RowArrowWidget(
 			Lng.search_interval,
 			Static.COLOR_ICONS / "clock.svg",
 			right_widget=self.spin,
@@ -225,53 +218,80 @@ class RebootableSettings(LightGroupBox):
 			hoverable=False,
 			margins=(5, 0, 5, 0),
 		)
-		layout.addWidget(widget)
 
-
-		Lng._register_widget(
-			self.spin,
-			lambda: widget.text_widget.setText(Lng.search_interval)
-		)
+		layout.addWidget(self.scanner_row)
 
 	def _create_root_folder_widget(self, layout):
-		btn = UPushButton("")
-		btn.setFixedWidth(60)
+		self.shot_roow_btn = UPushButton("")
+		self.shot_roow_btn.setFixedWidth(60)
 
 		menu = UMenu(parent=self)
-		self.lang_actions = []
+		self.root_folder_actions = []
 
-		languages = (
+		options = (
 			(Lng.show, True),
 			(Lng.not_show, False),
 		)
 
-		for title, val in languages:
+		for title, value in options:
 			action = QAction(title, menu)
 			action.triggered.connect(
-				lambda e, value=val: self._toggle_root_folder(value)
+				lambda checked=False, v=value: self._toggle_root_folder(v)
 			)
+
 			menu.addAction(action)
-			self.lang_actions.append(action)
+			self.root_folder_actions.append(action)
 
-		btn.setMenu(menu)
+		self.shot_roow_btn.setMenu(menu)
 
-		widget = RowArrowWidget(
+		self.root_folder_row = RowArrowWidget(
 			Lng.advanced_info,
 			Static.COLOR_ICONS / "base_folder.svg",
-			right_widget=btn,
+			right_widget=self.shot_roow_btn,
 			arrow=False,
 			hoverable=False,
 			margins=(5, 0, 5, 0),
 		)
-		layout.addWidget(widget)
 
-		Lng._register_widget(
-			widget.text_widget,
-			lambda: widget.text_widget.setText(Lng.advanced_info)
-		)
+		layout.addWidget(self.root_folder_row)
 
-	def _toggle_root_folder(self, value: bool):
-		JsonData.root_folder_name = value
+
+		self.set_root_btn_text()
+
+	def set_root_btn_text(self):
+		if JsonData.root_folder_name:
+			self.shot_roow_btn.setText(Lng.show)
+		else:
+			self.shot_roow_btn.setText(Lng.not_show)
+
+	def update_langs(self):
+		# Подписи
+		self.lng_row.text_widget.setText(Lng.language_max)
+		self.scanner_row.text_widget.setText(Lng.search_interval)
+		self.root_folder_row.text_widget.setText(Lng.advanced_info)
+		self.set_root_btn_text()
+
+		# SpinBox
+		self.spin.setSuffix(f" {Lng.minutes}")
+
+		# Меню языков
+		for action, text in zip(
+			self.lang_actions,
+			(Lng.lng_menu_rus, Lng.lng_menu_eng)
+		):
+			action.setText(text)
+
+		# Меню корневой папки
+		for action, text in zip(
+			self.root_folder_actions,
+			(Lng.show, Lng.not_show)
+		):
+			action.setText(text)
+
+		self.lng_index = Lng.CURRENT_LNG_INDEX
+
+		self._update_language_icon()
+		self._update_language_checked()
 
 	def set_language(self, index):
 		if self.lng_index == index:
@@ -279,18 +299,22 @@ class RebootableSettings(LightGroupBox):
 
 		JsonData.lng_index = index
 		Lng.init_lang(index)
-		Lng._update_widgets()
-
-		self.lng_index = index
-		self._update_language_icon()
-		self._update_language_checked()
 
 	def _update_language_icon(self):
-		icon = self.rus_flag_icon if self.lng_index == 0 else self.eng_flag_icon
+		icon = (
+			self.rus_flag_icon
+			if self.lng_index == 0
+			else self.eng_flag_icon
+		)
 		self.lng_btn.setIcon(icon)
 
 	def _update_language_checked(self):
 		pass
+
+	def _toggle_root_folder(self, value: bool):
+		self.show_root_folder = value
+		JsonData.root_folder_name = value
+		self.set_root_btn_text()
 
 	def change_scan_time(self, value: int):
 		if value == self.SPIN_MAX:
@@ -298,6 +322,7 @@ class RebootableSettings(LightGroupBox):
 			self.spin.setValue(self.SPIN_MIN + 1)
 			self.spin.blockSignals(False)
 			value = self.SPIN_MIN
+
 		elif value == self.SPIN_MIN:
 			self.spin.blockSignals(True)
 			self.spin.setValue(self.SPIN_MAX - 1)
