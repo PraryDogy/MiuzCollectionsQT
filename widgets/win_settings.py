@@ -139,7 +139,6 @@ class RebootableSettings(LightGroupBox):
 	def __init__(self):
 		super().__init__()
 
-		self.lng_index = JsonData.lng_index
 		self.scanner_minutes = JsonData.scaner_minutes
 		self.show_root_folder = JsonData.root_folder_name
 
@@ -289,22 +288,22 @@ class RebootableSettings(LightGroupBox):
 		):
 			action.setText(text)
 
-		self.lng_index = Lng.CURRENT_LNG_INDEX
-
 		self._update_language_icon()
 		self._update_language_checked()
 
 	def set_language(self, index):
-		if self.lng_index == index:
+		if JsonData.lng_index == index:
 			return
 
 		JsonData.lng_index = index
 		Lng.init_lang(index)
 
+		JsonData.write_json_data()
+
 	def _update_language_icon(self):
 		icon = (
 			self.rus_flag_icon
-			if self.lng_index == 0
+			if JsonData.lng_index == 0
 			else self.eng_flag_icon
 		)
 		self.lng_btn.setIcon(icon)
@@ -934,20 +933,9 @@ class GeneralSettings(DarkGroupBox):
 		self.title_wid.set_text(Lng.general_settings)
 
 	def save_changes(self):
-		new_lng = self.rebootable_settings.lng_index
 		new_scaner = self.rebootable_settings.scanner_minutes
 		new_theme = self.themes.selected_theme
 		new_root = self.rebootable_settings.show_root_folder
-
-		# 1. Сменился язык: подтверждение, запись, перезапуск приложения
-		if new_lng != JsonData.lng_index:
-			self.confirm = ConfirmWin(Lng.app_will_restarted, "blue", "blue")
-			self.confirm.ok_clicked.connect(
-				partial(self._save_with_restart, new_lng, new_scaner, new_theme, new_root)
-			)
-			self.confirm.center_to_parent(self.window())
-			self.confirm.show()
-			return
 
 		# 2. Язык не менялся: сохраняем всё сразу
 		scaner_changed = new_scaner != JsonData.scaner_minutes
