@@ -228,7 +228,7 @@ class RebootableSettings(LightGroupBox):
 
 	def _create_root_folder_widget(self, layout):
 		self.root_folder_btn = UPushButton("")
-		self.root_folder_btn.setFixedWidth(60)
+		self.root_folder_btn.setFixedWidth(50)
 
 		menu = UMenu(parent=self)
 		self.root_folder_actions = []
@@ -261,7 +261,7 @@ class RebootableSettings(LightGroupBox):
 		self.set_root_btn_text()
 
 	def set_root_btn_text(self):
-		self.root_folder_btn.setText(Lng.show if JsonData.root_folder_name else Lng.not_show)
+		self.root_folder_btn.setText(Lng.yes if JsonData.root_folder_name else Lng.no)
 
 	def update_langs(self):
 		self.lng_row.text_widget.setText(Lng.language_max)
@@ -274,7 +274,7 @@ class RebootableSettings(LightGroupBox):
 		for action, text in zip(self.lang_actions, (Lng.lng_menu_rus, Lng.lng_menu_eng)):
 			action.setText(text)
 
-		for action, text in zip(self.root_folder_actions, (Lng.show, Lng.not_show)):
+		for action, text in zip(self.root_folder_actions, (Lng.yes, Lng.no)):
 			action.setText(text)
 
 		self._update_language_icon()

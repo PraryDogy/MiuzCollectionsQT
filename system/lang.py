@@ -452,7 +452,7 @@ class Lng(metaclass=LngMeta):
 	preset_month = ("За месяц", "Past month")
 	preset_year = ("За год", "Past year")
 	active_filters = ("Активные фильтры", "Active filters")
-	no = ("Нет", "None")
+	no = ("Нет", "No")
 	folders = (
 		"Папки",
 		"Folders"
@@ -936,6 +936,10 @@ class Lng(metaclass=LngMeta):
 		"Дополнительная информация",
 		"Advanced info"
 	)
+	advanced_info = (
+		"Показывать название каталога под датой",
+		"Show catalog name below the date",
+	)
 	show = (
 		"Вкл.",
 		"On"
@@ -955,4 +959,8 @@ class Lng(metaclass=LngMeta):
 	rescan_all_descr = (
 		"Ищу новые изображения во всех каталогах",
 		"Searching for new images in all catalogs",
+	)
+	yes = (
+		"Да",
+		"Yes"
 	)
