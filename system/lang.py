@@ -94,8 +94,8 @@ class Lng:
 	confirmation = ("Подтверждение", "Confirmation")
 	no_connection = ("Нет подключения", "No connection")
 	no_connection_descr = (
-		"Каталог был перемещен, переименован или удален, либо сетевой диск отключён.",
-		"The catalog was moved, renamed or deleted, or the network drive is disconnected."
+		"Каталог недоступен. Подключите сетевой диск или укажите новый путь.\nНедоступные каталоги:",
+		"The folder is unavailable. Connect the network drive or specify a new path.\nUnavailable folders:"
 	)
 	ok = ("ОК", "OK")
 	alias = ("Имя", "Name")
