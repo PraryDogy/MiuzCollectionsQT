@@ -1,10 +1,17 @@
+import weakref
+from typing import Callable
+
+
+WIDGETS: list[tuple[weakref.ref, Callable]] = []
+
+
 class LngMeta(type):
 
-    def __getattribute__(cls, name):
-        value = super().__getattribute__(name)
-        if isinstance(value, tuple):
-            return value[super().__getattribute__("CURRENT_LNG_INDEX")]
-        return value
+	def __getattribute__(cls, name):
+		value = super().__getattribute__(name)
+		if isinstance(value, tuple):
+			return value[super().__getattribute__("CURRENT_LNG_INDEX")]
+		return value
 
 
 class Lng(metaclass=LngMeta):
@@ -13,6 +20,30 @@ class Lng(metaclass=LngMeta):
 	@classmethod
 	def init_lang(cls, lng_index: int):
 		cls.CURRENT_LNG_INDEX = lng_index
+		cls.update_widgets()
+
+	@classmethod
+	def register_widget(cls, widget, callback: Callable):
+		WIDGETS.append((weakref.ref(widget), callback))
+		callback()
+
+	@classmethod
+	def update_widgets(cls):
+		alive_widgets = []
+
+		for widget_ref, callback in WIDGETS:
+			widget = widget_ref()
+
+			if widget is None:
+				continue
+
+			try:
+				callback()
+				alive_widgets.append((widget_ref, callback))
+			except RuntimeError:
+				pass
+
+		WIDGETS[:] = alive_widgets
 
 	file_size = ("Размер", "Size")
 	info = ("Инфо", "Info")
