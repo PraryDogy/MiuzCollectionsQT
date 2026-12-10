@@ -222,9 +222,28 @@ class RebootableSettings(LightGroupBox):
 
 	def _create_root_folder_widget(self, layout):
 		self.root_folder_btn = UPushButton("")
-		self.root_folder_btn.setFixedWidth(70)
-		self.root_folder_btn.clicked.connect(self._toggle_root_folder)
+		self.root_folder_btn.setFixedWidth(110)
 		self._update_root_folder_btn()
+
+
+		menu = UMenu(parent=self)
+		self.lang_actions = []
+
+		languages = (
+			(Lng.show, True),
+			(Lng.not_show, False),
+		)
+
+		for title, val in languages:
+			action = QAction(title, menu)
+			action.triggered.connect(
+				lambda value=val: self._toggle_root_folder(value)
+			)
+			menu.addAction(action)
+			self.lang_actions.append(action)
+
+		self.root_folder_btn.setMenu(menu)
+
 
 		widget = RowArrowWidget(
 			Lng.advanced_info,
@@ -236,13 +255,13 @@ class RebootableSettings(LightGroupBox):
 		)
 		layout.addWidget(widget)
 
-	def _toggle_root_folder(self):
-		self.show_root_folder = not self.show_root_folder
+	def _toggle_root_folder(self, value: bool):
+		self.show_root_folder = value
 		self._update_root_folder_btn()
 		self.changed.emit()
 
 	def _update_root_folder_btn(self):
-		self.root_folder_btn.setText(Lng.on if self.show_root_folder else Lng.off)
+		self.root_folder_btn.setText(Lng.show if self.show_root_folder else Lng.not_show)
 
 	def set_language(self, index):
 		if self.lng_index == index:
