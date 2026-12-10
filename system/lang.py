@@ -20,15 +20,14 @@ class Lng(metaclass=LngMeta):
 	@classmethod
 	def init_lang(cls, lng_index: int):
 		cls.CURRENT_LNG_INDEX = lng_index
-		cls.update_widgets()
 
 	@classmethod
-	def register_widget(cls, widget, callback: Callable):
+	def _register_widget(cls, widget, callback: Callable):
 		WIDGETS.append((weakref.ref(widget), callback))
 		callback()
 
 	@classmethod
-	def update_widgets(cls):
+	def _update_widgets(cls):
 		alive_widgets = []
 
 		for widget_ref, callback in WIDGETS:

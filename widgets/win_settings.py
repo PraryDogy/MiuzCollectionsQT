@@ -170,6 +170,10 @@ class RebootableSettings(LightGroupBox):
 			hoverable=False,
 			margins=(5, 0, 5, 0),
 		)
+		Lng._register_widget(
+			self.lang_row_arrow.text_widget,
+			lambda: self.lang_row_arrow.text_widget.setText(Lng.language_max)
+		)
 		menu = UMenu(parent=self)
 		self.lang_actions = []
 
@@ -263,6 +267,7 @@ class RebootableSettings(LightGroupBox):
 
 		JsonData.lng_index = index
 		Lng.init_lang(index)
+		Lng._update_widgets()
 
 		self.lng_index = index
 		self._update_language_icon()
