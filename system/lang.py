@@ -91,6 +91,7 @@ class Lng(metaclass=LngMeta):
 		"Catalog found",   # en, индекс 1
 	)
 	open_default = ("Открыть по умолчанию", "Open by default")
+	default_setting = ("Настройки по умолчанию", "Default settings")
 	open_in = ("Открыть в приложении", "Open in application")
 	alias_immutable = (
 		"Имя каталога",
@@ -946,4 +947,12 @@ class Lng(metaclass=LngMeta):
 	choose = (
 		"Выбрать",
 		"Choose"
+	)
+	rescan_all = (
+		"Искать изображения",
+		"Find images"
+	)
+	rescan_all_descr = (
+		"Ищу новые изображения во всех каталогах",
+		"Searching for new images in all catalogs",
 	)

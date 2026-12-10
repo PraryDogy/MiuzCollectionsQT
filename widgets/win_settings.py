@@ -1561,6 +1561,7 @@ class WinSettings(UMainWindow):
 		self.set_close_only()
 		self.setWindowTitle(Lng.settings)
 		self.setFixedWidth(self.WIDTH)
+		self.central_layout.setSpacing(0)
 
 		self.current_page = None
 		self.current_idx = 0
@@ -1590,11 +1591,42 @@ class WinSettings(UMainWindow):
 		self.left_menu.setCurrentRow(0)
 		self.init_right_side()
 
+		btn_wrapper = TransparentWidget()
+		self.central_layout.addWidget(btn_wrapper)
+		btn_lay = QHBoxLayout(btn_wrapper)
+		btn_lay.setContentsMargins(0, 0, 0, 0)
+		btn_lay.setSpacing(5)
+
+		self.new_catalog_btn = UPushButton(Lng.new_catalog)
+		self.new_catalog_btn.setIcon(QIcon(gray("crest.svg")))
+		self.new_catalog_btn.clicked.connect(self.open_new_catalog_win)
+		btn_lay.addWidget(self.new_catalog_btn)
+		register(self.new_catalog_btn, "crest.svg")
+
+		btn_lay.addStretch()
+
+		self.rescan_btn = UPushButton(Lng.rescan_all)   # новый ключ в Lng
+		self.rescan_btn.clicked.connect(self.show_rescan_win)
+		btn_lay.addWidget(self.rescan_btn)
+
+		self.close_btn = ActiveButton(Lng.close)
+		self.close_btn.clicked.connect(self.deleteLater)
+		btn_lay.addWidget(self.close_btn)
+
 		self.adjustSize()
-		self.setFixedHeight(self.height() + 30)
+		self.setFixedHeight(self.height())
 		Lng._register_callback(self.update_langs)
 
+	def show_rescan_win(self):
+		self.restart_scaner.emit()
+		self.allert = AllertWin(Lng.rescan_all_descr, 'blue', "green")
+		self.allert.center_to_parent(self)
+		self.allert.show()
+
 	def update_langs(self):
+		self.new_catalog_btn.setText(Lng.new_catalog)
+		self.rescan_btn.setText(Lng.rescan_all)
+		self.close_btn.setText(Lng.close)
 		self.left_menu.item(0).setText(Lng.general_settings)
 		self.setWindowTitle(Lng.settings)
 
