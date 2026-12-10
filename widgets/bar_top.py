@@ -192,6 +192,7 @@ class CatalogWidget(TransparentWidget):
 
 class NoConnectionWin(UMainWindow):
 	WIDTH = 380
+	all_available = pyqtSignal()   # все каталоги доступны: иконку можно скрыть
 
 	def __init__(self, parent=None):
 		super().__init__(parent)
@@ -222,7 +223,8 @@ class NoConnectionWin(UMainWindow):
 		self.list_widget.setMinimumHeight(100)
 		card_lay.addWidget(self.list_widget)
 
-		self._fill_unavailable()
+		if self._fill_unavailable() == 0:
+			self.all_available.emit()
 
 		btn_wid = TransparentWidget()
 		self.central_layout.addWidget(btn_wid)
@@ -236,16 +238,19 @@ class NoConnectionWin(UMainWindow):
 
 		self.set_fixed_height_wraps()
 
-	def _fill_unavailable(self):
-		"""Обход Mf.items только при открытии окна: проверка по кэшу RootProbe."""
+	def _fill_unavailable(self) -> int:
+		"""Обход Mf.items при открытии окна. Возвращает число недоступных каталогов."""
 		self.list_widget.clear()
+		unavailable = 0
 		for mf in Mf.items:
 			if RootProbe.is_available(mf.mf_path):
 				continue
+			unavailable += 1
 			item = UListWidgetItem(parent=self.list_widget, text=mf.mf_alias)
 			item.setToolTip(mf.mf_path)
 			item.setIcon(QIcon(str(Static.COLOR_ICONS / "image_folder.svg")))
 			self.list_widget.addItem(item)
+		return unavailable
 
 	def keyPressEvent(self, a0):
 		if a0.key() == Qt.Key.Key_Escape:
@@ -345,9 +350,18 @@ class BarTop(TransparentFrame):
 		self.search_wid.setFixedHeight(self.height() - 2)
 
 	def open_no_connection_window(self):
-		self.no_connection_win = NoConnectionWin()
+		win = NoConnectionWin()
+		win.all_available.connect(self._on_all_available)
+		if win.list_widget.count() == 0:
+			# все доступны: окно не нужно, иконку скрыли сигналом
+			win.deleteLater()
+			return
+		self.no_connection_win = win
 		self.no_connection_win.center_to_parent(self.window())
 		self.no_connection_win.show()
+
+	def _on_all_available(self):
+		self.no_connection_btn.hide()
 
 	def mouseReleaseEvent(self, a0):
 		self.setFocus()
