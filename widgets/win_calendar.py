@@ -138,7 +138,7 @@ class WinCalendar(UMainWindow):
 		self.setFixedSize(self.width() + 15, self.height())
 
 	def init_ui(self):
-		_title_widget = TitleWidget("", title_svg=Static.COLOR_ICONS / "calendar.svg")
+		_title_widget = TitleWidget("", title_svg=Static.COLOR_ICONS / "calendar 2.svg")
 		_title_widget.v_lay.setSpacing(10)
 		self.wrapper_layout.addWidget(_title_widget)
 		self.dynamic_label = _title_widget.title_label

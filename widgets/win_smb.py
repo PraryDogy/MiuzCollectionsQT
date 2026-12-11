@@ -41,7 +41,7 @@ class WinSmb(UMainWindow):
 		self.title_widget = TitleWidget(
 			title=Lng.no_connection,
 			sep=True,
-			title_svg=Static.COLOR_ICONS / "stop.svg"
+			title_svg=Static.COLOR_ICONS / "stop 2.svg"
 		)
 		self.title_widget.set_margins(5, 0, 5, 0)
 		wrapper_lay.addWidget(self.title_widget)
