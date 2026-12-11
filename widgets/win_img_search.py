@@ -270,7 +270,7 @@ class WinImgSearchDropWidget(ImageDropFrame):
 		self.first_row_label.setText(Lng.loading)
 		self.second_row_label.setText(file_name)
 		self.second_row_label.set_elide(True, ignore_width=False)
-		self.svg_widget.load(str(Static.COLOR_ICONS / "loading.svg"))
+		self.svg_widget.load(gray("loading.svg"))
 
 	def show_default(self):
 		self.first_row_label.setText(f"{Lng.catalog}: \"{Mf.current_mf.mf_alias}\"",)
