@@ -169,9 +169,6 @@ class NewMfWin(UMainWindow):
 
 		if mf_path:
 			self.mf_path_widget.set_path(mf_path)
-		else:
-			title_wid = self.mf_path_widget.findChild(TitleWidget)
-			title_wid.description_widget.setText(Lng.new_catalog_descr)
 
 		self.set_fixed_height_wraps()
 

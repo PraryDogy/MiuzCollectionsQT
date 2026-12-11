@@ -146,6 +146,12 @@ class WinMain(UMainWindow):
 		self.ww = 1240 if JsonData.square_thumbs else 1160
 
 		self._thumb_tasks: set = set()
+		self._pending_alias: str | None = None      # каталог, для которого копятся пути
+		self._pending_paths: set[str] = set()       # rel_path, ждут пакетной вставки
+		self._thumbs_flush_timer = QTimer(self)
+		self._thumbs_flush_timer.setSingleShot(True)
+		self._thumbs_flush_timer.setInterval(AUTO_RELOAD_MS)
+		self._thumbs_flush_timer.timeout.connect(self._flush_new_thumbs)
 		self.forced_scaner_dirs = ForcedDirsRegistry()
 		self.go_to_url: str | None = None
 		self.files_to_copy = set()
@@ -299,12 +305,40 @@ class WinMain(UMainWindow):
 		if not self._is_current_mf(data.mf_alias):
 			return
 
-		task = NewThumbnailsLoader(Mf.current_mf, list(data.rel_paths))
+		if self._pending_alias != data.mf_alias:
+			# старый каталог уже не нужен: сетка перестроена по другому каталогу
+			self._pending_alias = data.mf_alias
+			self._pending_paths.clear()
+
+		self._pending_paths.update(data.rel_paths)
+
+		# таймер не перезапускаем: при непрерывном потоке пакет уходит не чаще AUTO_RELOAD_MS
+		if not self._thumbs_flush_timer.isActive():
+			self._thumbs_flush_timer.start()
+
+	def _flush_new_thumbs(self):
+		"""Отправляет накопленные пути одним таском и одной вставкой в сетку."""
+		self._thumbs_flush_timer.stop()
+		paths, alias = self._pending_paths, self._pending_alias
+		self._pending_paths = set()
+		self._pending_alias = None
+
+		if not paths or not self._is_current_mf(alias):
+			return
+
+		task = NewThumbnailsLoader(Mf.current_mf, sorted(paths))
 		self._thumb_tasks.add(task)
 		task.sigs.finished.connect(
-			lambda items, alias=data.mf_alias, t=task: self._on_new_thumbs(alias, items, t)
+			lambda items, alias=alias, t=task: self._on_new_thumbs(alias, items, t)
 		)
 		UThreadPool.start(task)
+
+	def on_thumbs_removed(self, data: ThumbsRemoved):
+		if not self._is_current_mf(data.mf_alias):
+			return
+		# удалённый файл не должен попасть в ещё не отправленную пачку
+		self._pending_paths.difference_update(data.rel_paths)
+		self.grid.remove_thumbs(data.rel_paths)
 
 	def _on_new_thumbs(self, mf_alias: str, items: list[DataItem], task):
 		self._thumb_tasks.discard(task)
@@ -319,11 +353,6 @@ class WinMain(UMainWindow):
 		]
 		if visible:
 			self.grid.add_thumbs(visible)
-
-	def on_thumbs_removed(self, data: ThumbsRemoved):
-		if not self._is_current_mf(data.mf_alias):
-			return
-		self.grid.remove_thumbs(data.rel_paths)
 
 	def _restore_view(self, urls: list[str], scroll: int):
 		"""Возвращает выделение. Если выделения нет, возвращает прокрутку."""
@@ -889,6 +918,7 @@ class WinMain(UMainWindow):
 				self.on_thumbs_removed(data)
 
 		if not alive:
+			self._flush_new_thumbs()   # последняя неполная пачка не ждёт таймера
 			self.scaner_task.terminate_join()
 			progress.show_timer()
 

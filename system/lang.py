@@ -980,3 +980,7 @@ class Lng(metaclass=LngMeta):
 		"Изменить путь к каталогу",
 		"Change catalog path"
 	)
+	catalog_path_empty = (
+		"Путь к каталогу не указан",
+		"The catalog path is not specified"
+	)

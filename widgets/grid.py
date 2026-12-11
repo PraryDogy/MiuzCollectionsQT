@@ -872,6 +872,7 @@ class Grid(UScrollVerticalArea):
 
 	# @Utils.timed("rearrange")
 	def rearrange(self):
+		# print("rearrange")
 		spacing = self.get_grid_spacing()
 		self.grid_lay.setSpacing(spacing)
 		max_col = self.get_max_columns()

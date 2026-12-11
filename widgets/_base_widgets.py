@@ -1465,7 +1465,7 @@ class MfPathWidget(LightHoverGroupBox):
 		self.setAcceptDrops(True)
 
 		self.mf = mf
-		self.draft_mf_path = mf.mf_path
+		self.draft_mf_path = mf.mf_path if mf else None
 
 		self.found_overlay = PathFoundOverlay(self)
 
@@ -1497,7 +1497,7 @@ class MfPathWidget(LightHoverGroupBox):
 		self.text_lay.setContentsMargins(0, 0, 0, 0)
 		self.text_lay.setSpacing(0)
 
-		self.mf_path_wid = TransparentLabel(mf.mf_path)
+		self.mf_path_wid = TransparentLabel(mf.mf_path if mf else Lng.catalog_path_empty)
 		self.mf_path_wid.set_elide(True)
 		self.mf_path_wid.set_style("regular", "regular", "regular", True)
 		self.text_lay.addWidget(self.mf_path_wid)
@@ -1550,7 +1550,7 @@ class MfPathWidget(LightHoverGroupBox):
 			self.title_wid.set_text(Lng.no_connection)
 			self.title_wid.svg_widget.load(str(Static.COLOR_ICONS / "connection_red.svg"))
 			self.descr_wid.setText(Lng.catalog_was_moved)
-			self.setToolTip(self.mf.mf_path)
+			self.setToolTip(self.mf.mf_path if self.mf else Lng.new_catalog)
 			self._set_accent_state("warn")
 
 	def update_path(self, new_path: str):
