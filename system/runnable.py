@@ -1237,8 +1237,6 @@ class CatalogImporter(URunnable):
 			raise CatalogImportError(f"alias already taken: {self.alias}")
 
 		paths = list(self.remote_data[Strings.mf_paths])
-		if not os.path.isdir(paths[0]):
-			raise CatalogImportError(f"catalog folder not found: {paths[0]}")
 
 		self.mf = Mf(
 			mf_alias=self.alias,
