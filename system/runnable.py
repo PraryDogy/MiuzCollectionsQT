@@ -1097,10 +1097,6 @@ class CatalogPreparer(URunnable):
 			raise CatalogImportError("not a zip archive")
 
 		with zf:
-			bad_member = zf.testzip()
-			if bad_member is not None:
-				raise CatalogImportError(f"corrupted member: {bad_member}")
-
 			required = {Static.MF_JSON.name, Static.DB_FILE.name}
 			missing = required - set(zf.namelist())
 			if missing:
@@ -1112,10 +1108,10 @@ class CatalogPreparer(URunnable):
 			last_pct = 0
 
 			for i, member in enumerate(members, 1):
-				# защита от путей вида ../ внутри архива
 				dest = (target / member.filename).resolve()
 				if target not in dest.parents and dest != target:
 					raise CatalogImportError(f"unsafe path: {member.filename}")
+				# CRC проверяется при распаковке: повреждённый элемент даст BadZipFile
 				zf.extract(member, target)
 
 				pct = int(40 * i / total)
@@ -1192,104 +1188,127 @@ class CatalogPreparer(URunnable):
 
 
 class CatalogImporter(URunnable):
-	"""
-	Этап 2: слияние под уже выбранным именем.
-	Mf.items здесь не меняется: готовый Mf отдаётся через finished_,
-	а добавляется в список в GUI-потоке.
-	"""
+    """
+    Этап 2: слияние под уже выбранным именем.
+    Mf.items здесь не меняется: готовый Mf отдаётся через finished_,
+    а добавляется в список в GUI-потоке.
+    """
 
-	class Sigs(QObject):
-		finished_ = pyqtSignal(object)   # Mf
-		error_ = pyqtSignal()
+    class Sigs(QObject):
+        progress_ = pyqtSignal(int)
+        finished_ = pyqtSignal(object)   # Mf
+        error_ = pyqtSignal()
 
-	def __init__(self, session: ImportSession, alias: str):
-		super().__init__()
-		self.sigs = CatalogImporter.Sigs()
-		self.session = session
-		self.alias = alias.strip()
-		self.temp_folder = session.temp_folder
-		self.remote_data = session.remote_data
-		self.mf: Mf | None = None
+    def __init__(self, session: ImportSession, alias: str):
+        super().__init__()
+        self.sigs = CatalogImporter.Sigs()
+        self.session = session
+        self.alias = alias.strip()
+        self.temp_folder = session.temp_folder
+        self.remote_data = session.remote_data
+        self.mf: Mf | None = None
+        self.created_files: list[Path] = []   # файлы, которые скопировал этот импорт
 
-	def task(self):
-		mf = None
-		try:
-			mf = self._import()
-		except CatalogImportError as e:
-			print(f"CatalogImporter: {e}")
-			self.sigs.error_.emit()
-		except Exception:
-			print(traceback.format_exc())
-			self.sigs.error_.emit()
-		finally:
-			self.session.cleanup()
-		if mf is not None:
-			self.sigs.finished_.emit(mf)
+    def task(self):
+        mf = None
+        try:
+            mf = self._import()
+        except CatalogImportError as e:
+            print(f"CatalogImporter: {e}")
+            self._rollback_files()
+            self.sigs.error_.emit()
+        except Exception:
+            print(traceback.format_exc())
+            self._rollback_files()
+            self.sigs.error_.emit()
+        finally:
+            self.session.cleanup()
+        if mf is not None:
+            self.sigs.progress_.emit(100)   # 100 только когда всё готово
+            self.sigs.finished_.emit(mf)
 
-	def _import(self) -> Mf:
-		self.resolve_mf()
-		self.merge_db()
-		self.write_stop_list()
-		return self.mf
+    def _import(self) -> Mf:
+        self.resolve_mf()
+        self.merge_db()
+        self.write_stop_list()
+        return self.mf
 
-	def resolve_mf(self):
-		if Mf.is_alias_taken(self.alias):
-			raise CatalogImportError(f"alias already taken: {self.alias}")
+    def resolve_mf(self):
+        if Mf.is_alias_taken(self.alias):
+            raise CatalogImportError(f"alias already taken: {self.alias}")
 
-		paths = list(self.remote_data[Strings.mf_paths])
+        paths = list(self.remote_data[Strings.mf_paths])
 
-		self.mf = Mf(
-			mf_alias=self.alias,
-			mf_paths=paths,
-			mf_stop_list=[s for s in self.remote_data[Strings.mf_stop_list] if s],
-			mf_current_path=None,
-		)
+        self.mf = Mf(
+            mf_alias=self.alias,
+            mf_paths=paths,
+            mf_stop_list=[s for s in self.remote_data[Strings.mf_stop_list] if s],
+            mf_current_path=None,
+        )
 
-	def merge_db(self):
-		"""Переносит строки thumbs и dirs под новый alias и копирует миниатюры."""
-		remote_engine = sqlalchemy.create_engine(
-			f"sqlite:///{self.temp_folder / Static.DB_FILE.name}"
-		)
-		try:
-			with remote_engine.connect() as remote:
-				thumb_rows = [dict(r) for r in remote.execute(
-					sqlalchemy.select(Thumbs.table)
-				).mappings().all()]
-				dir_rows = [dict(r) for r in remote.execute(
-					sqlalchemy.select(Dirs.table)
-				).mappings().all()]
-		finally:
-			remote_engine.dispose()
+    def merge_db(self):
+        """Переносит строки thumbs и dirs под новый alias и копирует миниатюры."""
+        remote_engine = sqlalchemy.create_engine(
+            f"sqlite:///{self.temp_folder / Static.DB_FILE.name}"
+        )
+        try:
+            with remote_engine.connect() as remote:
+                thumb_rows = [dict(r) for r in remote.execute(
+                    sqlalchemy.select(Thumbs.table)
+                ).mappings().all()]
+                dir_rows = [dict(r) for r in remote.execute(
+                    sqlalchemy.select(Dirs.table)
+                ).mappings().all()]
+        finally:
+            remote_engine.dispose()
 
-		new_thumbs = []
-		for row in thumb_rows:
-			row = {k: v for k, v in row.items() if k != "id"}
-			row["brand"] = self.alias
-			row["short_hash"] = self._import_thumb(row["short_hash"], row["short_src"])
-			new_thumbs.append(row)
+        # копирование миниатюр: основной объём работы, прогресс 0..90
+        total = len(thumb_rows) or 1
+        last_pct = -1
+        new_thumbs = []
+        for i, row in enumerate(thumb_rows, 1):
+            row = {k: v for k, v in row.items() if k != "id"}
+            row["brand"] = self.alias
+            row["short_hash"] = self._import_thumb(row["short_hash"], row["short_src"])
+            new_thumbs.append(row)
 
-		new_dirs = []
-		for row in dir_rows:
-			row = {k: v for k, v in row.items() if k != "id"}
-			row["brand"] = self.alias
-			new_dirs.append(row)
+            pct = int(90 * i / total)
+            if pct != last_pct:
+                last_pct = pct
+                self.sigs.progress_.emit(pct)
 
-		with Dbase.main_engine.begin() as local:
-			if new_thumbs:
-				local.execute(sqlalchemy.insert(Thumbs.table), new_thumbs)
-			if new_dirs:
-				local.execute(sqlalchemy.insert(Dirs.table), new_dirs)
+        new_dirs = []
+        for row in dir_rows:
+            row = {k: v for k, v in row.items() if k != "id"}
+            row["brand"] = self.alias
+            new_dirs.append(row)
 
-	def _import_thumb(self, remote_rel: str, rel_img_path: str) -> str:
-		"""Копирует миниатюру под новый alias и возвращает новый rel_thumb_path."""
-		src = self.temp_folder / remote_rel.strip(os.sep)
-		dst = Path(self.mf.create_abs_thumb_path(rel_img_path))
-		if not dst.exists():
-			shutil.copy2(src, dst)
-		return Mf.get_rel_thumb_path(str(dst))
+        with Dbase.main_engine.begin() as local:
+            if new_thumbs:
+                local.execute(sqlalchemy.insert(Thumbs.table), new_thumbs)
+            if new_dirs:
+                local.execute(sqlalchemy.insert(Dirs.table), new_dirs)
 
-	def write_stop_list(self):
-		self.mf.mf_stop_list = [s for s in self.mf.mf_stop_list if s]
+    def _import_thumb(self, remote_rel: str, rel_img_path: str) -> str:
+        """Копирует миниатюру под новый alias и возвращает новый rel_thumb_path."""
+        src = self.temp_folder / remote_rel.strip(os.sep)
+        dst = Path(self.mf.create_abs_thumb_path(rel_img_path))
+        if not dst.exists():
+            shutil.copy2(src, dst)
+            self.created_files.append(dst)
+        return Mf.get_rel_thumb_path(str(dst))
+
+    def write_stop_list(self):
+        self.mf.mf_stop_list = [s for s in self.mf.mf_stop_list if s]
+
+    def _rollback_files(self):
+        """Удаляет только файлы, которые скопировал этот импорт."""
+        for path in self.created_files:
+            try:
+                path.unlink(missing_ok=True)
+            except OSError as e:
+                print(f"CatalogImporter: откат {path} не удался: {e}")
+        self.created_files.clear()
 
 
 # ==========================================
@@ -1510,14 +1529,38 @@ class CatalogExporter(URunnable):
 			self.export_db()
 			self.sigs.progress_.emit(15)
 			self.crate_thumbnails()
-			zip_path = self.export_zip()
+			zip_path = self.export_zip()          # здесь архив уже закрыт и temp удалён
 		except Exception:
 			print(traceback.format_exc())
 			shutil.rmtree(self.temp_folder, ignore_errors=True)
 			self.sigs.error_.emit()
 			return
-		self.sigs.progress_.emit(100)
+		self.sigs.progress_.emit(100)             # 100 только после полной готовности
 		self.sigs.finished_.emit(zip_path)
+
+	def export_zip(self) -> Path:
+		db_path = self.temp_folder / Static.DB_FILE.name
+		zip_path = Path.home() / "Downloads" / f"{Static.APP_NAME}-{self.mf.mf_alias}.zip"
+
+		total = len(self.thumbnails) or 1
+		last_pct = 15
+
+		with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+			zf.write(self.temp_folder / Static.MF_JSON.name, arcname=Static.MF_JSON.name)
+			zf.write(db_path, arcname=Static.DB_FILE.name)
+
+			for i, (abs_path, arcname) in enumerate(self.thumbnails, 1):
+				if abs_path.exists():
+					# JPEG уже сжат, deflate только тратит CPU
+					zf.write(abs_path, arcname=arcname, compress_type=zipfile.ZIP_STORED)
+				# прогресс идёт до 95, остальное оставляем на закрытие архива и очистку
+				pct = 15 + int(80 * i / total)
+				if pct != last_pct:
+					last_pct = pct
+					self.sigs.progress_.emit(pct)
+
+		shutil.rmtree(self.temp_folder, ignore_errors=True)
+		return zip_path
 
 	def export_db(self):
 		db_path = self.temp_folder / Static.DB_FILE.name
@@ -1558,28 +1601,6 @@ class CatalogExporter(URunnable):
 		with open(mf_file, "w", encoding="utf-8") as file:
 			json.dump(self.mf.get_data(), file, ensure_ascii=False, indent=4)
 
-	def export_zip(self) -> Path:
-		db_path = self.temp_folder / Static.DB_FILE.name
-		zip_path = Path.home() / "Downloads" / f"{Static.APP_NAME}-{self.mf.mf_alias}.zip"
-
-		total = len(self.thumbnails) or 1
-		last_pct = 15
-
-		with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
-			zf.write(self.temp_folder / Static.MF_JSON.name, arcname=Static.MF_JSON.name)
-			zf.write(db_path, arcname=Static.DB_FILE.name)
-
-			for i, (abs_path, arcname) in enumerate(self.thumbnails, 1):
-				if abs_path.exists():
-					zf.write(abs_path, arcname=arcname)
-				pct = 15 + int(85 * i / total)
-				if pct != last_pct:
-					last_pct = pct
-					self.sigs.progress_.emit(pct)
-
-		shutil.rmtree(self.temp_folder, ignore_errors=True)
-		return zip_path
-
 	def crate_thumbnails(self):
 		db_path = self.temp_folder / Static.DB_FILE.name
 		engine = sqlalchemy.create_engine(f"sqlite:///{db_path}")
@@ -1597,25 +1618,3 @@ class CatalogExporter(URunnable):
 				continue
 			rel_clean = rel.strip(os.sep)
 			self.thumbnails.append((Static.APP_DATA_DIR / rel_clean, rel_clean))
-
-	def export_zip(self) -> Path:
-		db_path = self.temp_folder / Static.DB_FILE.name
-		zip_path = Path.home() / "Downloads" / f"{Static.APP_NAME}-{self.mf.mf_alias}.zip"
-
-		total = len(self.thumbnails) or 1
-		last_pct = 15
-
-		with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
-			zf.write(self.temp_folder / Static.MF_JSON.name, arcname=Static.MF_JSON.name)
-			zf.write(db_path, arcname=Static.DB_FILE.name)
-
-			for i, (abs_path, arcname) in enumerate(self.thumbnails, 1):
-				if abs_path.exists():
-					zf.write(abs_path, arcname=arcname)
-				pct = 15 + int(85 * i / total)
-				if pct != last_pct:
-					last_pct = pct
-					self.sigs.progress_.emit(pct)
-
-		shutil.rmtree(self.temp_folder, ignore_errors=True)
-		return zip_path
