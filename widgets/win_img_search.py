@@ -43,7 +43,7 @@ class ProgressWin(UMainWindow):
 		self.h_lay.setContentsMargins(0, 0, 0, 0)
 		self.h_lay.setSpacing(10)
 
-		self.svg_icon = QSvgWidget(str(Static.COLOR_ICONS / "clock.svg"))
+		self.svg_icon = QSvgWidget(gray("clock.svg"))
 		self.svg_icon.setFixedSize(40, 40)
 		self.h_lay.addWidget(self.svg_icon, alignment=Qt.AlignmentFlag.AlignVCenter)
 

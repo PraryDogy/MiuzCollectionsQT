@@ -373,7 +373,6 @@ class SizesWin(UMainWindow):
 		title = TitleWidget(
 			title=Lng.data_storage_title,
 			descr=Lng.data_storage_descr,
-			title_svg=Static.COLOR_ICONS / "storage.svg",
 			sep=True
 		)
 		title.set_margins(5, 0, 5, 0)
@@ -542,7 +541,6 @@ class CatalogOrderWin(UMainWindow):
 		title = TitleWidget(
 			title=Lng.sort,
 			descr=Lng.catalog_sort_descr,
-			title_svg=Static.COLOR_ICONS / "sort.svg",
 			sep=True
 		)
 		title.set_margins(5, 0, 5, 0)
@@ -663,7 +661,7 @@ class NonRebootableSettings(LightGroupBox):
 		Lng._register_callback(self.update_langs)
 
 	def show_order_win(self, *args):
-		self.order_win = CatalogOrderWin(parent=self.window())
+		self.order_win = CatalogOrderWin()
 		self.order_win.order_saved.connect(self.catalog_order_changed.emit)
 		self.order_win.center_to_parent(self.window())
 		self.order_win.show()
@@ -1040,8 +1038,7 @@ class IgnoreListWin(UMainWindow):
 		self.title_widget = TitleWidget(
 			Lng.ignore_list,
 			Lng.ignore_list_descr_short,
-			Static.COLOR_ICONS / "stop.svg",
-			sep=False
+			sep=True
 		)
 		self.title_widget.set_margins(5, 0, 5, 0)
 		self.group_lay.addWidget(self.title_widget)
@@ -1169,7 +1166,7 @@ class MfStopListWidget(LightHoverGroupBox):
 		self.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Maximum)
 
 		main_lay = QHBoxLayout(self)
-		main_lay.setContentsMargins(10, 5, 10, 5)
+		main_lay.setContentsMargins(10, 10, 10, 5)
 		main_lay.setSpacing(10)
 
 		content = TransparentWidget()
