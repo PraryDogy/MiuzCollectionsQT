@@ -1106,6 +1106,9 @@ class IgnoreListWin(UMainWindow):
 		self.empty_lbl.setVisible(not self.draft_stop_list)
 		self._place_empty_lbl()
 
+		if len(self.draft_stop_list) > 0:
+			self.v_list_widget.setCurrentRow(0)
+
 	def _place_empty_lbl(self):
 		"""Центрирует заглушку в области списка."""
 		lw = self.v_list_widget
