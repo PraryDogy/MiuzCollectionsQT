@@ -40,7 +40,7 @@ class WinSmb(UMainWindow):
 
 		self.title_widget = TitleWidget(
 			title=Lng.no_connection,
-			sep=True,
+			sep=False,
 			title_svg=Static.COLOR_ICONS / "stop 2.svg"
 		)
 		self.title_widget.set_margins(5, 0, 5, 0)
@@ -50,7 +50,7 @@ class WinSmb(UMainWindow):
 
 		name = TransparentLabel(f"{Lng.catalog} : {mf.mf_alias}")
 		name.setContentsMargins(5, 0, 5, 0)
-		wrapper_lay.addWidget(name)
+		# wrapper_lay.addWidget(name)
 
 		self.path_description = TransparentLabel(f"{Lng.location}: {mf.mf_path}")
 		self.path_description.setContentsMargins(5, 0, 5, 0)

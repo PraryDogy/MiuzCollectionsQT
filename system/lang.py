@@ -758,10 +758,11 @@ class Lng(metaclass=LngMeta):
 		"Каталог \"{mf_alias}\" создан. Пожалуйста, подождите, пока изображения будут проиндексированы.",
 		"Catalog \"{mf_alias}\" created. Please wait while the images are indexed."
 	)
-	catalog_path_descr = (
-		"Если каталог с изображениями был перемещен, переименован или диск с каталогом был отключен, нажмите, чтобы найти каталог.",
-		"The catalog was moved, renamed, or the drive containing it was disconnected. Click to locate the catalog."
+	catalog_was_moved = (
+		"Каталог с изображениями был перемещен, переименован или диск с каталогом был отключен.",
+		"The image catalog was moved, renamed, or the drive containing it was disconnected."
 	)
+
 	make_sure_path = (
 		"Убедитесь, что вы указали тот же каталог. Если каталог указан неправильно, все кэшированные изображения будут удалены и добавлены новые из другого каталога.",
 		"Make sure you specify the same directory. If the directory is wrong, all cached images will be deleted and new ones added from the other directory.",
@@ -802,8 +803,8 @@ class Lng(metaclass=LngMeta):
 		"Choose another image"
 	)
 	press_choose_catalog = (
-		"Нажмите, чтобы найти каталог",   # ru
-		"Click to find a catalog", 
+		"Нажмите, чтобы найти каталог.",   # ru
+		"Click to find a catalog.", 
 	)
 	new_mf_confirm = (
 		"Создание каталога может занять время: все изображения будут проиндексированы.",

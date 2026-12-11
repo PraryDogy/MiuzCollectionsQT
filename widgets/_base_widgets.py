@@ -1451,22 +1451,53 @@ class PathFoundOverlay(TransparentFrame):
 		e.accept()
 
 
-class MfPathWidget(ArrowActionWidget):
+
+
+
+
+class _MfPathWidget(LightHoverGroupBox):
+	"""Карточка с заголовком, описанием и стрелкой. Испускает clicked по клику в любом месте карточки."""
+	clicked = pyqtSignal()
+
+	def __init__(self):
+		super().__init__()
+		self.setCursor(Qt.CursorShape.PointingHandCursor)
+		self.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Maximum)
+
+		self.main_lay = QHBoxLayout(self)
+		self.main_lay.setContentsMargins(10, 10, 10, 10)
+		self.main_lay.setSpacing(10)
+
+		content = TransparentWidget()
+		self.text_lay = QVBoxLayout(content)
+		self.text_lay.setContentsMargins(0, 0, 0, 0)
+		self.text_lay.setSpacing(0)
+
+		self.start_btn = QSvgWidget(str(gray("arrow_right.svg")))
+		self.start_btn.setFixedSize(15, 15)
+
+		self.main_lay.addWidget(content, 1)
+		self.main_lay.addWidget(self.start_btn, 0, Qt.AlignmentFlag.AlignVCenter)
+
+	def mouseReleaseEvent(self, event):
+		if event.button() == Qt.MouseButton.LeftButton and self.rect().contains(event.pos()):
+			self.clicked.emit()
+		super().mouseReleaseEvent(event)
+
+
+
+
+class MfPathWidget(_MfPathWidget):
 	changed = pyqtSignal()
 	user_busy = pyqtSignal(bool)
 
 	ACCENT_WIDTH = 8
 
 	def __init__(self, mf: Mf = None):
-		super().__init__(
-			title="",
-			description=Lng.catalog_path_descr,
-			# icon=gray("folder.svg"),
-		)
+		super().__init__()
 		self.setAcceptDrops(True)
 		self.mf = mf
 		self.draft_mf_path = mf.mf_path if mf else None
-
 		self.found_overlay = PathFoundOverlay(self)
 
 		self.accent = TransparentFrame()
@@ -1475,18 +1506,30 @@ class MfPathWidget(ArrowActionWidget):
 		self.accent.setProperty("state", "warn")
 		self.main_lay.insertWidget(0, self.accent)
 
+		self.text_lay.setSpacing(0)
+
+		self.mf_alias_wid = TransparentLabel(mf.mf_alias)
+		self.mf_alias_wid.set_style("regular", "big", "bold")
+		self.text_lay.addWidget(self.mf_alias_wid)
+
+		self.mf_path_wid = TransparentLabel(mf.mf_path * 3)
+		self.mf_path_wid.set_elide(True)
+		self.mf_path_wid.set_style("regular", "regular", "regular", True)
+		self.text_lay.addWidget(self.mf_path_wid)
+
+		self.text_lay.addSpacing(5)
+
+		descr = WrapLabel(self, Lng.catalog_was_moved)
+		self.text_lay.addWidget(descr)
+
 		bottom_text_wrapper = TransparentWidget()
 		self.text_lay.addWidget(bottom_text_wrapper)
 		bottom_text_lay = QVBoxLayout(bottom_text_wrapper)
 		bottom_text_lay.setContentsMargins(0, 0, 0, 2)
 		bottom_text_lay.setSpacing(0)
 
-		# self.status_label = TransparentLabel("")
-		# self.status_label.set_style("regular", "regular", "bold")
-		# bottom_text_lay.addWidget(self.status_label)
-
-		self.path_label = TransparentLabel("")
-		self.path_label.set_style("regular", "regular", "bold", True)
+		self.path_label = TransparentLabel(Lng.press_choose_catalog)
+		self.path_label.set_style("regular", "regular", "bold")
 		self.path_label.set_elide(True)
 		bottom_text_lay.addWidget(self.path_label)
 
@@ -1510,14 +1553,11 @@ class MfPathWidget(ArrowActionWidget):
 
 	def update_ui(self):
 		if self._path_exists():
+			self.mf_path_wid.setText(self.draft_mf_path)
 			self.setToolTip(self.draft_mf_path)
-			self.title_widget.set_text(title=Lng.catalog_folder)
-			self.path_label.setText(self.draft_mf_path)
 			self._set_accent_state("ok")
 		else:
-			self.setToolTip(Lng.find_catalog)
-			self.title_widget.set_text(title=Lng.catalog_unavailable)
-			self.path_label.setText(Lng.press_choose_catalog)
+			self.setToolTip(self.mf.mf_path)
 			self._set_accent_state("warn")
 
 	def update_path(self, new_path: str):
