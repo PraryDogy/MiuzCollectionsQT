@@ -93,7 +93,7 @@ UMainWindow {
 UFrame {
     background: #10161d;
     border: 1px solid #223040;
-    border-radius: 8px;
+    border-radius: 11px;
     color: #c9d1da;
 }
 
@@ -101,21 +101,21 @@ UFrame {
 UBlackFrame {
     background: #000000;
     border: 1px solid transparent;
-    border-radius: 8px;
+    border-radius: 11px;
     color: #c9d1da;
 }
 
 LightGroupBox {
     background: #19232e;
     border: 1px solid #26333f;
-    border-radius: 8px;
+    border-radius: 11px;
     color: #c9d1da;
 }
 
 LightHoverGroupBox {
     background: #19232e;
     border: 1px solid #26333f;
-    border-radius: 8px;
+    border-radius: 11px;
 }
 
 LightHoverGroupBox[hovered="true"] {
@@ -132,7 +132,7 @@ USep {
 DarkGroupBox {
     background: #131b24;
     border: 1px solid #17202a;
-    border-radius: 8px;
+    border-radius: 11px;
     color: #c9d1da;
 }
 
@@ -141,7 +141,7 @@ DarkGroupBox {
 /* PY: размер миниатюры — setFixedSize в коде.
    Рамка остаётся в QSS, потому что меняется при выделении. */
 Thumb {
-    border-radius: 8px;
+    border-radius: 11px;
 }
 
 Thumb[framed="noframe"] {
@@ -159,7 +159,7 @@ SquareThumb {
 /* PY: размер плитки — setFixedSize, отступы — setContentsMargins. */
 ThumbImgWidget {
     background: #1a232d;
-    border-radius: 6px;
+    border-radius: 9px;
 }
 
 /* PY: размер шрифта 11px — QFont в коде. */
@@ -182,20 +182,20 @@ ThumbModWidget {
 WinImgViewGraphics,
 WinImageView {
     background: #000000;
-    border-radius: 8px;
+    border-radius: 11px;
 }
 
 /* Зона перетаскивания: нейтральная, статус передаёт иконка */
 WinImgSearchDropWidget {
     background: #121a23;
     border: 2px dashed #2b3947;
-    border-radius: 8px;
+    border-radius: 11px;
 }
 
 
 UMainWinOverlay {
     background: rgba(0, 0, 0, 150);
-    border-radius: 8px;
+    border-radius: 11px;
 }
 
 
@@ -206,7 +206,7 @@ UMainWinOverlay {
 UPushButton {
     background: #1d2834;
     border: 1px solid #2b3947;
-    border-radius: 8px;
+    border-radius: 11px;
     color: #c9d1da;
     font-size: 11px;
     padding-left: 5px;
@@ -267,7 +267,7 @@ RedButton:pressed {
 SvgBg {
     background: transparent;
     border: none;
-    border-radius: 8px;
+    border-radius: 11px;
     color: #c9d1da;
 }
 
@@ -291,7 +291,7 @@ SvgBg[style="pressed"] {
 ULineEdit {
     background: #1d2834;
     border: 1px solid #2b3947;
-    border-radius: 6px;
+    border-radius: 9px;
     color: #c9d1da;
     padding: 5px 2px 5px 2px;
 }
@@ -304,7 +304,7 @@ ULineEdit:hover {
 USpinBox {
     background: #1d2834;
     border: 1px solid #2b3947;
-    border-radius: 4px;
+    border-radius: 7px;
     color: #c9d1da;
 }
 
@@ -320,7 +320,7 @@ USpinBox::down-button {
     color: #c9d1da;
     width: 17px;
     height: 9px;
-    border-radius: 3px;
+    border-radius: 6px;
 }
 
 USpinBox::up-button {
@@ -378,7 +378,7 @@ UCheckBox::indicator {
     border: 1px solid #3a4b5e;
     width: 12px;
     height: 12px;
-    border-radius: 4px;
+    border-radius: 6px;
 }
 
 UCheckBox::indicator:checked {
@@ -398,7 +398,7 @@ UListWidget::indicator {
     border: 1px solid #3a4b5e;
     width: 16px;
     height: 16px;
-    border-radius: 4px;
+    border-radius: 6px;
 }
 
 UListWidget::indicator:disabled {
@@ -418,7 +418,7 @@ UListWidget::indicator:checked {
 UMenu {
     background: #141c25;
     border: 1px solid #223040;
-    border-radius: 8px;
+    border-radius: 11px;
     color: #c9d1da;
     padding: 5px 2px 5px 2px;
 }
@@ -432,7 +432,7 @@ UMenu::item {
 
 UMenu::item:selected {
     background: #22303f;
-    border-radius: 6px;
+    border-radius: 9px;
 }
 
 UMenu::icon {
@@ -472,7 +472,7 @@ UMenu::right-arrow:selected {
 UListWidget {
     background: #131b24;
     border: 1px solid #17202a;
-    border-radius: 8px;
+    border-radius: 11px;
     color: #c9d1da;
     padding: 4px 4px 4px 4px;
 }
@@ -487,7 +487,7 @@ UListWidget::item {
 UListWidget::item:selected,
 UListWidget::item:selected:!active {
     background: #22303f;
-    border-radius: 6px;
+    border-radius: 9px;
 }
 
 
@@ -499,7 +499,7 @@ UTreeView,
 UTreeWidget {
     background: #131b24;
     border: 1px solid #17202a;
-    border-radius: 8px;
+    border-radius: 11px;
     color: #c9d1da;
     padding: 4px 4px 4px 4px;
 }
@@ -605,7 +605,7 @@ TagWidget[style="transparent"]:hover {
 USlider::groove:horizontal {
     background-color: #3a4d61;
     height: 3px;
-    border-radius: 1px;
+    border-radius: 2px;
     margin: 0px;
 }
 
@@ -643,7 +643,7 @@ QScrollBar:horizontal {
 QScrollBar::handle:vertical {
     background: #3a4d61;
     min-height: 30px;
-    border-radius: 4px;
+    border-radius: 6px;
 }
 
 QScrollBar::handle:vertical:hover {
@@ -657,7 +657,7 @@ QScrollBar::handle:vertical:pressed {
 QScrollBar::handle:horizontal {
     background: #3a4d61;
     min-width: 30px;
-    border-radius: 4px;
+    border-radius: 6px;
 }
 
 QScrollBar::handle:horizontal:hover {
@@ -747,6 +747,7 @@ QToolTip {
     padding: 2px;
     font-weight: bold;
     font-size: 13px;
+    border-radius: 6px;
 }
 
 
@@ -779,13 +780,13 @@ ServerList::item {
 ServerList::item:selected,
 ServerList::item:selected:!active {
     background: #2f3f53;
-    border-radius: 6px;
+    border-radius: 9px;
 }
 
 IgnoreListWin UListWidget {
     background: #121c25;
     border: 1px solid #2b3947;
-    border-radius: 6px;
+    border-radius: 9px;
     color: #c9d1da;
     padding: 4px 4px 4px 4px;
 }
@@ -800,7 +801,7 @@ IgnoreListWin UListWidget::item {
 IgnoreListWin UListWidget::item:selected,
 IgnoreListWin UListWidget::item:selected:!active {
     background: #2f3f53;
-    border-radius: 6px;
+    border-radius: 9px;
 }
 
 
@@ -809,7 +810,7 @@ IgnoreListWin UListWidget::item:selected:!active {
 UTextEdit {
     background: #1d2834;
     border: 1px solid #2b3947;
-    border-radius: 6px;
+    border-radius: 9px;
     color: #c9d1da;
     padding: 5px 2px 5px 2px;
 }
@@ -870,7 +871,7 @@ UpBtn {
 
 
 PathFoundOverlay {
-    border-radius: 8px;
+    border-radius: 11px;
     background: #1e2a37;
     border: 1px solid #3a4b5e;
 }
@@ -878,7 +879,7 @@ PathFoundOverlay {
 ServersWin UListWidget {
     background: #19232e;
     border: 1px solid #26333f;
-    border-radius: 8px;
+    border-radius: 11px;
     color: #c9d1da;
 }
 
@@ -886,7 +887,7 @@ ServersWin UListWidget {
 RowArrowWidget {
     background: transparent;
     border: none;
-    border-radius: 6px;
+    border-radius: 9px;
 }
 
 /* наведение */
@@ -898,7 +899,7 @@ RowArrowWidget[hovered="true"] {
 CatalogOrderWin UListWidget {
     background: #19232e;
     border: 1px solid #26333f;
-    border-radius: 8px;
+    border-radius: 11px;
 }
 
 #StatusAccent {
@@ -906,30 +907,16 @@ CatalogOrderWin UListWidget {
 }
 #StatusAccent[state="ok"] {
     background: #4CAF50;   /* ваш зелёный */
-    border-radius: 4px;
+    border-radius: 6px;
 }
 #StatusAccent[state="warn"] {
     background: #FFC107;   /* ваш жёлтый */
-    border-radius: 4px;
+    border-radius: 6px;
 }
 
 /* Сортировка каталогов: список внутри карточки */
 NoConnectionWin UListWidget {
     background: #19232e;
     border: 1px solid #26333f;
-    border-radius: 8px;
+    border-radius: 11px;
 }
-
-
-/* UPushButton {
-    border-radius: 14px;
-    padding-left: 10px;
-    padding-right: 10px;
-}
-
-AllertWin UPushButton,
-ReplaceWin UPushButton,
-UploadWin UPushButton, {
-    border-radius: 14px;
-}
- */

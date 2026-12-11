@@ -15,7 +15,7 @@ class TreeTheme:
     """
     sel_color = "#000000"
     sel_text = "#ffffff"
-    sel_radius = 8
+    sel_radius = 9
     h_margin = 4
     v_margin = 1
 
@@ -36,7 +36,7 @@ class TreeTheme:
 class DarkTreeTheme(TreeTheme):
     sel_color = "#22303f"         # UListWidget::item:selected в dark.qss
     sel_text = "#c9d1da"
-    sel_radius = 6
+    sel_radius = 9
     h_margin = 4
     v_margin = 1
 
@@ -46,7 +46,7 @@ class DarkTreeTheme(TreeTheme):
 class LightTreeTheme(TreeTheme):
     sel_color = "#e3ebf4"         # UListWidget::item:selected в light.qss
     sel_text = "#1f2933"
-    sel_radius = 6
+    sel_radius = 9
     h_margin = 4
     v_margin = 1
 

@@ -2,41 +2,42 @@
    СВЕТЛАЯ ТЕМА
 
    Структура и правила совпадают с dark.qss, меняются только цвета.
+   Радиусы тоже совпадают с dark.qss: менять их нужно в обеих темах.
    Слои различаются фоном и рамкой. Цвет акцента используется только
    для действий и состояний: основная кнопка, синий тег, активная зона.
 
    Палитра (по ролям):
      Фоны
-       #e9edf2                  окно (UMainWindow)
-       #f8fafc                  UFrame
-       #ffffff                  UGroupBox, списки, деревья, таблицы, меню, поля
-       #f1f4f7                  кнопки-заголовки таблиц, зона перетаскивания
-       #eef2f6                  DarkGroupBox (контейнер страницы)
-       #f3f6f9                  наведение HoverGroupBox, поля в настройках
-       #e5eaf0                  тег серый, плитки
+       #dde3ea                  окно (UMainWindow)
+       #e8edf2                  UFrame
+       #f2f5f8                  UGroupBox, списки, деревья, таблицы, меню
+       #f7f9fb                  поля, кнопки
+       #e4eaf1                  DarkGroupBox (контейнер страницы)
+       #e9eef4                  наведение HoverGroupBox, поля в настройках
+       #dce3eb                  тег серый, плитки
        rgba(255, 255, 255, 255) кнопка «вверх»
        rgba(0, 0, 0, 150)       затемнение окна
      Рамки
-       #d5dde6                  рамка UFrame, таблиц, меню
-       #d9e1ea                  рамка UGroupBox, HoverGroupBox
-       #c8d2dd                  рамка кнопок, полей, тегов
-       #aebccb                  рамка при наведении
-       #9aaabb                  рамка индикаторов при наведении
+       #cdd6e0                  рамка UFrame, таблиц, меню
+       #d3dbe4                  рамка UGroupBox, HoverGroupBox
+       #c3cdd9                  рамка кнопок, полей, тегов
+       #a9b7c7                  рамка при наведении
+       #94a4b6                  рамка индикаторов при наведении
      Состояния
-       #e3ebf4                  выделение строк, наведение меню
-       #e9eef5                  наведение кнопок и полей
-       #dbe4ee                  нажатие, иконочная кнопка: выбрано
-       #8a9bb0                  полоса прокрутки: нажатие
+       #dde6f0                  выделение строк, наведение меню
+       #eaf0f6                  наведение кнопок и полей
+       #d3dde9                  нажатие, иконочная кнопка: выбрано
+       #7f90a4                  полоса прокрутки: нажатие
      Текст
-       #1f2933                  основной текст
+       #26313d                  основной текст
        #ffffff                  текст на синей заливке
-       #5b6775                  серый текст подписей
+       #5d6a79                  серый текст подписей
      Акцент (только действия и состояния)
        #0a6ce0                  ActiveButton, синий тег
        #1a7cf0                  ActiveButton: наведение и рамка
        #0859bd                  ActiveButton: нажатие
      Слайдер
-       #b8c4d1                  дорожка
+       #aebbca                  дорожка
        #6b7a8c                  ползунок
    ===================================================================== */
 
@@ -55,13 +56,13 @@ TransparentScrollArea,
 ImgViewSvg {
     background: transparent;
     border: none;
-    color: #1f2933;
+    color: #26313d;
 }
 
 MacControlButton {
     background: transparent;
     border: none;
-    color: #1f2933;
+    color: #26313d;
 }
 
 
@@ -70,72 +71,72 @@ MacControlButton {
    ===================================================================== */
 
 UMainWindow {
-    background: #e9edf2;
+    background: #dde3ea;
     border: none;
-    color: #1f2933;
+    color: #26313d;
 }
 
 UFrame {
-    background: #f8fafc;
-    border: 1px solid #d5dde6;
-    border-radius: 8px;
-    color: #1f2933;
+    background: #e8edf2;
+    border: 1px solid #cdd6e0;
+    border-radius: 11px;
+    color: #26313d;
 }
 
 UBlackFrame {
     background: #000000;
     border: 1px solid transparent;
-    border-radius: 8px;
-    color: #1f2933;
+    border-radius: 11px;
+    color: #26313d;
 }
 
 LightGroupBox {
-    background: #ffffff;
-    border: 1px solid #d9e1ea;
-    border-radius: 8px;
-    color: #1f2933;
+    background: #f2f5f8;
+    border: 1px solid #d3dbe4;
+    border-radius: 11px;
+    color: #26313d;
 }
 
 LightHoverGroupBox {
-    background: #ffffff;
-    border: 1px solid #d9e1ea;
-    border-radius: 8px;
+    background: #f2f5f8;
+    border: 1px solid #d3dbe4;
+    border-radius: 11px;
 }
 
 LightHoverGroupBox[hovered="true"] {
-    background: #f3f6f9;
-    border: 1px solid #aebccb;
+    background: #e9eef4;
+    border: 1px solid #a9b7c7;
 }
 
 HoverGroupBox {
-    background: #ffffff;
-    border: 1px solid #d9e1ea;
-    border-radius: 8px;
+    background: #f2f5f8;
+    border: 1px solid #d3dbe4;
+    border-radius: 11px;
 }
 
 HoverGroupBox[hovered="true"] {
-    background: #f3f6f9;
-    border: 1px solid #aebccb;
+    background: #e9eef4;
+    border: 1px solid #a9b7c7;
 }
 
 USep {
-    background: #d5dde6;
+    background: #cdd6e0;
     border: none;
-    color: #1f2933;
+    color: #26313d;
 }
 
 DarkGroupBox {
-    background: #eef2f6;
-    border: 1px solid #e1e7ee;
-    border-radius: 8px;
-    color: #1f2933;
+    background: #e4eaf1;
+    border: 1px solid #d9e0e8;
+    border-radius: 11px;
+    color: #26313d;
 }
 
 BaseGroupBox {
-    background: #f1f4f7;
-    border: 1px solid #e1e7ee;
-    border-radius: 8px;
-    color: #1f2933;
+    background: #e9eef3;
+    border: 1px solid #d9e0e8;
+    border-radius: 11px;
+    color: #26313d;
 }
 
 
@@ -143,7 +144,7 @@ BaseGroupBox {
 /* PY: размер миниатюры — setFixedSize в коде.
    Рамка остаётся в QSS, потому что меняется при выделении. */
 Thumb {
-    border-radius: 8px;
+    border-radius: 11px;
 }
 
 Thumb[framed="noframe"] {
@@ -155,17 +156,17 @@ Thumb[framed="frame"] {
 }
 
 SquareThumb {
-    background: #ffffff;
+    background: #f2f5f8;
 }
 
 SquareThumb[selected="true"] {
-    background: #e9eef5;
+    background: #e9eef4;
 }
 
 /* PY: размер плитки — setFixedSize, отступы — setContentsMargins. */
 ThumbImgWidget {
-    background: #e9edf2;
-    border-radius: 6px;
+    background: #dde3ea;
+    border-radius: 9px;
 }
 
 /* PY: размер шрифта 11px — QFont в коде. */
@@ -189,26 +190,26 @@ ThumbModWidget {
 WinImgViewGraphics,
 WinImageView {
     background: #000000;
-    border-radius: 8px;
+    border-radius: 11px;
 }
 
 /* Зона перетаскивания: нейтральная, статус передаёт иконка */
 WinImgSearchDropWidget {
-    background: #f1f4f7;
-    border: 2px dashed #c8d2dd;
-    border-radius: 8px;
+    background: #e9edf2;
+    border: 2px dashed #aebbca;
+    border-radius: 11px;
 }
 
 UpBtnLabel {
     background: rgba(255, 255, 255, 255);
-    border: 1px solid #c8d2dd;
+    border: 1px solid #c3cdd9;
     border-radius: 18px;
-    color: #1f2933;
+    color: #26313d;
 }
 
 UMainWinOverlay {
     background: rgba(0, 0, 0, 150);
-    border-radius: 8px;
+    border-radius: 11px;
 }
 
 
@@ -217,23 +218,23 @@ UMainWinOverlay {
    ===================================================================== */
 
 UPushButton {
-    background: #ffffff;
-    border: 1px solid #c8d2dd;
-    border-radius: 8px;
-    color: #1f2933;
+    background: #f7f9fb;
+    border: 1px solid #c3cdd9;
+    border-radius: 11px;
+    color: #26313d;
     font-size: 11px;
     padding-left: 5px;
     padding-right: 5px;
 }
 
 UPushButton:hover {
-    background: #f3f6f9;
-    border: 1px solid #aebccb;
+    background: #eaf0f6;
+    border: 1px solid #a9b7c7;
 }
 
 UPushButton:pressed {
-    background: #e3ebf4;
-    border: 1px solid #aebccb;
+    background: #d3dde9;
+    border: 1px solid #a9b7c7;
 }
 
 UPushButton::menu-indicator {
@@ -279,20 +280,20 @@ RedButton:pressed {
 SvgBg {
     background: transparent;
     border: none;
-    border-radius: 8px;
-    color: #1f2933;
+    border-radius: 11px;
+    color: #26313d;
 }
 
 SvgBg:hover[style="base"] {
-    background: #e9eef5;
+    background: #eaf0f6;
 }
 
 SvgBg[style="selected"] {
-    background: #dbe4ee;
+    background: #d3dde9;
 }
 
 SvgBg[style="pressed"] {
-    background: #cdd8e4;
+    background: #c5d1df;
 }
 
 
@@ -301,16 +302,16 @@ SvgBg[style="pressed"] {
    ===================================================================== */
 
 ULineEdit {
-    background: #ffffff;
-    border: 1px solid #c8d2dd;
-    border-radius: 6px;
-    color: #1f2933;
+    background: #f7f9fb;
+    border: 1px solid #c3cdd9;
+    border-radius: 9px;
+    color: #26313d;
     padding: 5px 2px 5px 2px;
 }
 
 ULineEdit:hover {
-    background: #f3f6f9;
-    border: 1px solid #aebccb;
+    background: #eaf0f6;
+    border: 1px solid #a9b7c7;
 }
 
 ULineEdit:focus {
@@ -318,25 +319,25 @@ ULineEdit:focus {
 }
 
 USpinBox {
-    background: #ffffff;
-    border: 1px solid #c8d2dd;
-    border-radius: 4px;
-    color: #1f2933;
+    background: #f7f9fb;
+    border: 1px solid #c3cdd9;
+    border-radius: 7px;
+    color: #26313d;
 }
 
 USpinBox:hover {
-    background: #f3f6f9;
-    border: 1px solid #aebccb;
+    background: #eaf0f6;
+    border: 1px solid #a9b7c7;
 }
 
 USpinBox::up-button,
 USpinBox::down-button {
     background: transparent;
     border: none;
-    color: #1f2933;
+    color: #26313d;
     width: 17px;
     height: 9px;
-    border-radius: 3px;
+    border-radius: 6px;
 }
 
 USpinBox::up-button {
@@ -351,7 +352,7 @@ USpinBox::down-button {
 
 USpinBox::up-button:pressed,
 USpinBox::down-button:pressed {
-    background: #dbe4ee;
+    background: #d3dde9;
     border: none;
 }
 
@@ -377,7 +378,7 @@ BarTopLineEdit {
 }
 
 BarTopLineEdit:focus {
-    background: #ffffff;
+    background: #f7f9fb;
 }
 
 
@@ -390,11 +391,11 @@ UCheckBox {
 }
 
 UCheckBox::indicator {
-    background: #ffffff;
-    border: 1px solid #aebccb;
+    background: #f7f9fb;
+    border: 1px solid #a9b7c7;
     width: 12px;
     height: 12px;
-    border-radius: 4px;
+    border-radius: 6px;
 }
 
 UCheckBox::indicator:checked {
@@ -406,20 +407,20 @@ UCheckBox::indicator:unchecked {
 }
 
 UCheckBox::indicator:hover {
-    border: 1px solid #9aaabb;
+    border: 1px solid #94a4b6;
 }
 
 UListWidget::indicator {
-    background: #ffffff;
-    border: 1px solid #aebccb;
+    background: #f7f9fb;
+    border: 1px solid #a9b7c7;
     width: 16px;
     height: 16px;
-    border-radius: 4px;
+    border-radius: 6px;
 }
 
 UListWidget::indicator:disabled {
-    background: #ffffff;
-    border: 1px solid #c8d2dd;
+    background: #f7f9fb;
+    border: 1px solid #c3cdd9;
 }
 
 UListWidget::indicator:checked {
@@ -432,23 +433,23 @@ UListWidget::indicator:checked {
    ===================================================================== */
 
 UMenu {
-    background: #ffffff;
-    border: 1px solid #d5dde6;
-    border-radius: 8px;
-    color: #1f2933;
+    background: #f2f5f8;
+    border: 1px solid #cdd6e0;
+    border-radius: 11px;
+    color: #26313d;
     padding: 5px 2px 5px 2px;
 }
 
 UMenu::item {
     background: transparent;
     border: none;
-    color: #1f2933;
+    color: #26313d;
     padding: 5px 30px 5px 10px;
 }
 
 UMenu::item:selected {
-    background: #e3ebf4;
-    border-radius: 6px;
+    background: #dde6f0;
+    border-radius: 9px;
 }
 
 UMenu::icon {
@@ -486,24 +487,24 @@ UMenu::right-arrow:selected {
    ===================================================================== */
 
 UListWidget {
-    background: #ffffff;
-    border: 1px solid #e1e7ee;
-    border-radius: 8px;
-    color: #1f2933;
+    background: #f2f5f8;
+    border: 1px solid #d9e0e8;
+    border-radius: 11px;
+    color: #26313d;
     padding: 4px 4px 4px 4px;
 }
 
 UListWidget::item {
     background: transparent;
     border: none;
-    color: #1f2933;
+    color: #26313d;
     height: 30px;
 }
 
 UListWidget::item:selected,
 UListWidget::item:selected:!active {
-    background: #e3ebf4;
-    border-radius: 6px;
+    background: #dde6f0;
+    border-radius: 9px;
 }
 
 
@@ -513,10 +514,10 @@ UListWidget::item:selected:!active {
 
 UTreeView,
 UTreeWidget {
-    background: #ffffff;
-    border: 1px solid #e1e7ee;
-    border-radius: 8px;
-    color: #1f2933;
+    background: #f2f5f8;
+    border: 1px solid #d9e0e8;
+    border-radius: 11px;
+    color: #26313d;
     padding: 4px 4px 4px 4px;
 }
 
@@ -524,7 +525,7 @@ UTreeView::item,
 UTreeWidget::item {
     background: transparent;
     border: none;
-    color: #1f2933;
+    color: #26313d;
     height: 30px;
 }
 
@@ -544,28 +545,28 @@ UTreeWidget::branch:has-children:open {
    ===================================================================== */
 
 UTableWidget {
-    background: #ffffff;
-    border: 1px solid #d5dde6;
-    border-radius: 8px;
-    color: #1f2933;
-    gridline-color: #e1e7ee;
+    background: #f2f5f8;
+    border: 1px solid #cdd6e0;
+    border-radius: 11px;
+    color: #26313d;
+    gridline-color: #d9e0e8;
     padding: 2px 2px 2px 2px;
-    selection-background-color: #e3ebf4;
-    selection-color: #1f2933;
+    selection-background-color: #dde6f0;
+    selection-color: #26313d;
 }
 
 UTableWidget QTableCornerButton::section {
-    background: #f1f4f7;
+    background: #e4eaf1;
     border: none;
-    border-bottom: 1px solid #d5dde6;
-    border-right: 1px solid #d5dde6;
+    border-bottom: 1px solid #cdd6e0;
+    border-right: 1px solid #cdd6e0;
 }
 
 UTableWidget QHeaderView::section {
-    background: #f1f4f7;
-    color: #5b6775;
+    background: #e4eaf1;
+    color: #5d6a79;
     border: none;
-    border-bottom: 1px solid #d5dde6;
+    border-bottom: 1px solid #cdd6e0;
     padding: 5px 8px 5px 8px;
     font-size: 11px;
     font-weight: normal;
@@ -574,14 +575,14 @@ UTableWidget QHeaderView::section {
 UTableWidget::item {
     background: transparent;
     border: none;
-    color: #1f2933;
+    color: #26313d;
     padding: 4px 8px 4px 8px;
 }
 
 UTableWidget::item:selected,
 UTableWidget::item:selected:!active {
-    background: #e3ebf4;
-    color: #1f2933;
+    background: #dde6f0;
+    color: #26313d;
 }
 
 
@@ -593,7 +594,7 @@ TagWidget {
     background: transparent;
     border: none;
     border-radius: 12px;
-    color: #1f2933;
+    color: #26313d;
 }
 
 TagWidget[style="blue"] {
@@ -608,18 +609,18 @@ TagWidget[style="blue"]:hover {
 }
 
 TagWidget[style="gray"] {
-    background: #e5eaf0;
-    border: 1px solid #d5dde6;
+    background: #dce3eb;
+    border: 1px solid #cdd6e0;
 }
 
 TagWidget[style="gray"]:hover {
-    background: #dbe2ea;
-    border: 1px solid #c8d2dd;
+    background: #d2dbe5;
+    border: 1px solid #c3cdd9;
 }
 
 TagWidget[style="gray"][hovered="true"] {
-    background: #dbe2ea;
-    border: 1px solid #c8d2dd;
+    background: #d2dbe5;
+    border: 1px solid #c3cdd9;
 }
 
 TagWidget[style="green"] {
@@ -645,29 +646,28 @@ TagWidget[style="yellow"]:hover {
 }
 
 TagWidget[style="red"] {
-    background: #4a2026;
-    border: 1px solid #7a3340;
-    color: #e8a9b1;
+    background: #fbe3e6;
+    border: 1px solid #e8a9b1;
+    color: #8a2a36;
 }
 
 TagWidget[style="red"]:hover {
-    background: #5a2730;
-    border: 1px solid #934352;
-    color: #f2c0c7;
+    background: #f7d0d6;
+    border: 1px solid #d98a95;
 }
 
 TagWidget[style="transparent"] {
-    border: 1px solid #c8d2dd;
+    border: 1px solid #c3cdd9;
 }
 
 TagWidget[style="transparent"]:hover {
-    background: #e3ebf4;
-    border: 1px solid #aebccb;
+    background: #dde6f0;
+    border: 1px solid #a9b7c7;
 }
 
 TagWidget[style="transparent"][hovered="true"] {
-    background: #e3ebf4;
-    border: 1px solid #aebccb;
+    background: #dde6f0;
+    border: 1px solid #a9b7c7;
 }
 
 
@@ -676,9 +676,9 @@ TagWidget[style="transparent"][hovered="true"] {
    ===================================================================== */
 
 USlider::groove:horizontal {
-    background-color: #b8c4d1;
+    background-color: #aebbca;
     height: 3px;
-    border-radius: 1px;
+    border-radius: 2px;
     margin: 0px;
 }
 
@@ -695,7 +695,7 @@ USlider::handle:horizontal {
 /* =====================================================================
    ПОЛОСА ПРОКРУТКИ
    width / height — полный размер области, margin — отступ от краёв.
-   Видимая ширина = 14 - 3 - 3 = 8px, скругление = 4px.
+   Видимая ширина = 14 - 3 - 3 = 8px, скругление = 6px.
    ===================================================================== */
 
 QScrollBar {
@@ -714,31 +714,31 @@ QScrollBar:horizontal {
 }
 
 QScrollBar::handle:vertical {
-    background: #b8c4d1;
+    background: #aebbca;
     min-height: 30px;
-    border-radius: 4px;
+    border-radius: 6px;
 }
 
 QScrollBar::handle:vertical:hover {
-    background: #9aaabb;
+    background: #94a4b6;
 }
 
 QScrollBar::handle:vertical:pressed {
-    background: #8a9bb0;
+    background: #7f90a4;
 }
 
 QScrollBar::handle:horizontal {
-    background: #b8c4d1;
+    background: #aebbca;
     min-width: 30px;
-    border-radius: 4px;
+    border-radius: 6px;
 }
 
 QScrollBar::handle:horizontal:hover {
-    background: #9aaabb;
+    background: #94a4b6;
 }
 
 QScrollBar::handle:horizontal:pressed {
-    background: #8a9bb0;
+    background: #7f90a4;
 }
 
 QScrollBar::add-page:vertical,
@@ -767,25 +767,25 @@ TransparentLabel,
 WrapLabel {
     background: transparent;
     border: none;
-    color: #1f2933;
+    color: #26313d;
 }
 
 TransparentLabel[state="regular"],
 WrapLabel[state="regular"] {
-    color: #1f2933;
+    color: #26313d;
 }
 
 TransparentLabel[state="gray"],
 WrapLabel[state="gray"] {
-    color: #5b6775;
+    color: #5d6a79;
 }
 
 TransparentLabel[state="warn"] {
-    color: #b45309;
+    color: #a0500a;
 }
 
 TransparentLabel[state="ok"] {
-    color: #047857;
+    color: #066b4f;
 }
 
 TransparentLabel[text_weight="regular"],
@@ -809,7 +809,7 @@ WrapLabel[text_size="big"] {
 }
 
 TransparentWidget QLabel {
-    color: #1f2933;
+    color: #26313d;
 }
 
 CalendarCircle[circle="selected"] {
@@ -820,18 +820,19 @@ CalendarCircle[circle="selected"] {
 }
 
 CalendarCircle[circle="today"] {
-    background: #e5eaf0;
+    background: #dce3eb;
     border-radius: 13px;
-    color: #1f2933;
+    color: #26313d;
 }
 
 QToolTip {
-    background: #ffffff;
-    border: 1px solid #aebccb;
-    color: #1f2933;
+    background: #f7f9fb;
+    border: 1px solid #a9b7c7;
+    color: #26313d;
     padding: 2px;
     font-weight: bold;
     font-size: 13px;
+    border-radius: 6px;
 }
 
 
@@ -849,7 +850,7 @@ ServerLabel {
    ===================================================================== */
 
 CalendarBigDate {
-    color: #4b5563;
+    color: #4a5563;
     font-size: 25pt;
 }
 
@@ -859,57 +860,57 @@ CalendarBigDate {
    ===================================================================== */
 
 ServerList {
-    background: #ffffff;
-    border: 1px solid #c8d2dd;
-    border-radius: 6px;
-    color: #1f2933;
+    background: #f2f5f8;
+    border: 1px solid #c3cdd9;
+    border-radius: 9px;
+    color: #26313d;
     padding: 4px 4px 4px 4px;
 }
 
 ServerList::item {
     background: transparent;
     border: none;
-    color: #1f2933;
+    color: #26313d;
     height: 30px;
 }
 
 ServerList::item:selected,
 ServerList::item:selected:!active {
-    background: #dbe4ee;
-    border-radius: 6px;
+    background: #d3dde9;
+    border-radius: 9px;
 }
 
 IgnoreListWin UListWidget {
-    background: #ffffff;
-    border: 1px solid #c8d2dd;
-    border-radius: 6px;
-    color: #1f2933;
+    background: #f2f5f8;
+    border: 1px solid #c3cdd9;
+    border-radius: 9px;
+    color: #26313d;
     padding: 4px 4px 4px 4px;
 }
 
 IgnoreListWin UListWidget::item {
     background: transparent;
     border: none;
-    color: #1f2933;
+    color: #26313d;
     height: 30px;
 }
 
 IgnoreListWin UListWidget::item:selected,
 IgnoreListWin UListWidget::item:selected:!active {
-    background: #dbe4ee;
-    border-radius: 6px;
+    background: #d3dde9;
+    border-radius: 9px;
 }
 
 ServersWin UListWidget {
-    background: #ffffff;
-    border: 1px solid #d9e1ea;
-    border-radius: 8px;
-    color: #1f2933;
+    background: #f2f5f8;
+    border: 1px solid #d3dbe4;
+    border-radius: 11px;
+    color: #26313d;
 }
 
 ServersWin UListWidget::item:selected {
-    background: #dbe4ee;
-    border-radius: 6px;
+    background: #d3dde9;
+    border-radius: 9px;
 }
 
 
@@ -918,16 +919,16 @@ ServersWin UListWidget::item:selected {
    ===================================================================== */
 
 UTextEdit {
-    background: #ffffff;
-    border: 1px solid #c8d2dd;
-    border-radius: 6px;
-    color: #1f2933;
+    background: #f7f9fb;
+    border: 1px solid #c3cdd9;
+    border-radius: 9px;
+    color: #26313d;
     padding: 5px 2px 5px 2px;
 }
 
 WinTextSearch UTextEdit {
-    background: #ffffff;
-    border: 1px solid #c8d2dd;
+    background: #f7f9fb;
+    border: 1px solid #c3cdd9;
 }
 
 
@@ -936,44 +937,44 @@ WinTextSearch UTextEdit {
    ===================================================================== */
 
 MfAliasWidget ULineEdit {
-    background: #f3f6f9;
+    background: #e9eef4;
 }
 
 MfAliasWidget UPushButton {
-    background: #f3f6f9;
+    background: #e9eef4;
 }
 
 RebootableSettings UPushButton {
-    background: #f3f6f9;
+    background: #e9eef4;
 }
 
 RebootableSettings USpinBox {
-    background: #f3f6f9;
+    background: #e9eef4;
 }
 
 /* Выбор темы: иконка и текст одного цвета, отличается фон и рамка */
 ThemeBtn {
-    color: #1f2933;
+    color: #26313d;
     border-radius: 16px;
 }
 
 ThemeBtn[selected="false"] {
-    background: #ffffff;
-    border: 1px solid #d9e1ea;
+    background: #f7f9fb;
+    border: 1px solid #d3dbe4;
 }
 
 ThemeBtn[selected="false"][hovered="true"] {
-    background: #f3f6f9;
-    border: 1px solid #aebccb;
+    background: #eaf0f6;
+    border: 1px solid #a9b7c7;
 }
 
 ThemeBtn[selected="true"] {
-    background: #e9eef5;
+    background: #dde6f0;
     border: 2px solid #1a7cf0;
 }
 
 ThemeBtn[selected="true"][hovered="true"] {
-    background: #dbe4ee;
+    background: #d3dde9;
     border: 2px solid #1a7cf0;
 }
 
@@ -981,18 +982,18 @@ ThemeBtn[selected="true"][hovered="true"] {
 RowArrowWidget {
     background: transparent;
     border: none;
-    border-radius: 6px;
+    border-radius: 9px;
 }
 
 RowArrowWidget[hovered="true"] {
-    background: #e3ebf4;
+    background: #dde6f0;
 }
 
 PathFoundOverlay {
-    background: #ffffff;
-    border: 1px solid #d9e1ea;
-    border-radius: 8px;
-    color: #1f2933;
+    background: #f7f9fb;
+    border: 1px solid #d3dbe4;
+    border-radius: 11px;
+    color: #26313d;
 }
 
 PathFoundOverlay[state="warn"] {
@@ -1005,11 +1006,10 @@ PathFoundOverlay[state="ok"] {
 
 /* Сортировка каталогов: список внутри карточки */
 CatalogOrderWin UListWidget {
-    background: #ffffff;
-    border: 1px solid #d9e1ea;
-    border-radius: 8px;
+    background: #f7f9fb;
+    border: 1px solid #d3dbe4;
+    border-radius: 11px;
 }
-
 
 
 #StatusAccent {
@@ -1017,23 +1017,23 @@ CatalogOrderWin UListWidget {
 }
 #StatusAccent[state="ok"] {
     background: #4CAF50;   /* ваш зелёный */
-    border-radius: 4px;
+    border-radius: 6px;
 }
 #StatusAccent[state="warn"] {
     background: #FFC107;   /* ваш жёлтый */
-    border-radius: 4px;
+    border-radius: 6px;
 }
 
 
 NoConnectionWin UListWidget {
-    background: #ffffff;
-    border: 1px solid #d9e1ea;
-    border-radius: 8px;
+    background: #f7f9fb;
+    border: 1px solid #d3dbe4;
+    border-radius: 11px;
 }
 
-/* 
+
 AllertWin UPushButton,
 ReplaceWin UPushButton,
 UploadWin UPushButton {
     border-radius: 14px;
-} */
+}
