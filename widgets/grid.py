@@ -297,7 +297,7 @@ class SquareThumb(Thumb):
 
 	@classmethod
 	def _margins(cls) -> tuple[int, int, int, int]:
-		return (3, 3, 3, 3)  # запас под рамку выделения, зазор задаёт spacing
+		return (10, 10, 10, 10)  # запас под рамку выделения, зазор задаёт spacing
 
 	@classmethod
 	def _captions_height(cls) -> int:
@@ -373,7 +373,7 @@ class GridModeWidget(UPushButton):
 	def _fix_width(self):
 		metrics = QFontMetrics(self.font())
 		text_width = max(metrics.horizontalAdvance(text) for text in self.MODES.values())
-		self.setFixedWidth(text_width + 35 + self.iconSize().width())
+		self.setFixedWidth(text_width + 55 + self.iconSize().width())
 
 	def change_mode(self, square: bool):
 		JsonData.square_thumbs = square

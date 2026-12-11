@@ -159,10 +159,6 @@ SquareThumb {
     background: #f2f5f8;
 }
 
-SquareThumb[selected="true"] {
-    background: #e9eef4;
-}
-
 /* PY: размер плитки — setFixedSize, отступы — setContentsMargins. */
 ThumbImgWidget {
     background: #dde3ea;
