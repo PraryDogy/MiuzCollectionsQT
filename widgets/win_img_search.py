@@ -239,7 +239,7 @@ class WinImgSearchDropWidget(ImageDropFrame):
 		self.v_layout.setSpacing(0)
 		self.v_layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
-		self.svg_widget = QSvgWidget(str(Static.COLOR_ICONS / "image.svg"))
+		self.svg_widget = QSvgWidget(gray("image.svg"))
 		self.svg_widget.setFixedSize(50, 50)
 		self.v_layout.addWidget(
 			self.svg_widget,
@@ -276,7 +276,7 @@ class WinImgSearchDropWidget(ImageDropFrame):
 		self.first_row_label.setText(f"{Lng.catalog}: \"{Mf.current_mf.mf_alias}\"",)
 		self.second_row_label.setText(Lng.image_search_drop)
 		self.second_row_label.set_elide(False)
-		self.svg_widget.load(str(Static.COLOR_ICONS / "image.svg"))
+		self.svg_widget.load(gray("image.svg"))
 
 
 class WinImgSearchPreviewWidget(ImageDropFrame):
