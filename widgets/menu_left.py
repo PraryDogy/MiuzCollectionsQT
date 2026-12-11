@@ -45,9 +45,9 @@ class MenuLeft(UTreeWidget):
 		self._paths: list[str] = []
 		self._build_gen = 0
 
-		self.base_folder_icon = QIcon(str(Static.COLOR_ICONS / "base_folder.svg"))
+		self.base_folder_icon = QIcon(str(Static.COLOR_ICONS / "folder_pictogram.svg"))
 		self.base_stop_list_icon = QIcon(str(Static.COLOR_ICONS / "base_folder_stop_list.svg"))
-		self.home_icon = QIcon(str(Static.COLOR_ICONS / "home.svg"))
+		self.home_icon = QIcon(str(Static.COLOR_ICONS / "home_pictogram.svg"))
 
 		Lng._register_callback(self.update_langs)
 
