@@ -137,17 +137,8 @@ class WinSmb(UMainWindow):
 		if not new_path:
 			return
 
-		if new_path != self.mf.mf_path:
-			self.mf.old_mf_path = self.mf.mf_path
-			self.mf.mf_path = new_path
-			Mf.write_json_data()
-
-		self.allert = AllertWin(Lng.catalog_available, "blue", "green")
-		self.allert.confirm_btn.setText(Lng.ok)
-		self.allert.ok_clicked.connect(self.allert.deleteLater)
-		self.allert.center_to_parent(self)
-		QTimer.singleShot(300, self.allert.show)
-
+		MfPathWidget.apply_path(self.mf, new_path)
+		self.path_widget.show_found_alert()
 		self._finish(restart=True)
 
 	def keyPressEvent(self, a0):

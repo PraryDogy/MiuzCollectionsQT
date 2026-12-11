@@ -1451,12 +1451,9 @@ class PathFoundOverlay(TransparentFrame):
 		e.accept()
 
 
-
-
-
-
 class MfPathWidget(LightHoverGroupBox):
 	changed = pyqtSignal()
+	path_chosen = pyqtSignal(str)   # путь выбран и существует, можно применять
 	user_busy = pyqtSignal(bool)
 
 	ACCENT_WIDTH = 8
@@ -1557,12 +1554,29 @@ class MfPathWidget(LightHoverGroupBox):
 			self._set_accent_state("warn")
 
 	def update_path(self, new_path: str):
-		"""Единый метод обновления пути из любых событий"""
+		"""Единый метод обновления пути из любых событий (обзор или drop)."""
 		self.draft_mf_path = new_path.rstrip(os.sep)
 		self.changed.emit()
 		self.update_ui()
 		if self._path_exists():
-			self.found_overlay.show_for()
+			self.path_chosen.emit(self.draft_mf_path)
+
+	@staticmethod
+	def apply_path(mf: Mf, new_path: str) -> None:
+		"""Единая запись нового пути каталога. old_mf_path нужен сканеру для проверки PathMismatch."""
+		if new_path == mf.mf_path:
+			return
+		mf.old_mf_path = mf.mf_path
+		mf.mf_path = new_path
+		Mf.write_json_data()
+
+	def show_found_alert(self):
+		"""Одинаковый алерт «Каталог найден» для смены пути в любом окне."""
+		self.allert = AllertWin(Lng.catalog_available, "blue", "green")
+		self.allert.confirm_btn.setText(Lng.ok)
+		self.allert.ok_clicked.connect(self.allert.deleteLater)
+		self.allert.center_to_parent(self.window())
+		QTimer.singleShot(300, self.allert.show)
 
 	def set_path(self, path: str | None):
 		"""Восстанавливает путь без сигнала changed (не считается изменением пользователя)"""

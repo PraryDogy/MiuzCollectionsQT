@@ -1322,11 +1322,9 @@ class ExportMf(ArrowActionWidget):
 
 
 class MfSettings(DarkGroupBox):
-	changed = pyqtSignal()
 	mf_removed = pyqtSignal()
 	repair_done = pyqtSignal(str)   # clean_type: "simple_repair" или "full_repair"
-	restart_scaner = pyqtSignal()   # папка изменена, сканер нужно перезапустить
-	saved = pyqtSignal()            # изменения записаны
+	restart_scaner = pyqtSignal()   # путь применён, сканер нужно перезапустить
 	renamed = pyqtSignal(str)
 
 	def __init__(self, mf: Mf):
@@ -1366,6 +1364,7 @@ class MfSettings(DarkGroupBox):
 		title_lay.addWidget(renamer)
 
 		self.path_widget = MfPathWidget(mf=self.mf)
+		self.path_widget.path_chosen.connect(self._auto_apply_path)
 		main_lay.addWidget(self.path_widget)
 
 		self.mf_stop_list = MfStopListWidget(self.mf)
@@ -1384,9 +1383,6 @@ class MfSettings(DarkGroupBox):
 			self.remove_folder.clicked.connect(self.remove_mf)
 			main_lay.addWidget(self.remove_folder)
 
-		self._initial_path = self.mf.mf_path
-		self.path_widget.changed.connect(self._on_fields_changed)
-
 		self.ensurePolished()
 
 	def open_edit_mf_alias(self, e):
@@ -1396,42 +1392,18 @@ class MfSettings(DarkGroupBox):
 		self.edit_mf_alias.center_to_parent(self.window())
 		self.edit_mf_alias.show()
 
-	def has_changes(self) -> bool:
-		return self.path_widget.draft_mf_path != self._initial_path
-
-	def _on_fields_changed(self):
-		self.changed.emit()
-
-	def save_changes(self):
-		if not self.path_widget.validate_and_show_win():
-			self.allert = AllertWin(Lng.select_catalog_path, "blue", "yellow")
-			self.allert.ok_clicked.connect(self.allert.deleteLater)
-			self.allert.center_to_parent(self.window())
-			self.allert.show()
-			return
-
-		new_path = self.path_widget.draft_mf_path
-
-		if new_path != self.mf.mf_path:
-			self.confirm = ConfirmWin(Lng.make_sure_path, "blue", "yellow")
-			self.confirm.svg_widget.load(str(Static.COLOR_ICONS / "red_warning.svg"))
-			self.confirm.ok_clicked.connect(partial(self._apply_path, self.mf, new_path))
-			self.confirm.center_to_parent(self.window())
-			self.confirm.show()
-		else:
-			self.saved.emit()
-
-	def _apply_path(self, mf: Mf, new_path: str):
-		# страница могла быть удалена, пока открыто подтверждение
+	def _auto_apply_path(self, new_path: str):
+		"""Путь выбран через обзор или drop: применяем сразу, как в WinSmb по кнопке."""
+		# страница могла быть удалена, пока открыт обзор
 		if sip.isdeleted(self):
 			return
+		# тот же каталог повторно выбран: ничего не меняем и не показываем алерт
+		if new_path == self.mf.mf_path:
+			return
 
-		mf.old_mf_path = mf.mf_path
-		mf.mf_path = new_path
-		Mf.write_json_data()
-
+		MfPathWidget.apply_path(self.mf, new_path)
+		self.path_widget.show_found_alert()
 		self.restart_scaner.emit()
-		self.saved.emit()
 
 	def remove_mf(self, *args):
 		if len(Mf.items) == 1:
