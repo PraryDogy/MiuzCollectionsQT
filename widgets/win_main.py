@@ -12,11 +12,11 @@ from system.items import DataItem, Filters, Mf, RootProbe
 from system.lang import Lng
 from system.multiprocess import FilesRemover, ProcessWorker, UpdateThumb
 from system.runnable import (NewThumbnailsLoader, SetFav, ThumbScale,
-							 UThreadPool, Utils)
+                             UThreadPool, Utils)
 from system.scaner import (BaseScaner, DirsReady, ForcedScaner,
-						   PathCheckPassed, PathMismatch, ScanerWorker,
-						   ScanProgress, ScanUnavailable, ThumbsAdded,
-						   ThumbsRemoved)
+                           PathCheckPassed, PathMismatch, ScanerWorker,
+                           ScanProgress, ScanUnavailable, ThumbsAdded,
+                           ThumbsRemoved)
 
 from ._base_widgets import AllertWin, ConfirmWin, DarkGroupBox, UMainWindow
 from .bar_bottom import BarBottom
@@ -33,6 +33,7 @@ from .win_info import WinInfo
 from .win_servers import ServersWin
 from .win_settings import NewMfWin, WinSettings
 from .win_smb import WinSmb
+from .win_super_warn import SuperWarnWin
 from .win_upload import UploadWin
 
 # =============================================================================
@@ -967,13 +968,9 @@ class WinMain(UMainWindow):
 			self.on_mf_clicked(mf)
 			self.open_win_smb(mf)
 
-		self.confirm = ConfirmWin(Lng.catalog_mismatch_text, "blue", "red")
-
-		self.confirm.confirm_btn.setText(Lng.change_path)
-		self.confirm.cancel_btn.setText(Lng.catalog_path_is_correct)
-
-		self.confirm.ok_clicked.connect(revert_to_old_catalog)
-		self.confirm.cancel_clicked.connect(confirm_other_catalog)
+		self.confirm = SuperWarnWin(Lng.catalog_mismatch_text)
+		self.confirm.change_path_clicked.connect(revert_to_old_catalog)
+		self.confirm.catalog_correct_clicked.connect(confirm_other_catalog)
 		self.confirm.center_to_parent(self)
 		self.confirm.show()
 
