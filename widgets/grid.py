@@ -157,14 +157,8 @@ class Thumb(TransparentFrame):
 		self.img_wid.set_badge_text(self.data_item.ext)
 
 		self._add_captions()
-
-		ext = f"{Lng.type_}: {self.data_item.ext}"
-		filename = f"{Lng.file_name}: {self.data_item.filename}"
-		location = f"{Lng.location}: {self.data_item.abs_path}"
-		modified = f"{Lng.modified}: {self.data_item.day_month_year} {self.data_item.hour_min_sec}"
-		self.setToolTip("\n".join([ext, filename, location, modified]))
-
 		self.set_text_and_size()
+		self.set_tooltip()
 
 	# --- Геометрия: считается один раз в calculate_size ---
 
@@ -199,6 +193,13 @@ class Thumb(TransparentFrame):
 
 	# --- Построение лейаута ---
 
+	def set_tooltip(self):
+		ext = f"{Lng.type_}: {self.data_item.ext}"
+		filename = f"{Lng.file_name}: {self.data_item.filename}"
+		location = f"{Lng.location}: {self.data_item.abs_path}"
+		modified = f"{Lng.modified}: {self.data_item.day_month_year} {self.data_item.hour_min_sec}"
+		self.setToolTip("\n".join([ext, filename, location, modified]))
+
 	def _add_captions(self):
 		self.v_lay.setContentsMargins(*self._margins())
 		self.v_lay.addSpacing(2)
@@ -209,6 +210,7 @@ class Thumb(TransparentFrame):
 
 	def update_langs(self):
 		self.mod_widget.set_text()
+		self.set_tooltip()
 
 	# --- Стили ---
 
