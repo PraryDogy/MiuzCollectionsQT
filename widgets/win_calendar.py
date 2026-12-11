@@ -216,7 +216,7 @@ class WinCalendar(UMainWindow):
 
 		self.btn_container_layout.addStretch(1)
 
-		cancel_btn = UPushButton(Lng.close)
+		cancel_btn = UPushButton(Lng.cancel)
 		cancel_btn.clicked.connect(self.deleteLater)
 		self.btn_container_layout.addWidget(cancel_btn)
 
