@@ -210,6 +210,7 @@ class NoConnectionWin(UMainWindow):
 		card_lay.addSpacing(5)
 
 		self.list_widget = UListWidget()
+		self.list_widget.itemDoubleClicked.connect(self.on_item_click)
 		self.list_widget.setMinimumHeight(100)
 		card_lay.addWidget(self.list_widget)
 
