@@ -1,6 +1,5 @@
-
 from PyQt6.QtCore import QDate, QSize, Qt, pyqtSignal
-from PyQt6.QtGui import QAction
+from PyQt6.QtGui import QAction, QIcon
 from PyQt6.QtWidgets import QHBoxLayout, QSizePolicy, QVBoxLayout
 
 from cfg import Dynamic, JsonData, Static
@@ -15,34 +14,8 @@ from ._base_widgets import (ActiveButton, DarkGroupBox, ConfirmWin, FlowLayout,
 from .win_calendar import WinCalendar
 
 
-class PendingDatesState:
-	"""Выбор дат до нажатия «Применить». Dynamic не меняется, пока не нажата кнопка."""
-
-	def __init__(self):
-		self.start: QDate | None = self._to_qdate(Dynamic.py_date_start)
-		self.end: QDate | None = self._to_qdate(Dynamic.py_date_end)
-
-	@staticmethod
-	def _to_qdate(py_date):
-		return QDate(py_date.year, py_date.month, py_date.day) if py_date else None
-
-	@staticmethod
-	def _to_py(q_date: QDate | None):
-		return q_date.toPyDate() if q_date else None
-
-	def differs_from_dynamic(self) -> bool:
-		return (
-			self._to_py(self.start) != Dynamic.py_date_start
-			or self._to_py(self.end) != Dynamic.py_date_end
-		)
-
-	def commit(self):
-		Dynamic.py_date_start = self._to_py(self.start)
-		Dynamic.py_date_end = self._to_py(self.end)
-
-	def reset(self):
-		self.start = None
-		self.end = None
+def _to_qdate(py_date):
+	return QDate(py_date.year, py_date.month, py_date.day) if py_date else None
 
 
 class InputTextWin(UMainWindow):
@@ -129,9 +102,8 @@ class DatesWidget(DarkGroupBox):
 	load_st_grid = pyqtSignal()
 	readable_date = None
 
-	def __init__(self, pending: PendingDatesState, parent=None):
+	def __init__(self, parent=None):
 		super().__init__(parent)
-		self.pending = pending
 
 		_today = QDate.currentDate()
 		self.readable_date_wid = ReadableDateItem(JsonData.lng_index)
@@ -150,7 +122,7 @@ class DatesWidget(DarkGroupBox):
 		self.main_layout.setSpacing(7)
 
 		self.title_widget = WinFiltersTitleWidget(Lng.dates_management, Static.COLOR_ICONS / "calendar.svg")
-		self.title_widget.reset_clicked.connect(lambda: self.reset_dates(True))
+		self.title_widget.reset_clicked.connect(self.reset_dates)
 		self.main_layout.addWidget(self.title_widget)
 
 		dynamic_container = TransparentWidget()
@@ -169,7 +141,7 @@ class DatesWidget(DarkGroupBox):
 		for qdates, text in self.dates_dict.items():
 			action = QAction(text, self.preset_menu)
 			action.triggered.connect(
-				lambda _, d=qdates: self.action_cmd(d[0], d[1])
+				lambda _, d=qdates: self.apply_dates(d[0], d[1])
 			)
 			self.preset_menu.addAction(action)
 
@@ -205,70 +177,106 @@ class DatesWidget(DarkGroupBox):
 		self.date_btns_layout.addStretch(1)
 		self.main_layout.addWidget(self.date_btns_widget)
 
-		self.update_readable_date_label()
-		self.set_date_buttons_text()
+		self.refresh_labels()
+
+	# --- состояние берём напрямую из Dynamic ---
+
+	@staticmethod
+	def current_start() -> QDate | None:
+		return _to_qdate(Dynamic.py_date_start)
+
+	@staticmethod
+	def current_end() -> QDate | None:
+		return _to_qdate(Dynamic.py_date_end)
 
 	def is_all_time(self) -> bool:
-		return self.pending.start is None and self.pending.end is None
+		return Dynamic.py_date_start is None and Dynamic.py_date_end is None
 
 	def date_digits(self, q_date: QDate) -> str:
 		return q_date.toString("dd.MM.yyyy")
 
+	# --- применение ---
+
+	def apply_dates(self, start: QDate | None, end: QDate | None):
+		"""Единственная точка записи дат в Dynamic."""
+		new_start = start.toPyDate() if start else None
+		new_end = end.toPyDate() if end else None
+
+		if new_start == Dynamic.py_date_start and new_end == Dynamic.py_date_end:
+			return
+
+		Dynamic.py_date_start = new_start
+		Dynamic.py_date_end = new_end
+		self.refresh_labels()
+		self.load_st_grid.emit()
+
+	def clear_dates(self) -> bool:
+		"""Сбрасывает даты без сигнала. Возвращает True, если что-то было применено."""
+		applied = bool(Dynamic.py_date_start or Dynamic.py_date_end)
+		Dynamic.py_date_start = None
+		Dynamic.py_date_end = None
+		self.refresh_labels()
+		return applied
+
+	def reset_dates(self):
+		if self.clear_dates():
+			self.load_st_grid.emit()
+
+	# --- календарь ---
+
 	def show_calendar_win(self, flag: str):
-
-		def on_date_selected(date: QDate):
-			# только черновик: в Dynamic попадёт после «Применить»
-			if not date.isValid():
-				if flag == "start":
-					self.pending.start = None
-				else:
-					self.pending.end = None
-			else:
-				if flag == "start":
-					self.pending.start = date
-					if self.pending.end is not None and self.pending.start > self.pending.end:
-						self.pending.end = self.pending.start
-				else:
-					self.pending.end = date
-					if self.pending.start is not None and self.pending.start > self.pending.end:
-						self.pending.start = self.pending.end
-
-			self.handle_preset_change()
-
-		qdate = self.pending.start if flag == "start" else self.pending.end
+		qdate = self.current_start() if flag == "start" else self.current_end()
 		self.calendar_win = WinCalendar(qdate)
 		self.calendar_win.center_to_parent(self.window())
-		self.calendar_win.date_selected.connect(on_date_selected)
+		self.calendar_win.date_selected.connect(
+			lambda date, f=flag: self._on_calendar_date(f, date)
+		)
 		self.calendar_win.show()
 
-	def action_cmd(self, q_date_start: QDate, q_date_end: QDate):
-		self.pending.start = q_date_start
-		self.pending.end = q_date_end
-		self.handle_preset_change()
+	def _on_calendar_date(self, flag: str, date: QDate):
+		# вызывается только по кнопке «Применить» в календаре
+		start, end = self.current_start(), self.current_end()
+		new_date = date if date.isValid() else None
 
-	def handle_preset_change(self):
+		if flag == "start":
+			start = new_date
+		else:
+			end = new_date
+
+		if start is not None and end is not None and start > end:
+			if flag == "start":
+				end = start
+			else:
+				start = end
+
+		self.apply_dates(start, end)
+
+	# --- отрисовка ---
+
+	def refresh_labels(self):
 		self.set_date_buttons_text()
 		self.update_readable_date_label()
 
 	def set_date_buttons_text(self):
 		empty_text = Lng.not_selected
+		start, end = self.current_start(), self.current_end()
 
-		if self.pending.start is None:
+		if start is None:
 			self.left_calendar_tag.text_widget.setText(empty_text)
 			self.left_calendar_tag.set_qss_style(self.left_calendar_tag.qss_gray)
 		else:
-			self.left_calendar_tag.text_widget.setText(self.date_digits(self.pending.start))
+			self.left_calendar_tag.text_widget.setText(self.date_digits(start))
 			self.left_calendar_tag.set_qss_style(self.left_calendar_tag.qss_green)
 
-		if self.pending.end is None:
+		if end is None:
 			self.right_calendar_tag.text_widget.setText(empty_text)
 			self.right_calendar_tag.set_qss_style(self.right_calendar_tag.qss_gray)
 		else:
-			self.right_calendar_tag.text_widget.setText(self.date_digits(self.pending.end))
+			self.right_calendar_tag.text_widget.setText(self.date_digits(end))
 			self.right_calendar_tag.set_qss_style(self.right_calendar_tag.qss_green)
 
 	def update_readable_date_label(self):
-		start, end = self.pending.start, self.pending.end
+		start, end = self.current_start(), self.current_end()
 
 		if self.is_all_time():
 			text = Lng.all_time
@@ -284,126 +292,89 @@ class DatesWidget(DarkGroupBox):
 			text = f"{Lng.from_text} {str_from} {Lng.to_text.lower()} {str_to}"
 
 		DatesWidget.readable_date = text.lower()
-		text = f"{Lng.selected_dates}: {text.lower()}"
-		self.dynamic_label.setText(text)
-
-	def reset_dates(self, with_sig: bool) -> bool:
-		"""Сбрасывает даты сразу. Возвращает True, если даты были применены в Dynamic."""
-		applied = bool(Dynamic.py_date_start or Dynamic.py_date_end)
-
-		self.pending.reset()
-		self.pending.commit()
-		self.handle_preset_change()
-
-		if with_sig and applied:
-			self.load_st_grid.emit()
-		return applied
-
-
-class PendingTagsState:
-	"""Выбор тегов до нажатия «Применить». Dynamic не меняется, пока не нажата кнопка."""
-
-	def __init__(self):
-		self.favs_tag_enabled: bool = Dynamic.favs_tag_enabled
-		self.no_subfolders_tag_enabled: bool = Dynamic.no_subfolders_tag_enabled
-		self.word_tags_list: list[str] = list(Dynamic.word_tags_list)
-
-	def differs_from_dynamic(self) -> bool:
-		return (
-			self.favs_tag_enabled != Dynamic.favs_tag_enabled
-			or self.no_subfolders_tag_enabled != Dynamic.no_subfolders_tag_enabled
-			or self.word_tags_list != Dynamic.word_tags_list
-		)
-
-	def commit(self):
-		Dynamic.favs_tag_enabled = self.favs_tag_enabled
-		Dynamic.no_subfolders_tag_enabled = self.no_subfolders_tag_enabled
-		Dynamic.word_tags_list[:] = self.word_tags_list
-
-	def reset(self):
-		self.favs_tag_enabled = False
-		self.no_subfolders_tag_enabled = False
-		self.word_tags_list.clear()
+		self.dynamic_label.setText(f"{Lng.selected_dates}: {text.lower()}")
 
 
 class FavTag(TagWidget):
-	def __init__(self, pending: PendingTagsState):
+	changed = pyqtSignal()
+
+	def __init__(self):
 		super().__init__(Lng.favorites, gray("star.svg"))
-		self.pending = pending
 		self.clicked.connect(self.toggle_fav)
-		if pending.favs_tag_enabled:
-			self.set_qss_style(self.qss_green)
+		self.refresh_style()
+
+	def refresh_style(self):
+		self.set_qss_style(self.qss_green if Dynamic.favs_tag_enabled else self.qss_gray)
 
 	def toggle_fav(self, *args):
-		self.pending.favs_tag_enabled = not self.pending.favs_tag_enabled
-		self.set_qss_style(self.qss_green if self.pending.favs_tag_enabled else self.qss_gray)
+		Dynamic.favs_tag_enabled = not Dynamic.favs_tag_enabled
+		self.refresh_style()
+		self.changed.emit()
 
 
 class SubfoldersTag(TagWidget):
-	def __init__(self, pending: PendingTagsState):
+	changed = pyqtSignal()
+
+	def __init__(self):
 		super().__init__(Lng.without_subfolders, gray("folder.svg"))
-		self.pending = pending
 		self.clicked.connect(self.toggle_subfolders)
-		if pending.no_subfolders_tag_enabled:
-			self.set_qss_style(self.qss_green)
+		self.refresh_style()
+
+	def refresh_style(self):
+		self.set_qss_style(self.qss_green if Dynamic.no_subfolders_tag_enabled else self.qss_gray)
 
 	def toggle_subfolders(self, *args):
-		self.pending.no_subfolders_tag_enabled = not self.pending.no_subfolders_tag_enabled
-		self.set_qss_style(
-			self.qss_green if self.pending.no_subfolders_tag_enabled else self.qss_gray
-		)
+		Dynamic.no_subfolders_tag_enabled = not Dynamic.no_subfolders_tag_enabled
+		self.refresh_style()
+		self.changed.emit()
 
 
 class WordTag(TagWidget):
-	def __init__(self, text: str, pending: PendingTagsState):
+	changed = pyqtSignal()
+
+	def __init__(self, text: str):
 		super().__init__(text, gray("tags.svg"), gray("trash.svg"))
-		self.pending = pending
 		self.word = text
 		self.clicked.connect(self.toggle_word_tag)
-		if text in pending.word_tags_list:
-			self.set_qss_style(self.qss_green)
+		self.refresh_style()
+
+	def refresh_style(self):
+		self.set_qss_style(self.qss_green if self.word in Dynamic.word_tags_list else self.qss_gray)
 
 	def toggle_word_tag(self, *args):
-		if self.word in self.pending.word_tags_list:
-			self.pending.word_tags_list.remove(self.word)
-			self.set_qss_style(self.qss_gray)
+		if self.word in Dynamic.word_tags_list:
+			Dynamic.word_tags_list.remove(self.word)
 		else:
-			self.pending.word_tags_list.append(self.word)
-			self.set_qss_style(self.qss_green)
-
-
-class AddTag(TagWidget):
-	def __init__(self):
-		super().__init__(Lng.new_tag, gray("crest.svg"))
-		self.set_qss_style(self.qss_transparent)
-		self.left_svg_widget.setFixedSize(10, 10)
+			Dynamic.word_tags_list.append(self.word)
+		self.refresh_style()
+		self.changed.emit()
 
 
 class StandartTags(TransparentWidget):
 	load_st_grid = pyqtSignal()
 
-	def __init__(self, pending: PendingTagsState, parent=None):
+	def __init__(self, parent=None):
 		super().__init__(parent)
-		self.pending = pending
 
 		self.flow_layout = FlowLayout(self, spacing=7)
 		self.flow_layout.setContentsMargins(0, 0, 0, 0)
 		self._create_tags()
 
 	def _create_tags(self):
-		self.fav_tag = FavTag(self.pending)
+		self.fav_tag = FavTag()
+		self.fav_tag.changed.connect(self.load_st_grid.emit)
 		self.flow_layout.addWidget(self.fav_tag)
 
-		self.subfolders_tag = SubfoldersTag(self.pending)
+		self.subfolders_tag = SubfoldersTag()
+		self.subfolders_tag.changed.connect(self.load_st_grid.emit)
 		self.flow_layout.addWidget(self.subfolders_tag)
 
 
 class UserTags(TransparentWidget):
 	load_st_grid = pyqtSignal()
 
-	def __init__(self, pending: PendingTagsState, parent=None):
+	def __init__(self, parent=None):
 		super().__init__(parent)
-		self.pending = pending
 
 		policy = QSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
 		policy.setHeightForWidth(True)
@@ -415,18 +386,19 @@ class UserTags(TransparentWidget):
 
 	def _create_tags(self):
 		for word in Filters.items:
-			tag = WordTag(word, self.pending)
+			tag = WordTag(word)
+			tag.changed.connect(self.load_st_grid.emit)
 			tag.right_svg_clicked.connect(lambda w=tag: self.show_remove_tag_win(w))
 			self.flow_layout.addWidget(tag)
 
-		self.add_tag = AddTag()
-		self.add_tag.clicked.connect(self.show_text_win)
-		self.flow_layout.addWidget(self.add_tag)
+	def refresh_styles(self):
+		for tag in self.findChildren(WordTag):
+			tag.refresh_style()
 
 	def show_text_win(self):
 
 		def ok_clicked(text: str):
-			if text:
+			if text and text not in Filters.items:
 				Filters.items.append(text)
 				Filters.write_json_data()
 				self.flow_layout.clear()
@@ -448,9 +420,7 @@ class UserTags(TransparentWidget):
 			Filters.items.remove(text)
 			Filters.write_json_data()
 
-			# удаление тега — необратимое действие, поэтому убираем его и из выбора, и из применённых
-			if text in self.pending.word_tags_list:
-				self.pending.word_tags_list.remove(text)
+			# удаление тега необратимо, поэтому убираем его из применённых
 			if text in Dynamic.word_tags_list:
 				Dynamic.word_tags_list.remove(text)
 				self.load_st_grid.emit()
@@ -476,56 +446,56 @@ class UserTags(TransparentWidget):
 class TagsWidget(DarkGroupBox):
 	load_st_grid = pyqtSignal()
 
-	def __init__(self, pending: PendingTagsState):
+	def __init__(self):
 		super().__init__()
-		self.pending = pending
 
 		self.v_lay = QVBoxLayout(self)
 		self.v_lay.setContentsMargins(5, 5, 5, 5)
 		self.v_lay.setSpacing(7)
 
 		self.title_widget = WinFiltersTitleWidget(Lng.tag_management, Static.COLOR_ICONS / "tags.svg")
-		self.title_widget.reset_clicked.connect(lambda: self.reset_tags(True))
+		self.title_widget.reset_clicked.connect(self.reset_tags)
 		self.v_lay.addWidget(self.title_widget)
 
 		st_tags_title = TransparentLabel(Lng.standart_tags)
 		st_tags_title.set_style("gray", "regular", "regular")
 		self.v_lay.addWidget(st_tags_title)
 
-		self.standart_tags = StandartTags(self.pending)
+		self.standart_tags = StandartTags()
+		self.standart_tags.load_st_grid.connect(self.load_st_grid.emit)
 		self.v_lay.addWidget(self.standart_tags)
 
 		user_tags_title = TransparentLabel(Lng.user_tags)
 		user_tags_title.set_style("gray", "regular", "regular")
 		self.v_lay.addWidget(user_tags_title)
 
-		self.user_tags = UserTags(self.pending)
+		self.user_tags = UserTags()
 		self.user_tags.load_st_grid.connect(self.load_st_grid.emit)
 		self.v_lay.addWidget(self.user_tags)
 
 	@staticmethod
 	def tags_applied_in_dynamic() -> bool:
-		# сигнал нужен только если теги реально применены, а не просто отмечены в черновике
 		return bool(
 			Dynamic.favs_tag_enabled
 			or Dynamic.no_subfolders_tag_enabled
 			or Dynamic.word_tags_list
 		)
 
-	def reset_tags(self, with_sig: bool) -> bool:
-		# возвращает, были ли теги применены до сброса
+	def clear_tags(self) -> bool:
+		"""Сбрасывает теги без сигнала. Возвращает True, если что-то было применено."""
 		applied = self.tags_applied_in_dynamic()
+		Dynamic.favs_tag_enabled = False
+		Dynamic.no_subfolders_tag_enabled = False
+		Dynamic.word_tags_list.clear()
 
-		self.pending.reset()
-		self.pending.commit()
-
-		for tag in self.findChildren(TagWidget):
-			if not isinstance(tag, AddTag):
-				tag.set_qss_style(tag.qss_gray)
-
-		if with_sig and applied:
-			self.load_st_grid.emit()
+		self.standart_tags.fav_tag.refresh_style()
+		self.standart_tags.subfolders_tag.refresh_style()
+		self.user_tags.refresh_styles()
 		return applied
+
+	def reset_tags(self):
+		if self.clear_tags():
+			self.load_st_grid.emit()
 
 
 class WinFilters(UMainWindow):
@@ -538,15 +508,11 @@ class WinFilters(UMainWindow):
 		self.setWindowTitle(Lng.filters)
 		self.setFixedWidth(590)
 
-		# черновики: попадают в Dynamic только по «Применить» или при сбросе
-		self.pending_dates = PendingDatesState()
-		self.pending_tags = PendingTagsState()
-
-		self.dates_widget = DatesWidget(self.pending_dates)
+		self.dates_widget = DatesWidget()
 		self.dates_widget.load_st_grid.connect(self.load_st_grid.emit)
 		self.central_layout.addWidget(self.dates_widget)
 
-		self.tags_widget = TagsWidget(self.pending_tags)
+		self.tags_widget = TagsWidget()
 		self.tags_widget.load_st_grid.connect(self.load_st_grid.emit)
 		self.central_layout.addWidget(self.tags_widget)
 
@@ -556,39 +522,29 @@ class WinFilters(UMainWindow):
 		self.buttons_layout.setContentsMargins(0, 0, 0, 0)
 		self.buttons_layout.setSpacing(5)
 
+		self.new_tag_button = UPushButton(Lng.new_tag)
+		self.new_tag_button.clicked.connect(lambda: self.tags_widget.user_tags.show_text_win())
+		self.new_tag_button.setIcon(QIcon(gray("crest.svg")))
+		self.new_tag_button.setIconSize(QSize(10, 10))
+		self.buttons_layout.addWidget(self.new_tag_button)
+
+		self.buttons_layout.addStretch(1)
+
 		self.reset_all_button = UPushButton(Lng.reset_all)
 		self.reset_all_button.clicked.connect(self.reset_all_cmd)
 		self.buttons_layout.addWidget(self.reset_all_button)
 
-		self.buttons_layout.addStretch(1)
-
-		close_button = UPushButton(Lng.close)
+		close_button = ActiveButton(Lng.close)
 		close_button.clicked.connect(self.deleteLater)
 		self.buttons_layout.addWidget(close_button)
-
-		self.apply_button = ActiveButton(Lng.apply)
-		self.apply_button.clicked.connect(self.apply_cmd)
-		self.buttons_layout.addWidget(self.apply_button)
 
 		self.tags_widget.user_tags.adjustSize()
 		self.tags_widget.adjustSize()
 		self.adjustSize()
 
-	def apply_cmd(self):
-		# применяем только то, что изменилось относительно Dynamic; грид перезагружаем один раз
-		dates_changed = self.pending_dates.differs_from_dynamic()
-		tags_changed = self.pending_tags.differs_from_dynamic()
-
-		if dates_changed or tags_changed:
-			self.pending_dates.commit()
-			self.pending_tags.commit()
-			self.load_st_grid.emit()
-		self.deleteLater()
-
 	def reset_all_cmd(self):
-		# сбрасываем даты и теги сразу; сигнал один, и только если было что-то применено
-		dates_applied = self.dates_widget.reset_dates(False)
-		tags_applied = self.tags_widget.reset_tags(False)
+		dates_applied = self.dates_widget.clear_dates()
+		tags_applied = self.tags_widget.clear_tags()
 
 		if dates_applied or tags_applied:
 			self.load_st_grid.emit()
