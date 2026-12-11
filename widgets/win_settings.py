@@ -1629,7 +1629,6 @@ class WinSettings(UMainWindow):
 		self.main_settings_item.setIcon(QIcon(str(Static.COLOR_ICONS / "settings_pictogram.svg")))
 		self.main_settings_item.setData(Qt.ItemDataRole.UserRole, None)
 		self.left_menu.addItem(self.main_settings_item)
-		register(self.main_settings_item, "settings 1.svg")
 
 		for mf in Mf.items:
 			item = UListWidgetItem(self.left_menu, text=mf.mf_alias)
