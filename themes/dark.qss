@@ -319,8 +319,8 @@ USpinBox::down-button {
     border: none;
     color: #c9d1da;
     width: 17px;
-    height: 9px;
-    border-radius: 6px;
+    height: 11px;
+    border-radius: 4px;
 }
 
 USpinBox::up-button {
@@ -340,14 +340,14 @@ USpinBox::down-button:pressed {
 }
 
 USpinBox::up-arrow {
-    width: 9px;
-    height: 9px;
+    width: 7px;
+    height: 7px;
     image: url("./icons/gray/arrow_up.svg");
 }
 
 USpinBox::down-arrow {
-    width: 9px;
-    height: 9px;
+    width: 7px;
+    height: 7px;
     image: url("./icons/gray/arrow_down.svg");
 }
 
