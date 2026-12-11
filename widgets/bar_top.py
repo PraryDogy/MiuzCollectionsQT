@@ -255,6 +255,7 @@ class NoConnectionWin(UMainWindow):
 	def on_item_click(self, item: UListWidgetItem):
 		mf = item.mf
 		self.open_smb_win.emit(mf)
+		self.deleteLater()
 
 	def open_smb_click(self):
 		item = self.list_widget.currentItem()
