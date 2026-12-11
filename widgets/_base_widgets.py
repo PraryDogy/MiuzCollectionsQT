@@ -1478,7 +1478,8 @@ class MfPathWidget(LightHoverGroupBox):
 
 		self.title_wid = TitleWidget(
 			title="",
-			sep=False
+			title_svg=Static.COLOR_ICONS / "connection_red.svg",
+			sep=True
 		)
 		self.main_lay.addWidget(self.title_wid)
 
@@ -1545,10 +1546,12 @@ class MfPathWidget(LightHoverGroupBox):
 			self.title_wid.set_text(Lng.connect)
 			self.mf_path_wid.setText(self.draft_mf_path)
 			self.descr_wid.setText(Lng.catalog_was_found)
+			self.title_wid.svg_widget.load(str(Static.COLOR_ICONS / "connection_green.svg"))
 			self.setToolTip(self.draft_mf_path)
 			self._set_accent_state("ok")
 		else:
 			self.title_wid.set_text(Lng.no_connection)
+			self.title_wid.svg_widget.load(str(Static.COLOR_ICONS / "connection_red.svg"))
 			self.descr_wid.setText(Lng.catalog_was_moved)
 			self.setToolTip(self.mf.mf_path)
 			self._set_accent_state("warn")
