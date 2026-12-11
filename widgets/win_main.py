@@ -441,10 +441,12 @@ class WinMain(UMainWindow):
 		except RuntimeError:
 			return False
 
-	def open_win_smb(self, mf: Mf):
+	def open_win_smb(self, mf: Mf, dialog: bool = False):
 		if self._is_alive(self.win_smb) and self.win_smb.isVisible():
 			self.win_smb.activateWindow()
 			self.win_smb.raise_()
+			if dialog:
+				self.win_smb.path_widget.dialog_dir()
 			return
 
 		self.win_smb = WinSmb(mf)
@@ -452,6 +454,9 @@ class WinMain(UMainWindow):
 		self.win_smb.restart_scaner.connect(self.restart_scaner_task)
 		self.win_smb.center_to_parent(self)
 		self.win_smb.show()
+
+		if dialog:
+			self.win_smb.path_widget.dialog_dir()
 
 	def on_mf_clicked(self, mf: Mf):
 		Mf.current_mf = mf
@@ -966,11 +971,18 @@ class WinMain(UMainWindow):
 			mf.old_mf_path = None
 			Mf.write_json_data()
 			self.on_mf_clicked(mf)
-			self.open_win_smb(mf)
+			self.open_win_smb(mf, dialog=True)
+
+		def close_clicked():
+			mf.mf_path = mf.old_mf_path
+			mf.old_mf_path = None
+			Mf.write_json_data()
+			self.on_mf_clicked(mf)
 
 		self.confirm = SuperWarnWin(Lng.catalog_mismatch_text)
 		self.confirm.change_path_clicked.connect(revert_to_old_catalog)
 		self.confirm.catalog_correct_clicked.connect(confirm_other_catalog)
+		self.confirm.close_clicked.connect(close_clicked)
 		self.confirm.center_to_parent(self)
 		self.confirm.show()
 

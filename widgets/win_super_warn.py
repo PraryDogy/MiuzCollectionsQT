@@ -11,6 +11,7 @@ from ._base_widgets import (ActiveButton, TransparentLabel, UMainWindow,
 class SuperWarnWin(UMainWindow):
 	change_path_clicked = pyqtSignal()
 	catalog_correct_clicked = pyqtSignal()
+	close_clicked = pyqtSignal()
 
 	def __init__(self, text: str):
 		super().__init__()
@@ -42,7 +43,7 @@ class SuperWarnWin(UMainWindow):
 		self.catalog_corrent_btn.clicked.connect(self.catalog_correct_cmd)
 		self.central_layout.addWidget(self.catalog_corrent_btn)
 
-		self.setFixedWidth(280)
+		self.setFixedWidth(270)
 		self.set_fixed_height_wraps()
 
 	def change_path_cmd(self):
@@ -53,18 +54,12 @@ class SuperWarnWin(UMainWindow):
 		self.catalog_correct_clicked.emit()
 		self.deleteLater()
 
+	def closeEvent(self, event):
+		self.close_clicked.emit()
+		return super().closeEvent(event)
+
 	def keyPressEvent(self, a0):
 		if a0.key() == Qt.Key.Key_Escape:
-			self.change_path_clicked.emit()
+			self.close_clicked.emit()
 			self.deleteLater()
 		return super().keyPressEvent(a0)
-
-
-
-# self.confirm = ConfirmWin(Lng.catalog_mismatch_text, "blue", "red")
-# self.confirm.confirm_btn.setText(Lng.change_path)
-# self.confirm.cancel_btn.setText(Lng.catalog_path_is_correct)
-# self.confirm.ok_clicked.connect(revert_to_old_catalog)
-# self.confirm.cancel_clicked.connect(confirm_other_catalog)
-# self.confirm.center_to_parent(self)
-# self.confirm.show()
