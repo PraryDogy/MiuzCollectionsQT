@@ -30,30 +30,33 @@ _QSS_URL_RE = re.compile(r"url\(\s*['\"]?(?:\./)?icons/gray/([^'\")\s]+)['\"]?\s
 
 _current_color = "#c9d1da"
 _warned: set[str] = set()
-_items: list[tuple[weakref.ref, str]] = []
+_items: dict[int, tuple[weakref.ref, str]] = {}
 
 
 def register(widget, name: str):
-	"""Запоминает виджет и имя исходной серой иконки. Возвращает виджет."""
-	_items.append((weakref.ref(widget), name))
+	"""Запоминает виджет и имя серой иконки, которую он показывает. Возвращает виджет."""
+	_items[id(widget)] = (weakref.ref(widget), name)
 	return widget
+
+
+def unregister(widget):
+	"""Виджет показывает цветную иконку, и refresh() его не трогает."""
+	_items.pop(id(widget), None)
 
 
 def refresh():
 	"""Обновляет зарегистрированные иконки под текущий цвет и удаляет мёртвые записи."""
-	alive = []
-	for ref, name in _items:
+	for key, (ref, name) in list(_items.items()):
 		w = ref()
 		if w is None or sip.isdeleted(w):
+			del _items[key]
 			continue
-		alive.append((ref, name))
 		if isinstance(w, QSvgWidget):
 			w.load(gray(name))
 		elif isinstance(w, QAbstractButton):
 			w.setIcon(QIcon(gray(name)))
 		elif isinstance(w, QListWidgetItem):
 			w.setIcon(QIcon(gray(name)))
-	_items[:] = alive
 
 
 def set_current_color(color: str) -> None:

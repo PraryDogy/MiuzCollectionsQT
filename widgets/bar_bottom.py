@@ -5,7 +5,7 @@ from PyQt6.QtSvgWidgets import QSvgWidget
 from PyQt6.QtWidgets import QHBoxLayout, QVBoxLayout, QSizePolicy
 
 from cfg import Dynamic, JsonData, Static
-from system.icon_cache import gray, register
+from system.icon_cache import gray, register, unregister
 from system.image_reader import ImageReader
 from system.lang import Lng
 from system.scaner import ScanProgress
@@ -337,21 +337,16 @@ class BarBottom(TransparentWidget):
 		progress_layout.setContentsMargins(0, 0, 0, 0)
 		progress_layout.setSpacing(0)
 
-		self.progress_svg = QSvgWidget(str(gray("arrow_terminal.svg")))
+		self.progress_svg = QSvgWidget()
 		self.progress_svg.setFixedSize(12, 12)
+		self._show_arrow()
 		progress_layout.addWidget(self.progress_svg)
 		progress_layout.addSpacing(5)
 
 		self.progress_widget = ProgressWidget()
-		self.progress_widget.set_arrow_terminal.connect(
-			lambda: self.progress_svg.load(str(gray("arrow_terminal.svg")))
-		)
-		self.progress_widget.set_warning.connect(
-			lambda: self.progress_svg.load(str(Static.COLOR_ICONS / "yellow_warning.svg"))
-		)
-		self.progress_widget.set_green_checkmark.connect(
-			lambda: self.progress_svg.load(str(Static.COLOR_ICONS / "green_checkmark.svg"))
-		)
+		self.progress_widget.set_arrow_terminal.connect(self._show_arrow)
+		self.progress_widget.set_warning.connect(lambda: self._show_color_icon("yellow_warning.svg"))
+		self.progress_widget.set_green_checkmark.connect(lambda: self._show_color_icon("green_checkmark.svg"))
 		progress_layout.addWidget(self.progress_widget)
 
 		self.h_layout.addWidget(self.progress_block, stretch=1)
@@ -397,3 +392,13 @@ class BarBottom(TransparentWidget):
 			self.chosen_label.setText(f"{Lng.selected}: {selected}")
 
 		# self.progress_widget.run_demo()
+
+	def _show_arrow(self):
+		"""Серая стрелка: перекрашивается при смене темы."""
+		register(self.progress_svg, "arrow_terminal.svg")
+		self.progress_svg.load(gray("arrow_terminal.svg"))
+
+	def _show_color_icon(self, name: str):
+		"""Цветная иконка из COLOR_ICONS: тема её не меняет, поэтому снимаем регистрацию."""
+		unregister(self.progress_svg)
+		self.progress_svg.load(str(Static.COLOR_ICONS / name))
