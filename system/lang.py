@@ -968,3 +968,7 @@ class Lng(metaclass=LngMeta):
 		"Да",
 		"Yes"
 	)
+	connected = (
+		"Подключено",
+		"Connected"
+	)

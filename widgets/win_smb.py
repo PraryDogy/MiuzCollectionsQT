@@ -82,7 +82,6 @@ class WinSmb(UMainWindow):
 
 		# set_path не испускает changed и сам вызывает update_ui() -> зелёный статус
 		self.path_widget.set_path(check)
-		self.path_description.setText(f"{Lng.location}: {check}")
 		return True
 
 	def _on_user_busy(self, busy: bool):

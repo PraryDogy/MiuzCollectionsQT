@@ -1543,7 +1543,7 @@ class MfPathWidget(LightHoverGroupBox):
 
 	def update_ui(self):
 		if self._path_exists():
-			self.title_wid.set_text(Lng.connect)
+			self.title_wid.set_text(Lng.connected)
 			self.mf_path_wid.setText(self.draft_mf_path)
 			self.descr_wid.setText(Lng.catalog_was_found)
 			self.title_wid.svg_widget.load(str(Static.COLOR_ICONS / "connection_green.svg"))
