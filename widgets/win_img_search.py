@@ -35,8 +35,6 @@ class ProgressWin(UMainWindow):
 		self.setWindowTitle(Lng.image_search)
 		self.show_titlebar_sep()
 
-		self.stop_icon = QIcon(str(gray("square.svg")))
-
 		self.text_container = TransparentWidget()
 		self.central_layout.addWidget(self.text_container)
 		self.h_lay = QHBoxLayout(self.text_container)
