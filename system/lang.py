@@ -847,9 +847,9 @@ class Lng(metaclass=LngMeta):
 		"Catalog \"{mf_alias}\" removed.",  # en
 	)
 	data_storage_title = (
-		"Дисковое пространство",
-		"Disk Space"
-	)
+			"Данные и память",
+			"Data and Storage"
+		)
 	data_storage_descr = (
 		"Размер каталогов с индексированными изображениями.",
 		"Size of directories containing indexed images."
