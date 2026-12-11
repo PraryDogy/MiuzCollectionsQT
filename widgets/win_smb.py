@@ -81,7 +81,7 @@ class WinSmb(UMainWindow):
 		self._timer.start(self.CHECK_MS)
 
 		self.adjustSize()
-		self.setFixedWidth(390)
+		self.setFixedWidth(430)
 		self.set_fixed_height_wraps()
 
 	def _apply_path_state(self, path: str | None = None) -> bool:
