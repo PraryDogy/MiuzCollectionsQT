@@ -5,7 +5,7 @@ from PyQt6.QtSvgWidgets import QSvgWidget
 from PyQt6.QtWidgets import QHBoxLayout, QVBoxLayout, QSizePolicy
 
 from cfg import Dynamic, JsonData, Static
-from system.icon_cache import gray
+from system.icon_cache import gray, register
 from system.image_reader import ImageReader
 from system.lang import Lng
 from system.scaner import ScanProgress
@@ -34,9 +34,11 @@ class PathItem(TransparentWidget):
 		item_layout.setContentsMargins(0, 0, 0, 0)
 		item_layout.setSpacing(5)
 
-		self.img_wid = QSvgWidget(str(Static.COLOR_ICONS / "folder_pictogram.svg"))
+		self.img_wid = QSvgWidget(gray("folder.svg"))
 		self.img_wid.setFixedSize(12, 12)
 		item_layout.addWidget(self.img_wid)
+
+		register(self.img_wid, "folder.svg")
 
 		self.text_wid = TransparentLabel(text=name)
 		self.text_wid.set_style("gray", "small", "regular")
@@ -99,13 +101,13 @@ class PathBar(TransparentWidget):
 			path_items[x] = path_item
 			self.h_layout.addWidget(path_item)
 
-		path_items[1].img_wid.load(
-			str(Static.COLOR_ICONS / "home_pictogram.svg")
-		)
+		path_items[1].img_wid.load(gray("home.svg"))
+		register(path_items[1].img_wid, "home.svg")
 
 		last_item = path_items.get(len(root))
 		if dir.endswith(ImageReader.ext_all):
-			last_item.img_wid.load(str(Static.COLOR_ICONS / "image_pictogram.svg"))
+			last_item.img_wid.load(gray("image.svg"))
+			register(last_item.img_wid, "image.svg")
 
 		text_ = last_item.text_wid.text()
 		if len(text_) > last_item_limit:
