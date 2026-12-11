@@ -763,8 +763,8 @@ class Lng(metaclass=LngMeta):
 		"The image catalog was moved, renamed, or the drive containing it was disconnected."
 	)
 	catalog_was_found = (
-		"Найден каталог с изображениями. Убедитесь, что путь к каталогу указан правильно.",
-		"An image catalog was found. Make sure the path to the catalog is correct."
+		"Найден каталог с изображениями. Убедитесь, что путь к каталогу указан правильно, или укажите другой путь к каталогу.",
+		"An image catalog was found. Make sure the catalog path is correct, or specify a different catalog path."
 	)
 	make_sure_path = (
 		"Убедитесь, что вы указали тот же каталог. Если каталог указан неправильно, все кэшированные изображения будут удалены и добавлены новые из другого каталога.",
