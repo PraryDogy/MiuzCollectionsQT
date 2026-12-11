@@ -938,8 +938,12 @@ class WinMain(UMainWindow):
 			self.open_win_smb(mf)
 
 		self.confirm = ConfirmWin(Lng.catalog_mismatch_text, "blue", "red")
-		self.confirm.ok_clicked.connect(confirm_other_catalog)
-		self.confirm.cancel_clicked.connect(revert_to_old_catalog)
+
+		self.confirm.confirm_btn.setText(Lng.change_path)
+		self.confirm.cancel_btn.setText(Lng.catalog_path_is_correct)
+
+		self.confirm.ok_clicked.connect(revert_to_old_catalog)
+		self.confirm.cancel_clicked.connect(confirm_other_catalog)
 		self.confirm.center_to_parent(self)
 		self.confirm.show()
 

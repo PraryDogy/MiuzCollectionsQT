@@ -780,8 +780,8 @@ class Lng(metaclass=LngMeta):
 	)
 
 	catalog_mismatch_text = (
-		"Вы уверены, что правильно указали каталог? Все кэшированные изображения будут удалены и созданы заново. Это может занять время.",
-		"Are you sure you specified the correct folder? All cached images will be deleted and recreated. This may take a while.",
+		"Вы уверены, что правильно указали каталог? Все изображения в каталоге будут удалены и заново проиндексированы. Это может занять время.",
+		"Are you sure you specified the correct catalog? All images in the catalog will be deleted and re-indexed. This may take some time."
 	)
 	partial_reset_title = ("Частичный сброс", "Partial reset")
 	rescan_folder_description = (
@@ -971,4 +971,12 @@ class Lng(metaclass=LngMeta):
 	connected = (
 		"Подключено",
 		"Connected"
+	)
+	catalog_path_is_correct = (
+		"Каталог указан правильно",
+		"The catalog path is correct"
+	)
+	change_path = (
+		"Изменить путь к каталогу",
+		"Change catalog path"
 	)
