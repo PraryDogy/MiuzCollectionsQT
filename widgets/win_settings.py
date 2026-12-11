@@ -1599,10 +1599,10 @@ class WinSettings(UMainWindow):
 		btn_lay.addStretch()
 
 		self.new_catalog_btn = UPushButton(Lng.new_catalog)
-		self.new_catalog_btn.setIcon(QIcon(gray("crest.svg")))
+		self.new_catalog_btn.setIcon(QIcon(gray("add.svg")))
 		self.new_catalog_btn.clicked.connect(self.open_new_catalog_win)
 		btn_lay.addWidget(self.new_catalog_btn)
-		register(self.new_catalog_btn, "crest.svg")
+		register(self.new_catalog_btn, "add.svg")
 
 		self.close_btn = ActiveButton(Lng.close)
 		self.close_btn.clicked.connect(self.deleteLater)

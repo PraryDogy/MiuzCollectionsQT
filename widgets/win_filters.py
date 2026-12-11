@@ -524,8 +524,8 @@ class WinFilters(UMainWindow):
 
 		self.new_tag_button = UPushButton(Lng.new_tag)
 		self.new_tag_button.clicked.connect(lambda: self.tags_widget.user_tags.show_text_win())
-		self.new_tag_button.setIcon(QIcon(gray("crest.svg")))
-		self.new_tag_button.setIconSize(QSize(10, 10))
+		self.new_tag_button.setIcon(QIcon(gray("add.svg")))
+		# self.new_tag_button.setIconSize(QSize(10, 10))
 		self.buttons_layout.addWidget(self.new_tag_button)
 
 		self.buttons_layout.addStretch(1)

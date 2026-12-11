@@ -304,8 +304,7 @@ class ServersWin(UMainWindow):
 		self.central_layout.addLayout(btn_layout)
 
 		self.add_btn = UPushButton(Lng.add)
-		self.add_btn.setIcon(QIcon(str(gray("crest.svg"))))
-		self.add_btn.setIconSize(QSize(10, 10))
+		self.add_btn.setIcon(QIcon(str(gray("add.svg"))))
 		self.add_btn.clicked.connect(self.show_login_win)
 		btn_layout.addWidget(self.add_btn)
 
