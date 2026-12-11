@@ -111,6 +111,7 @@ class ThumbModWidget(TransparentLabel):
 	def _root_folder_name(self) -> str:
 		root = os.path.dirname(self.data_item.rel_path)
 		if len(root) == 1:
+			return Lng.all_images
 			return Mf.current_mf.mf_alias
 		return root.split(os.sep)[1]
 
