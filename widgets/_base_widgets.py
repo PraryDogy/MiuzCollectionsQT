@@ -1517,7 +1517,7 @@ class MfPathWidget(LightHoverGroupBox):
 		bottom_text_lay.setSpacing(0)
 
 		self.path_label = TransparentLabel(Lng.press_choose_catalog)
-		self.path_label.set_style("regular", "regular", "bold")
+		self.path_label.set_style("regular", "regular", "regular")
 		self.path_label.set_elide(True)
 		bottom_text_lay.addWidget(self.path_label)
 

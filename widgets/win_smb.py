@@ -24,16 +24,26 @@ class WinSmb(UMainWindow):
 		self.mf = mf
 		self._user_control = False  # пользователь выбрал путь (обзор или drop)
 		self._dialog_open = False   # диалог обзора открыт прямо сейчас
-		self._closing = False
-		self._closing = False    # закрытие запланировано
-		self._finished = False   # _finish уже выполнен
+		self._closing = False       # закрытие запланировано
+		self._finished = False      # _finish уже выполнен
 
 		self.set_close_only()
 		self.set_always_on_top()
 		self.setWindowTitle(Lng.attention)
 
+		content_box = DarkGroupBox()
+		content_lay = QVBoxLayout(content_box)
+		content_lay.setContentsMargins(5, 5, 5, 5)
+		content_lay.setSpacing(7)
+		self.central_layout.addWidget(content_box)
+
+		self.title_widget = TransparentLabel(mf.mf_alias)
+		self.title_widget.set_style("regular", "big", "bold")
+		self.title_widget.setContentsMargins(5, 0, 5, 0)
+		content_lay.addWidget(self.title_widget)
+
 		self.path_widget = MfPathWidget(mf)
-		self.central_layout.addWidget(self.path_widget)
+		content_lay.addWidget(self.path_widget)
 
 		btns_wid = TransparentWidget()
 		self.central_layout.addWidget(btns_wid)
