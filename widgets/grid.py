@@ -489,16 +489,23 @@ class GridControlsWidget(TransparentWidget):
 
 
 class GridTag(TagWidget):
-	def __init__(self, text, l_svg):
-		super().__init__(text, l_svg, gray("cancel_solid.svg"))
+	RIGHT_ICON = "cancel_solid.svg"
+
+	def __init__(self, text: str, l_icon: str):
+		# l_icon: имя серой иконки из GRAY_ICONS, например "calendar.svg"
+		super().__init__(text, gray(l_icon), gray(self.RIGHT_ICON))
 		self.set_qss_style(self.qss_green)
 		self.right_svg_widget.setFixedSize(12, 12)
 		self.right_svg_lay.setContentsMargins(0, 1, 0, 0)
 
+		# перекраска при смене темы: обе иконки серые, значит обе регистрируем
+		register(self.left_svg_widget, l_icon)
+		register(self.right_svg_widget, self.RIGHT_ICON)
+
 
 class GridDatesTag(GridTag):
 	def __init__(self):
-		super().__init__(DatesWidget.readable_date, gray("calendar.svg"))
+		super().__init__(DatesWidget.readable_date, "calendar.svg")
 		self.right_svg_clicked.connect(self.reset_dates)
 		self.text_widget.setMaximumWidth(250)
 
@@ -508,8 +515,8 @@ class GridDatesTag(GridTag):
 
 
 class GridWordTag(GridTag):
-	def __init__(self, text):
-		super().__init__(text, gray("tags.svg"))
+	def __init__(self, text: str):
+		super().__init__(text, "tags.svg")
 		self.right_svg_clicked.connect(self.remove_word_tag)
 
 	def remove_word_tag(self, *args):
@@ -518,16 +525,16 @@ class GridWordTag(GridTag):
 
 class GridFavTag(GridTag):
 	def __init__(self):
-		super().__init__(Lng.favorites, gray("star.svg"))
+		super().__init__(Lng.favorites, "star.svg")
 		self.right_svg_clicked.connect(self.disable_fav_tag)
 
-	def disable_fav_tag(self):
+	def disable_fav_tag(self, *args):
 		Dynamic.favs_tag_enabled = False
 
 
 class GridNoSubfoldersTag(GridTag):
 	def __init__(self):
-		super().__init__(Lng.without_subfolders, gray("folder.svg"))
+		super().__init__(Lng.without_subfolders, "folder.svg")
 		self.right_svg_clicked.connect(self.disable_subfolders_tag)
 
 	def disable_subfolders_tag(self, *args):
@@ -536,13 +543,12 @@ class GridNoSubfoldersTag(GridTag):
 
 class GridTextSearchTag(GridTag):
 	def __init__(self):
-		super().__init__(", ".join(Dynamic.search_words_list), gray("text_edit.svg"))
+		super().__init__(", ".join(Dynamic.search_words_list), "text_edit.svg")
 
 
 class GridImgSearchTag(GridTag):
 	def __init__(self):
-		super().__init__(Lng.image_search, gray("camera.svg"))
-
+		super().__init__(Lng.image_search, "camera.svg")
 
 
 class TagsWidget(TransparentWidget):
@@ -619,6 +625,7 @@ class TagsWidget(TransparentWidget):
 			tag.set_qss_style(tag.qss_red)
 			tag.clicked.connect(self.reset_all_filters.emit)
 			self.flow_layout.addWidget(tag)
+			register(tag.left_svg_widget, "restore.svg")
 
 	def refresh(self):
 		while self.flow_layout.count():
