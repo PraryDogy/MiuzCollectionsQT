@@ -373,7 +373,7 @@ class SizesWin(UMainWindow):
 		title = TitleWidget(
 			title=Lng.data_storage_title,
 			descr=Lng.data_storage_descr,
-			title_svg=Static.COLOR_ICONS / "hdd.svg",
+			title_svg=Static.COLOR_ICONS / "storage.svg",
 			sep=True
 		)
 		title.set_margins(5, 0, 5, 0)
@@ -542,7 +542,7 @@ class CatalogOrderWin(UMainWindow):
 		title = TitleWidget(
 			title=Lng.sort,
 			descr=Lng.catalog_sort_descr,
-			title_svg=Static.COLOR_ICONS / "sort_folder.svg",
+			title_svg=Static.COLOR_ICONS / "sort.svg",
 			sep=True
 		)
 		title.set_margins(5, 0, 5, 0)
@@ -638,25 +638,25 @@ class NonRebootableSettings(LightGroupBox):
 		main_layout.setContentsMargins(8, 5, 8, 5)
 		main_layout.setSpacing(5)
 
-		self.storage_row = RowArrowWidget(Lng.data_storage_title, Static.COLOR_ICONS / "hdd.svg")
+		self.storage_row = RowArrowWidget(Lng.data_storage_title, Static.COLOR_ICONS / "storage.svg")
 		self.storage_row.clicked.connect(self.show_sizes_win)
 		main_layout.addWidget(self.storage_row)
 
 		main_layout.addWidget(USep())
 
-		self.order_row = RowArrowWidget(Lng.catalog_sort, Static.COLOR_ICONS / "sort_folder.svg")
+		self.order_row = RowArrowWidget(Lng.catalog_sort, Static.COLOR_ICONS / "sort.svg")
 		self.order_row.clicked.connect(self.show_order_win)
 		main_layout.addWidget(self.order_row)
 
 		main_layout.addWidget(USep())
 
-		self.finder_row = RowArrowWidget(Lng.show_system_files, Static.COLOR_ICONS / "finder.svg")
+		self.finder_row = RowArrowWidget(Lng.show_system_files, Static.COLOR_ICONS / "reveal.svg")
 		self.finder_row.clicked.connect(show_files_cmd)
 		main_layout.addWidget(self.finder_row)
 
 		main_layout.addWidget(USep())
 
-		self.erase_row = RowArrowWidget(Lng.erase_data, Static.COLOR_ICONS / "red_trash.svg")
+		self.erase_row = RowArrowWidget(Lng.erase_data, Static.COLOR_ICONS / "trash.svg")
 		self.erase_row.clicked.connect(self.erase_all_data)
 		main_layout.addWidget(self.erase_row)
 
@@ -762,12 +762,11 @@ class ThemesWidget(LightGroupBox):
 
         self.title_wid = RowArrowWidget(
             Lng.theme,
-            gray("day_night.svg"),
+            Static.COLOR_ICONS / "theme.svg",
             arrow=False,
             hoverable=False,
             margins=(5, 5, 5, 5),
         )
-        register(self.title_wid.left_icon, "day_night.svg")
         main_lay.addWidget(self.title_wid)
 
         main_lay.addWidget(USep())
@@ -1016,7 +1015,7 @@ class MfRemoveWidget(ArrowActionWidget):
 		super().__init__(
 			Lng.remove_folder,
 			Lng.catalog_delete_warning,
-			Static.COLOR_ICONS / "red_trash.svg",
+			Static.COLOR_ICONS / "trash.svg",
 		)
 
 
@@ -1227,7 +1226,7 @@ class ExportMf(ArrowActionWidget):
 		super().__init__(
 			title=Lng.export_catalog,
 			description=Lng.export_descr,
-			icon=Static.COLOR_ICONS / "diskette.svg"
+			icon=Static.COLOR_ICONS / "save.svg"
 		)
 		self.mf = mf
 		self.progress_win = None
