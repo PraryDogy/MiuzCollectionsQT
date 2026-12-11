@@ -32,34 +32,8 @@ class WinSmb(UMainWindow):
 		self.set_always_on_top()
 		self.setWindowTitle(Lng.attention)
 
-		main_wrapper = DarkGroupBox()
-		self.central_layout.addWidget(main_wrapper)
-		wrapper_lay = QVBoxLayout(main_wrapper)
-		wrapper_lay.setContentsMargins(5, 5, 5, 5)
-		wrapper_lay.setSpacing(0)
-
-		self.title_widget = TitleWidget(
-			title=Lng.no_connection,
-			sep=False,
-			title_svg=Static.COLOR_ICONS / "stop 2.svg"
-		)
-		self.title_widget.set_margins(5, 0, 5, 0)
-		wrapper_lay.addWidget(self.title_widget)
-
-		wrapper_lay.addSpacing(5)
-
-		name = TransparentLabel(f"{Lng.catalog} : {mf.mf_alias}")
-		name.setContentsMargins(5, 0, 5, 0)
-		# wrapper_lay.addWidget(name)
-
-		self.path_description = TransparentLabel(f"{Lng.location}: {mf.mf_path}")
-		self.path_description.setContentsMargins(5, 0, 5, 0)
-		self.path_description.set_elide(True)
-
-		wrapper_lay.addSpacing(10)
-
 		self.path_widget = MfPathWidget(mf)
-		wrapper_lay.addWidget(self.path_widget)
+		self.central_layout.addWidget(self.path_widget)
 
 		btns_wid = TransparentWidget()
 		self.central_layout.addWidget(btns_wid)
@@ -97,7 +71,7 @@ class WinSmb(UMainWindow):
 		self._timer.start(self.CHECK_MS)
 
 		self.adjustSize()
-		self.setFixedWidth(450)
+		self.setFixedWidth(390)
 		self.set_fixed_height_wraps()
 
 	def _apply_path_state(self, path: str | None = None) -> bool:

@@ -1455,72 +1455,59 @@ class PathFoundOverlay(TransparentFrame):
 
 
 
-class _MfPathWidget(LightHoverGroupBox):
-	"""Карточка с заголовком, описанием и стрелкой. Испускает clicked по клику в любом месте карточки."""
-	clicked = pyqtSignal()
+class MfPathWidget(LightHoverGroupBox):
+	changed = pyqtSignal()
+	user_busy = pyqtSignal(bool)
 
-	def __init__(self):
+	ACCENT_WIDTH = 8
+
+	def __init__(self, mf: Mf):
 		super().__init__()
 		self.setCursor(Qt.CursorShape.PointingHandCursor)
 		self.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Maximum)
+		self.setAcceptDrops(True)
 
-		self.main_lay = QHBoxLayout(self)
+		self.mf = mf
+		self.draft_mf_path = mf.mf_path
+
+		self.found_overlay = PathFoundOverlay(self)
+
+		self.main_lay = QVBoxLayout(self)
 		self.main_lay.setContentsMargins(10, 10, 10, 10)
-		self.main_lay.setSpacing(10)
+		self.main_lay.setSpacing(8)
+
+		self.title_wid = TitleWidget(
+			title="",
+			sep=False
+		)
+		self.main_lay.addWidget(self.title_wid)
+
+		body = TransparentWidget()
+		body_lay = QHBoxLayout(body)
+		body_lay.setContentsMargins(0, 0, 0, 0)
+		body_lay.setSpacing(10)
+		self.main_lay.addWidget(body)
+
+		self.accent = TransparentFrame()
+		self.accent.setObjectName("StatusAccent")
+		self.accent.setFixedWidth(self.ACCENT_WIDTH)
+		self.accent.setProperty("state", "warn")
+		body_lay.addWidget(self.accent)
 
 		content = TransparentWidget()
 		self.text_lay = QVBoxLayout(content)
 		self.text_lay.setContentsMargins(0, 0, 0, 0)
 		self.text_lay.setSpacing(0)
 
-		self.start_btn = QSvgWidget(str(gray("arrow_right.svg")))
-		self.start_btn.setFixedSize(15, 15)
-
-		self.main_lay.addWidget(content, 1)
-		self.main_lay.addWidget(self.start_btn, 0, Qt.AlignmentFlag.AlignVCenter)
-
-	def mouseReleaseEvent(self, event):
-		if event.button() == Qt.MouseButton.LeftButton and self.rect().contains(event.pos()):
-			self.clicked.emit()
-		super().mouseReleaseEvent(event)
-
-
-
-
-class MfPathWidget(_MfPathWidget):
-	changed = pyqtSignal()
-	user_busy = pyqtSignal(bool)
-
-	ACCENT_WIDTH = 8
-
-	def __init__(self, mf: Mf = None):
-		super().__init__()
-		self.setAcceptDrops(True)
-		self.mf = mf
-		self.draft_mf_path = mf.mf_path if mf else None
-		self.found_overlay = PathFoundOverlay(self)
-
-		self.accent = TransparentFrame()
-		self.accent.setObjectName("StatusAccent")
-		self.accent.setFixedWidth(self.ACCENT_WIDTH)
-		self.accent.setProperty("state", "warn")
-		self.main_lay.insertWidget(0, self.accent)
-
-		self.text_lay.setSpacing(0)
-
-		self.mf_alias_wid = TransparentLabel(mf.mf_alias)
-		self.mf_alias_wid.set_style("regular", "big", "bold")
-		self.text_lay.addWidget(self.mf_alias_wid)
-
-		self.mf_path_wid = TransparentLabel(mf.mf_path * 3)
+		self.mf_path_wid = TransparentLabel(mf.mf_path)
 		self.mf_path_wid.set_elide(True)
 		self.mf_path_wid.set_style("regular", "regular", "regular", True)
 		self.text_lay.addWidget(self.mf_path_wid)
 
 		self.text_lay.addSpacing(5)
 
-		descr = WrapLabel(self, Lng.catalog_was_moved)
-		self.text_lay.addWidget(descr)
+		self.descr_wid = WrapLabel(self, Lng.catalog_was_moved)
+		self.text_lay.addWidget(self.descr_wid)
 
 		bottom_text_wrapper = TransparentWidget()
 		self.text_lay.addWidget(bottom_text_wrapper)
@@ -1533,6 +1520,13 @@ class MfPathWidget(_MfPathWidget):
 		self.path_label.set_elide(True)
 		bottom_text_lay.addWidget(self.path_label)
 
+		self.start_btn = QSvgWidget(str(gray("arrow_right.svg")))
+		self.start_btn.setFixedSize(15, 15)
+
+		body_lay.addWidget(content, 1)
+		body_lay.addWidget(self.start_btn, 0, Qt.AlignmentFlag.AlignVCenter)
+
+		self.title_wid.raise_()
 		self.update_ui()
 
 	def _set_accent_state(self, state: str):
@@ -1543,20 +1537,19 @@ class MfPathWidget(_MfPathWidget):
 		self.accent.style().polish(self.accent)
 		self.accent.update()
 
-	def mouseReleaseEvent(self, event):
-		if event.button() == Qt.MouseButton.LeftButton and self.rect().contains(event.pos()):
-			self.dialog_dir()
-		super().mouseReleaseEvent(event)
-
 	def _path_exists(self) -> bool:
 		return bool(self.draft_mf_path) and RootProbe.is_available(self.draft_mf_path)
 
 	def update_ui(self):
 		if self._path_exists():
+			self.title_wid.set_text(Lng.connect)
 			self.mf_path_wid.setText(self.draft_mf_path)
+			self.descr_wid.setText(Lng.catalog_was_found)
 			self.setToolTip(self.draft_mf_path)
 			self._set_accent_state("ok")
 		else:
+			self.title_wid.set_text(Lng.no_connection)
+			self.descr_wid.setText(Lng.catalog_was_moved)
 			self.setToolTip(self.mf.mf_path)
 			self._set_accent_state("warn")
 
@@ -1588,12 +1581,22 @@ class MfPathWidget(_MfPathWidget):
 			directory = self.draft_mf_path
 		self.user_busy.emit(True)
 		try:
-			self.dialog = QFileDialog(directory=directory)
-			url = self.dialog.getExistingDirectory()
+			dialog = QFileDialog(directory=directory)
+			url = dialog.getExistingDirectory()
 		finally:
 			self.user_busy.emit(False)
 		if url and os.path.isdir(url):
 			self.update_path(url)
+
+	def mouseReleaseEvent(self, event):
+		if event.button() == Qt.MouseButton.LeftButton and self.rect().contains(event.pos()):
+			self.dialog_dir()
+		super().mouseReleaseEvent(event)
+
+	def dragEnterEvent(self, a0):
+		if a0.mimeData().hasUrls():
+			a0.accept()
+		return super().dragEnterEvent(a0)
 
 	def dropEvent(self, a0):
 		if a0.mimeData().hasUrls():
@@ -1601,11 +1604,6 @@ class MfPathWidget(_MfPathWidget):
 			if url and os.path.isdir(url):
 				self.update_path(url)
 		return super().dropEvent(a0)
-
-	def dragEnterEvent(self, a0):
-		if a0.mimeData().hasUrls():
-			a0.accept()
-		return super().dragEnterEvent(a0)
 
 	def resizeEvent(self, a0):
 		super().resizeEvent(a0)
