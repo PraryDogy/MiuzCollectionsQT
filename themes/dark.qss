@@ -920,8 +920,16 @@ NoConnectionWin UListWidget {
     border-radius: 8px;
 }
 
+
+/* UPushButton {
+    border-radius: 14px;
+    padding-left: 10px;
+    padding-right: 10px;
+}
+
 AllertWin UPushButton,
 ReplaceWin UPushButton,
-UploadWin UPushButton {
+UploadWin UPushButton, {
     border-radius: 14px;
 }
+ */

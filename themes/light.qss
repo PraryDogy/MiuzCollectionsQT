@@ -1031,9 +1031,9 @@ NoConnectionWin UListWidget {
     border-radius: 8px;
 }
 
-
+/* 
 AllertWin UPushButton,
 ReplaceWin UPushButton,
 UploadWin UPushButton {
     border-radius: 14px;
-}
+} */
