@@ -643,7 +643,7 @@ QScrollBar:horizontal {
 QScrollBar::handle:vertical {
     background: #3a4d61;
     min-height: 30px;
-    border-radius: 6px;
+    border-radius: 4px;
 }
 
 QScrollBar::handle:vertical:hover {
@@ -657,7 +657,7 @@ QScrollBar::handle:vertical:pressed {
 QScrollBar::handle:horizontal {
     background: #3a4d61;
     min-width: 30px;
-    border-radius: 6px;
+    border-radius: 4px;
 }
 
 QScrollBar::handle:horizontal:hover {
