@@ -206,11 +206,11 @@ UMainWinOverlay {
 UPushButton {
     background: #1d2834;
     border: 1px solid #2b3947;
-    border-radius: 11px;
+    border-radius: 13px;
     color: #c9d1da;
     font-size: 11px;
-    padding-left: 5px;
-    padding-right: 5px;
+    padding-left: 9px;
+    padding-right: 9px;
 }
 
 UPushButton:hover {
