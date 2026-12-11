@@ -1030,3 +1030,10 @@ NoConnectionWin UListWidget {
     border: 1px solid #d9e1ea;
     border-radius: 8px;
 }
+
+
+AllertWin UPushButton,
+ReplaceWin UPushButton,
+UploadWin UPushButton {
+    border-radius: 14px;
+}
