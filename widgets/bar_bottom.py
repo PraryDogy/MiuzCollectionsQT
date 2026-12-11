@@ -34,7 +34,7 @@ class PathItem(TransparentWidget):
 		item_layout.setContentsMargins(0, 0, 0, 0)
 		item_layout.setSpacing(5)
 
-		self.img_wid = QSvgWidget(str(Static.COLOR_ICONS / "base_folder.svg"))
+		self.img_wid = QSvgWidget(str(Static.COLOR_ICONS / "home_pictogram.svg"))
 		self.img_wid.setFixedSize(12, 12)
 		item_layout.addWidget(self.img_wid)
 
@@ -100,7 +100,7 @@ class PathBar(TransparentWidget):
 			self.h_layout.addWidget(path_item)
 
 		path_items[1].img_wid.load(
-			str(Static.COLOR_ICONS / "image_folder.svg")
+			str(Static.COLOR_ICONS / "folder_pictogram.svg")
 		)
 
 		last_item = path_items.get(len(root))

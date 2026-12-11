@@ -247,7 +247,7 @@ class NoConnectionWin(UMainWindow):
 			item = UListWidgetItem(parent=self.list_widget, text=mf.mf_alias)
 			item.mf = mf
 			item.setToolTip(mf.mf_path)
-			item.setIcon(QIcon(str(Static.COLOR_ICONS / "image_folder.svg")))
+			item.setIcon(QIcon(str(Static.COLOR_ICONS / "folder_pictogram.svg")))
 			self.list_widget.addItem(item)
 		self.list_widget.setCurrentRow(0)
 

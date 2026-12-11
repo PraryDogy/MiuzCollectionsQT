@@ -591,7 +591,7 @@ class CatalogOrderWin(UMainWindow):
 		for alias in aliases:
 			item = UListWidgetItem(parent=self.list_widget, text=alias)
 			item.setData(Qt.ItemDataRole.UserRole, alias)
-			item.setIcon(QIcon(str(Static.COLOR_ICONS / "image_folder.svg")))
+			item.setIcon(QIcon(str(Static.COLOR_ICONS / "folder_pictogram.svg")))
 			self.list_widget.addItem(item)
 
 		self.list_widget.setCurrentRow(0)
@@ -1636,14 +1636,14 @@ class WinSettings(UMainWindow):
 		self.left_menu.clear()
 
 		self.main_settings_item = UListWidgetItem(parent=self.left_menu, text=Lng.general)
-		self.main_settings_item.setIcon(QIcon(str(gray("settings 1.svg"))))
+		self.main_settings_item.setIcon(QIcon(str(Static.COLOR_ICONS / "settings_pictogram.svg")))
 		self.main_settings_item.setData(Qt.ItemDataRole.UserRole, None)
 		self.left_menu.addItem(self.main_settings_item)
 		register(self.main_settings_item, "settings 1.svg")
 
 		for mf in Mf.items:
 			item = UListWidgetItem(self.left_menu, text=mf.mf_alias)
-			item.setIcon(QIcon(str(Static.COLOR_ICONS / "image_folder.svg")))
+			item.setIcon(QIcon(str(Static.COLOR_ICONS / "folder_pictogram.svg")))
 			item.setData(Qt.ItemDataRole.UserRole, mf)
 			self.left_menu.addItem(item)
 
