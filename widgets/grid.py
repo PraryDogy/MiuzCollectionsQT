@@ -1567,7 +1567,7 @@ class GridStandart(Grid):
 		"""Показывает заглушку по центру вьюпорта: папка в стоп-листе или нет фото."""
 		self.grid_wid.hide()
 		if self.is_current_dir_stopped():
-			self.icon_wid.load(str(Static.COLOR_ICONS / "base_folder_stop_list.svg"))
+			self.icon_wid.load(str(Static.COLOR_ICONS / "stop_pictogram.svg"))
 			self._empty_lbl.setText(Lng.folder_in_ignore_list)
 		else:
 			self.icon_wid.load(str(gray("image_icon.svg")))
