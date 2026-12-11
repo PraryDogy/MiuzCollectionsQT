@@ -12,12 +12,12 @@ from system.icon_cache import gray
 from system.items import Mf
 from system.lang import Lng
 from system.runnable import (CatalogImporter, CatalogPreparer, ImportSession,
-                             MfRenamer, UThreadPool)
+							 MfRenamer, UThreadPool)
 
 from ._base_widgets import (AllertWin, ConfirmWin,
-                            DarkGroupBox, MfAliasWidget, MfPathWidget,
-                            PleaseWaitWin, SaveChangesWidget, TitleWidget,
-                            TransparentWidget, UMainWindow, UMenu, UPushButton)
+							DarkGroupBox, MfAliasWidget, MfPathWidget,
+							PleaseWaitWin, SaveChangesWidget, TitleWidget,
+							TransparentWidget, UMainWindow, UMenu, UPushButton)
 
 
 def restart_app():
@@ -273,6 +273,7 @@ class NewMfWin(UMainWindow):
 			self._start_progress()
 
 		self.importer = CatalogImporter(self.session, alias)
+		self.importer.sigs.progress_.connect(self._on_import_progress)
 		self.importer.sigs.finished_.connect(self._on_import_finished)
 		self.importer.sigs.error_.connect(self._on_import_error)
 		UThreadPool.start(self.importer)
