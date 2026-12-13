@@ -924,24 +924,26 @@ class Grid(UScrollVerticalArea):
 		max_col = self.get_max_columns()
 		count = len(self.url_to_wid)
 
-		# раскладку переписываем только если поменялись колонки или состав сетки
 		if max_col == self._layout_cols and count == self._layout_count:
 			self._refresh_visible()
 			QTimer.singleShot(0, self._fill_if_needed)
 			return
 
-		self.grid_wid.hide()
-		self._cols = max_col
-		self.ordered = list(self.url_to_wid.values())
-		self.cell_to_wid.clear()
-		for x, thumb in enumerate(self.ordered):
-			row, col = divmod(x, max_col)
-			self.cell_to_wid[row, col] = thumb
-			thumb.idx, thumb.row, thumb.col = x, row, col
-			self.grid_lay.addWidget(thumb, row, col)
-		self._layout_cols = max_col
-		self._layout_count = count
-		self.grid_wid.show()
+		self.grid_wid.setUpdatesEnabled(False)
+		try:
+			self._cols = max_col
+			self.ordered = list(self.url_to_wid.values())
+			self.cell_to_wid.clear()
+			for x, thumb in enumerate(self.ordered):
+				row, col = divmod(x, max_col)
+				self.cell_to_wid[row, col] = thumb
+				thumb.idx, thumb.row, thumb.col = x, row, col
+				self.grid_lay.addWidget(thumb, row, col)
+			self._layout_cols = max_col
+			self._layout_count = count
+		finally:
+			self.grid_wid.setUpdatesEnabled(True)
+
 		self._refresh_visible()
 		QTimer.singleShot(0, self._fill_if_needed)
 
@@ -1027,6 +1029,28 @@ class Grid(UScrollVerticalArea):
 		self._request_pixmaps(visible)
 		self._pixmap_pool.trim(set(visible))
 
+	def _capture_anchor(self) -> tuple[str, int] | None:
+		"""Первая видимая ячейка и её смещение от верха вьюпорта в координатах полосы прокрутки."""
+		vbar = self.verticalScrollBar()
+		scroll = vbar.value()
+		for wid in self._visible_widgets():
+			top = self.grid_wid.y() + wid.y()
+			if top + wid.height() > scroll:
+				return wid.data_item.rel_path, scroll - top
+		return None
+
+	def _restore_anchor(self, anchor):
+		if anchor is None:
+			return
+		rel_path, offset = anchor
+		wid = self.url_to_wid.get(rel_path)
+		if wid is None:
+			return
+		self.grid_lay.activate()
+		self.scroll_layout.activate()
+		top = self.grid_wid.y() + wid.y()
+		self.verticalScrollBar().setValue(top + offset)
+		
 	# --- Добавление и удаление ---
 
 	def _on_content_changed(self):
@@ -1066,15 +1090,15 @@ class Grid(UScrollVerticalArea):
 		if not items:
 			return
 
+		anchor = self._capture_anchor()
+
 		self.thumb_cls = SquareThumb if JsonData.square_thumbs else Thumb
 		self.thumb_cls.calculate_size()
 
 		self.grid_wid.setUpdatesEnabled(False)
 		try:
-			# уже существующий файл заменяем новым виджетом
 			self._detach([item.rel_path for item in items])
 
-			# новые виджеты в начало словаря, порядок остальных не меняем
 			new_widgets = {}
 			for item in items:
 				wid = self.thumb_cls(item)
@@ -1086,6 +1110,7 @@ class Grid(UScrollVerticalArea):
 
 		self._layout_count = -1
 		self.rearrange()
+		QTimer.singleShot(0, lambda: self._restore_anchor(anchor))
 		self._kick_settle()
 		self._on_content_changed()
 

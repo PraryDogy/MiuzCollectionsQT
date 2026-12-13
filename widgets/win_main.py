@@ -1054,6 +1054,7 @@ class WinMain(UMainWindow):
 		Mf.write_json_data()
 		os._exit(0)
 
+
 	def open_collage_win(self, data_items: list[DataItem]):
 		self.collage_win = WinCollage(data_items)
 		self.collage_win.center_to_parent(self)

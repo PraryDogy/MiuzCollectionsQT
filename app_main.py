@@ -104,6 +104,7 @@ class App(QApplication):
         self.win_main = WinMain(self.argv)
         self.win_main.center_screen()
         self.win_main.show()
+        self.aboutToQuit.connect(self.win_main.on_exit)
 
     def event(self, e: QEvent) -> bool:
         if e.type() == QEvent.Type.ApplicationActivate:
