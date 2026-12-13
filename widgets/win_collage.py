@@ -1,13 +1,11 @@
-import io
-
-from PIL import Image, ImageEnhance
-from PyQt6.QtCore import QBuffer, QIODevice, Qt, QTimer
+from PyQt6.QtCore import Qt, QTimer
 from PyQt6.QtGui import QPixmap
 from PyQt6.QtWidgets import QGridLayout
 
 from cfg import Static
-from system.items import DataItem
+from system.items import DataItem, Mf
 from system.lang import Lng
+from system.utils import Utils
 
 from ._base_widgets import (TransparentFrame, TransparentLabel,
 							TransparentScrollArea, UMainWindow)
@@ -23,10 +21,16 @@ class WinCollage(UMainWindow):
 		self.setWindowTitle(Lng.show_together)
 		self.show_titlebar_sep()
 
-		self.pixmaps: list[QPixmap] = [
-			QPixmap.fromImage(i.base_qimage)
-			for i in data_items
-		]
+		# миниатюры читаем с диска один раз при открытии окна
+		self.pixmaps: list[QPixmap] = []
+		for item in data_items:
+			abs_path = Mf.get_abs_thumb_path(item.rel_thumb_path)
+			nd_array = Utils.load_thumbnail(abs_path)
+			if nd_array is None:
+				continue
+			qimg = Utils.qimage_from_array(nd_array)
+			self.pixmaps.append(QPixmap.fromImage(qimg))
+
 		self.image_labels: list[TransparentLabel] = []
 
 		self.resize_timer = QTimer()
@@ -41,7 +45,6 @@ class WinCollage(UMainWindow):
 
 		self.container = TransparentFrame()
 		self.grid_layout = QGridLayout(self.container)
-		
 		self.grid_layout.setSpacing(10)
 		self.grid_layout.setContentsMargins(0, 20, 0, 20)
 		self.grid_layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -64,37 +67,16 @@ class WinCollage(UMainWindow):
 			widget.deleteLater()
 		self.image_labels.clear()
 
-		columns = self.width() // Static.THUMB_MAX_SIZE
+		columns = max(1, self.width() // Static.THUMB_MAX_SIZE)
 
-		for index, orig_pixmap in enumerate(self.pixmaps):
+		for index, pixmap in enumerate(self.pixmaps):
 			row, col = divmod(index, columns)
 			label = TransparentLabel()
 			label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-			label.setPixmap(orig_pixmap)
+			label.setPixmap(pixmap)
 			label.setFixedSize(Static.THUMB_MAX_SIZE, Static.THUMB_MAX_SIZE)
 			self.grid_layout.addWidget(label, row, col)
 			self.image_labels.append(label)
-
-	def increase_sharpness_pillow(self, pixmap: QPixmap, factor: float = 2.0) -> QPixmap:
-		# 1. Конвертируем QPixmap в PIL Image через QBuffer
-		buffer = QBuffer()
-		buffer.open(QIODevice.OpenModeFlag.WriteOnly)
-		pixmap.save(buffer, "PNG")
-		
-		# buffer.data().data() возвращает bytes, которые читает io.BytesIO
-		pil_img = Image.open(io.BytesIO(buffer.data().data()))
-		
-		# 2. Повышаем резкость (1.0 — оригинал, 2.0 — в два раза резче)
-		enhancer = ImageEnhance.Sharpness(pil_img)
-		sharper_pil_img = enhancer.enhance(factor)
-		
-		# 3. Конвертируем обратно в QPixmap
-		output_buffer = io.BytesIO()
-		sharper_pil_img.save(output_buffer, format="PNG")
-		
-		new_pixmap = QPixmap()
-		new_pixmap.loadFromData(output_buffer.getvalue())
-		return new_pixmap
 
 	def keyPressEvent(self, event):
 		if event.key() == Qt.Key.Key_Escape:
