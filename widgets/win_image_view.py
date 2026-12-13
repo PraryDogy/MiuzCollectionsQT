@@ -13,12 +13,13 @@ from PyQt6.QtWidgets import (QApplication, QGraphicsOpacityEffect,
 from typing_extensions import Literal
 
 from cfg import Static
+from system.utils import Utils
 from system.items import DataItem, ImageArrayItem, Mf, RootProbe
 from system.lang import Lng
-from system.multiprocess import ProcessWorker, ImageArrayItemLoader
+from system.multiprocess import ImageArrayItemLoader, ProcessWorker
 from system.runnable import ImgArrayQImage, UThreadPool
 
-from ._base_widgets import UMainWindow, UMenu, TransparentWidget
+from ._base_widgets import TransparentWidget, UMainWindow, UMenu
 from .actions import CopyPath, RevealInFinder, Save, SetFav, WinInfoAction
 
 
@@ -286,7 +287,12 @@ class WinImageView(UMainWindow):
 			i.raise_()
 
 	def load_thumb(self):
-		self.restart_img_wid(QPixmap.fromImage(self.current_data_item.base_qimage))
+		abs_path = Mf.get_abs_thumb_path(self.current_data_item.rel_thumb_path)
+		nd_array = Utils.load_thumbnail(abs_path)
+		qimg = Utils.qimage_from_array(nd_array)
+		if qimg is not None:
+			self.restart_img_wid(QPixmap.fromImage(qimg))
+		# если миниатюры нет, остаётся чёрный фон из __init__
 
 		if not RootProbe.is_available(Mf.current_mf.mf_path):
 			return  # миниатюра остаётся, полный файл не грузим
