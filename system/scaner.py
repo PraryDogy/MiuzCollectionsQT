@@ -768,7 +768,7 @@ class MfScan:
                         continue
                     try:
                         stat = entry.stat()
-                    except OSError:
+                    except OSError as e:
                         print("load finder images, os scandir OSerror", e)
                         continue
                     result.append(ImgItem(entry.path, int(stat.st_size), int(stat.st_mtime)))
