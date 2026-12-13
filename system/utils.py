@@ -70,11 +70,6 @@ class Utils:
 		scaled.setDevicePixelRatio(dpr)
 		return scaled
 	
-	# даже когда сетка квадратная мы не будем обрезать изображения
-	@classmethod
-	def thumb_scaler(cls):
-		return cls.scale_qimage_dpr
-
 	@classmethod
 	def pyqt_copy_text(cls, text: str):
 		QApplication.clipboard().setText(text)

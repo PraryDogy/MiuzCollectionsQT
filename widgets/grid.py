@@ -1007,6 +1007,18 @@ class Grid(UScrollVerticalArea):
 		if wid.apply_pixmap(idx, qimg):
 			self._pixmap_pool.mark_shown(wid, set(self._visible_widgets()))
 
+	def reload_thumbs(self, rel_paths):
+		"""Перечитывает миниатюры с диска для указанных файлов, например после пересоздания."""
+		widgets = []
+		for path in rel_paths:
+			wid = self.url_to_wid.get(path)
+			if wid is None:
+				continue
+			wid.unload_pixmap()
+			self._pixmap_pool.forget(wid)
+			widgets.append(wid)
+		self._request_pixmaps(widgets)
+
 	def _refresh_visible(self):
 		"""Запрашивает миниатюры видимых виджетов и освобождает лишние QPixmap."""
 		visible = self._visible_widgets()

@@ -11,7 +11,7 @@ from system.image_reader import ImageReader
 from system.items import DataItem, Filters, Mf, RootProbe
 from system.lang import Lng
 from system.multiprocess import FilesRemover, ProcessWorker, UpdateThumb
-from system.runnable import (NewThumbnailsLoader, SetFav, ThumbScale,
+from system.runnable import (NewThumbnailsLoader, SetFav, 
                              UThreadPool, Utils)
 from system.scaner import (BaseScaner, DirsReady, ForcedScaner,
                            PathCheckPassed, PathMismatch, ScanerWorker,
@@ -473,28 +473,18 @@ class WinMain(UMainWindow):
 		self.load_st_grid()
 		self.path_bar_update(abs_path)
 
-	def _on_thumb_ready(self, rel_img_path: str, base_qimage, resized_qimages):
-		wid = self.grid.url_to_wid.get(rel_img_path)
-		if not wid:
-			return
-		wid.data_item.base_qimage = base_qimage
-		wid.data_item.resized_qimages = resized_qimages
-		wid.set_fast_pixmap(force=True)
-
 	@with_conn
 	def start_update_thumb(self, rel_paths: list[str]):
 
 		def poll_task():
 			alive = task.is_alive()
 			queue = task.process_queue
-			scaled_fn = Utils.thumb_scaler()
+			ready: set[str] = set()
 			while not queue.empty():
-				rel_img_path, array = queue.get()
-				if rel_img_path not in self.grid.url_to_wid:
-					continue
-				job = ThumbScale(rel_img_path, array, Static.THUMB_WIDTHS, scaled_fn)
-				job.sigs.finished_.connect(self._on_thumb_ready)
-				UThreadPool.start(job)
+				rel_img_path, _array = queue.get()
+				ready.add(rel_img_path)
+			if ready:
+				self.grid.reload_thumbs(ready)
 			if alive:
 				QTimer.singleShot(700, poll_task)
 			else:

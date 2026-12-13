@@ -53,8 +53,8 @@ class ImageWidget(TransparentLabel):
 		self.data_item = data_item
 		self.thumb_path = self.get_thumb_path()
 
-	def get_thumb_path(self):
-		return Mf.current_mf.create_abs_thumb_path(self.data_item.rel_path)
+	def get_thumb_path(self) -> str:
+		return str(Mf.get_abs_thumb_path(self.data_item.rel_thumb_path))
 
 	def open_thumb(self, reveal: bool):
 		if reveal:
@@ -121,14 +121,18 @@ class WinInfo(UMainWindow):
 	def create_qimage(self):
 
 		def fin(qimage):
-			qpixmap = QPixmap.fromImage(qimage)
-			self.img_wid.setPixmap(qpixmap)
+			self.img_wid.setPixmap(QPixmap.fromImage(qimage))
+
+		abs_thumb = Mf.get_abs_thumb_path(self.data_item.rel_thumb_path)
+		nd_array = Utils.load_thumbnail(abs_thumb)
+		if nd_array is None:
+			return  # миниатюры нет: блок остаётся пустым
+		qimg = Utils.qimage_from_array(nd_array)
 
 		size = (self.MAX_SIZE, self.MAX_SIZE)
-		self.qimage_task = BlurImgBgTask(self.data_item.base_qimage, size)
+		self.qimage_task = BlurImgBgTask(qimg, size)
 		self.qimage_task.sigs.finished_.connect(fin)
 		UThreadPool.start(self.qimage_task)
-
 
 	def _build_info(self):
 		wid = DarkGroupBox()

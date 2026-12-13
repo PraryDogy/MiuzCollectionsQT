@@ -908,35 +908,6 @@ class ImageSearcher(URunnable):
 		return similarity
 
 
-class ThumbScale(URunnable):
-	"""
-	Готовит миниатюры для сетки в фоновом потоке.
-	Читает массив изображения, создаёт QImage и масштабирует его до всех размеров из THUMB_WIDTHS.
-	QPixmap здесь не создаётся, потому что он допустим только в GUI-потоке.
-	Сигналы:
-	- finished_(str, QImage, list): rel_img_path, base_qimage, resized_qimages
-	"""
-
-	class Sigs(QObject):
-		finished_ = pyqtSignal(str, object, object)
-
-	def __init__(self, rel_img_path: str, img_array: np.ndarray,
-				 widths: list[int], scaled_fn: callable):
-		super().__init__()
-		self.sigs = ThumbScale.Sigs()
-		self.rel_img_path = rel_img_path
-		self.img_array = img_array  # массив уже скопирован из UpdateThumbItem
-		self.widths = list(widths)
-		self.scaled_fn = scaled_fn
-
-	def task(self):
-		base_qimage = Utils.qimage_from_array(self.img_array)
-		idx = Dynamic.current_pixmap_size_index
-		resized_qimages = [None] * len(self.widths)
-		resized_qimages[idx] = self.scaled_fn(base_qimage, self.widths[idx])
-		self.sigs.finished_.emit(self.rel_img_path, base_qimage, resized_qimages)
-
-
 # ==========================================
 # Загрузка миниатюр для сетки
 # ==========================================
@@ -947,7 +918,7 @@ class ThumbSignals(QObject):
 
 
 class ThumbLoadTask(URunnable):
-    """Читает миниатюру с диска и масштабирует до нужного размера. QPixmap здесь не создаётся."""
+    """Читает миниатюру с диска через Utils и масштабирует. QPixmap здесь не создаётся."""
 
     def __init__(self, jobs: list[tuple[str, str, int]], signals: ThumbSignals):
         super().__init__()
@@ -956,11 +927,10 @@ class ThumbLoadTask(URunnable):
 
     def task(self):
         for rel_path, abs_thumb, idx in self.jobs:
-            bgr = cv2.imread(abs_thumb)
-            if bgr is None:
-                continue          # битый файл: ячейка останется пустой
-            h, w = bgr.shape[:2]
-            base = QImage(bgr.data, w, h, 3 * w, QImage.Format.Format_BGR888).copy()
+            nd_array = Utils.load_thumbnail(abs_thumb)
+            if nd_array is None:
+                continue          # битый или пропавший файл: ячейка останется пустой
+            base = Utils.qimage_from_array(nd_array)
             qimg = Utils.scale_qimage_dpr(base, Static.THUMB_WIDTHS[idx])
             self.sigs.done.emit(rel_path, idx, qimg)
 
