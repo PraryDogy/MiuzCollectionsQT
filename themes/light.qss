@@ -196,10 +196,10 @@ WinImgSearchDropWidget {
     border-radius: 11px;
 }
 
-UpBtnLabel {
-    background: rgba(255, 255, 255, 255);
+UpBtn {
+    background: rgba(238, 238, 238, 255);
     border: 1px solid #c3cdd9;
-    border-radius: 18px;
+    border-radius: 20px;
     color: #26313d;
 }
 

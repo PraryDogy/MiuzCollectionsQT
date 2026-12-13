@@ -322,9 +322,9 @@ class UpBtn(TransparentFrame):
 	def __init__(self, parent=None):
 		super().__init__(parent)
 		self.setObjectName("UpBtn")
-		self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+		# self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
 		self.setCursor(Qt.CursorShape.PointingHandCursor)
-		self.setFixedSize(36, 36)
+		self.setFixedSize(40, 40)
 		self._pending = 0
 
 		lay = QVBoxLayout(self)
@@ -333,33 +333,31 @@ class UpBtn(TransparentFrame):
 
 		self.svg = QSvgWidget(str(gray("arrow_up.svg")))
 		self.svg.setFixedSize(20, 20)
-		# клики проходят сквозь иконку к кнопке
 		self.svg.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
 		lay.addWidget(self.svg)
 
 		register(self.svg, "arrow_up.svg")
 
 	def set_pending(self, count: int):
-		"""Счётчик новых файлов на кнопке. 0 — счётчик скрыт."""
 		self._pending = count
-		self.setToolTip(f"{count} новых, нажмите, чтобы показать" if count else "")
+		self.setToolTip(Lng.x_new_images.format(count=count) if count else "")
 		self.update()
 
 	def paintEvent(self, event):
 		super().paintEvent(event)
 		if not self._pending:
 			return
-		text = str(self._pending)
+		text = str(self._pending) if self._pending < 100 else "99+"
 		p = QPainter(self)
 		p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
 		font = QFont(p.font())
 		font.setBold(True)
-		font.setPointSizeF(max(7.0, font.pointSizeF() * 0.8))
+		font.setPointSizeF(max(7.0, font.pointSizeF() * 0.75))
 		p.setFont(font)
 		fm = p.fontMetrics()
 		w = max(16, fm.horizontalAdvance(text) + 8)
 		h = fm.height() + 2
-		rect = QRect(self.width() - w, 0, w, h)   # правый верхний угол
+		rect = QRect(self.width() - w, 0, w, h)
 		p.setPen(Qt.PenStyle.NoPen)
 		p.setBrush(QColor(200, 60, 60))
 		p.drawRoundedRect(rect, h / 2, h / 2)

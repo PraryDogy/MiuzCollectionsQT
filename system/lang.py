@@ -984,3 +984,7 @@ class Lng(metaclass=LngMeta):
 		"Путь к каталогу не указан",
 		"The catalog path is not specified"
 	)
+	x_new_images = (
+			"{count} новых, нажмите, чтобы показать",
+			"{count} new, click to show"
+		)

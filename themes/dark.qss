@@ -866,7 +866,7 @@ WinTextSearch UTextEdit {
 UpBtn {
     background: rgba(40, 54, 69, 255);
     border: 1px solid #2b3947;
-    border-radius: 18px;
+    border-radius: 20px;
 }
 
 
