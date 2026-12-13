@@ -13,7 +13,7 @@ from cfg import Dynamic, JsonData, Static
 from system.icon_cache import gray, register
 from system.items import DataItem, Mf
 from system.lang import Lng
-from system.runnable import (AppsScanner, SmoothSignals, SmoothThumbsTask,
+from system.runnable import (AppsScanner, ThumbLoadTask, ThumbSignals,
 							 ThumbnailsLoader, UThreadPool)
 from system.utils import Utils
 
@@ -112,7 +112,6 @@ class ThumbModWidget(TransparentLabel):
 		root = os.path.dirname(self.data_item.rel_path)
 		if len(root) == 1:
 			return Lng.all_images
-			return Mf.current_mf.mf_alias
 		return root.split(os.sep)[1]
 
 	def set_text(self):
@@ -144,9 +143,10 @@ class Thumb(TransparentFrame):
 			self.data_item.filename = f"{self.sym_star} {self.data_item.filename}"
 
 		self._size_key = None
-		self._pixmap_index = None
 		self._framed = False
-		self._pixmap_fast = False  # картинка сейчас нарисована быстрым методом
+		# размер (индекс из THUMB_WIDTHS), который нарисован сейчас и который ждём из пула
+		self._shown_idx: int | None = None
+		self._requested_idx: int | None = None
 
 		# --- Layout ---
 		self.v_lay = QVBoxLayout(self)
@@ -240,32 +240,29 @@ class Thumb(TransparentFrame):
 	def set_no_frame(self):
 		self._set_framed(False)
 
-	# --- Картинка и размер ---
+	# --- Картинка ---
 
-	def set_fast_pixmap(self, force: bool = False):
-		"""Ставит картинку текущего размера: из кэша, если есть, иначе быстро из base_qimage."""
-		idx = Dynamic.current_pixmap_size_index
-		if not force and self._pixmap_index == idx:
-			return
+	def needs_load(self, idx: int) -> bool:
+		"""True, если нужного размера ещё нет ни на экране, ни в очереди."""
+		return idx != self._shown_idx and idx != self._requested_idx
 
-		cached = self.data_item.resized_qimages[idx]
-		if cached is not None:
-			qimg, is_fast = cached, False
-		else:
-			qimg = Utils.scale_qimage_dpr(self.data_item.base_qimage,
-										  Static.THUMB_WIDTHS[idx], smooth=False)
-			is_fast = True
+	def mark_requested(self, idx: int):
+		self._requested_idx = idx
 
-		self._pixmap_index = idx
-		self._pixmap_fast = is_fast
+	def apply_pixmap(self, idx: int, qimg: QImage) -> bool:
+		"""Ставит картинку, если она отвечает на последний запрос. Устаревшие ответы отбрасываются."""
+		if self._requested_idx != idx:
+			return False
+		self._requested_idx = None
+		self._shown_idx = idx
 		self.img_wid.setPixmap(QPixmap.fromImage(qimg))
+		return True
 
-	def apply_smooth(self, idx: int, qimg: QImage):
-		"""Подменяет быструю картинку сглаженной, если размер всё ещё тот же."""
-		if self._pixmap_index != idx or not self._pixmap_fast:
-			return
-		self._pixmap_fast = False
-		self.img_wid.setPixmap(QPixmap.fromImage(qimg))
+	def unload_pixmap(self):
+		"""Освобождает QPixmap у виджета вне экрана. Геометрия и подписи остаются."""
+		self.img_wid.clear()
+		self._shown_idx = None
+		self._requested_idx = None
 
 	def set_text_and_size(self):
 		# только геометрия, картинку не трогаем
@@ -383,61 +380,61 @@ class GridModeWidget(UPushButton):
 
 
 class GridSortWidget(TransparentWidget):
-    load_st_grid = pyqtSignal()
+	load_st_grid = pyqtSignal()
 
-    def __init__(self):
-        super().__init__()
+	def __init__(self):
+		super().__init__()
 
-        self.sort_icon = QIcon(str(gray("sort 2.svg")))
+		self.sort_icon = QIcon(str(gray("sort 2.svg")))
 
-        self.h_lay = QHBoxLayout(self)
-        self.h_lay.setContentsMargins(0, 0, 0, 0)
-        self.h_lay.setSpacing(5)
-        self.h_lay.setAlignment(Qt.AlignmentFlag.AlignVCenter)
+		self.h_lay = QHBoxLayout(self)
+		self.h_lay.setContentsMargins(0, 0, 0, 0)
+		self.h_lay.setSpacing(5)
+		self.h_lay.setAlignment(Qt.AlignmentFlag.AlignVCenter)
 
-        self.button = UPushButton("")
-        self.button.setIcon(self.sort_icon)
-        self.h_lay.addWidget(self.button)
+		self.button = UPushButton("")
+		self.button.setIcon(self.sort_icon)
+		self.h_lay.addWidget(self.button)
 
-        register(self.button, "sort 2.svg")
+		register(self.button, "sort 2.svg")
 
-        self.button_menu = UMenu(parent=self)
-        self.button.setMenu(self.button_menu)
+		self.button_menu = UMenu(parent=self)
+		self.button.setMenu(self.button_menu)
 
-        self.mod_action = QAction(Lng.sort_by_mod, self.button_menu)
-        self.mod_action.triggered.connect(lambda: self.sort_btn_cmd(True))
-        self.button_menu.addAction(self.mod_action)
+		self.mod_action = QAction(Lng.sort_by_mod, self.button_menu)
+		self.mod_action.triggered.connect(lambda: self.sort_btn_cmd(True))
+		self.button_menu.addAction(self.mod_action)
 
-        self.recent_action = QAction(Lng.sort_by_recent, self.button_menu)
-        self.recent_action.triggered.connect(lambda: self.sort_btn_cmd(False))
-        self.button_menu.addAction(self.recent_action)
+		self.recent_action = QAction(Lng.sort_by_recent, self.button_menu)
+		self.recent_action.triggered.connect(lambda: self.sort_btn_cmd(False))
+		self.button_menu.addAction(self.recent_action)
 
-        self.update_langs()
+		self.update_langs()
 
-        Lng._register_callback(self.update_langs)
+		Lng._register_callback(self.update_langs)
 
-    def update_langs(self):
-        # Обновляем пункты меню
-        self.mod_action.setText(Lng.sort_by_mod)
-        self.recent_action.setText(Lng.sort_by_recent)
+	def update_langs(self):
+		# Обновляем пункты меню
+		self.mod_action.setText(Lng.sort_by_mod)
+		self.recent_action.setText(Lng.sort_by_recent)
 
-        # Обновляем текст кнопки и её ширину
-        text = Lng.sort_by_mod if Dynamic.sort_by_mod_enabled else Lng.sort_by_recent
-        self.button.setText(text)
+		# Обновляем текст кнопки и её ширину
+		text = Lng.sort_by_mod if Dynamic.sort_by_mod_enabled else Lng.sort_by_recent
+		self.button.setText(text)
 
-        metrics = QFontMetrics(self.button.font())
-        text_width = max(
-            metrics.horizontalAdvance(Lng.sort_by_mod),
-            metrics.horizontalAdvance(Lng.sort_by_recent)
-        )
+		metrics = QFontMetrics(self.button.font())
+		text_width = max(
+			metrics.horizontalAdvance(Lng.sort_by_mod),
+			metrics.horizontalAdvance(Lng.sort_by_recent)
+		)
 
-        # Запас под иконку и стрелку меню
-        self.button.setFixedWidth(text_width + 55)
+		# Запас под иконку и стрелку меню
+		self.button.setFixedWidth(text_width + 55)
 
-    def sort_btn_cmd(self, value: bool):
-        Dynamic.sort_by_mod_enabled = value
-        self.update_langs()
-        self.load_st_grid.emit()
+	def sort_btn_cmd(self, value: bool):
+		Dynamic.sort_by_mod_enabled = value
+		self.update_langs()
+		self.load_st_grid.emit()
 
 
 class GridFiltersWidget(TransparentWidget):
@@ -466,10 +463,10 @@ class GridControlsWidget(TransparentWidget):
 	def __init__(self):
 		super().__init__()
 
-		# Используем вертикальный лэйаут, чтобы расположить их друг под другом
+		# Используем горизонтальный лэйаут для кнопок управления
 		self.v_lay = QHBoxLayout(self)
 		self.v_lay.setContentsMargins(CONTROLS_MARGIN, 0, CONTROLS_MARGIN, 0)
-		self.v_lay.setSpacing(10) # Отступ между виджетом сортировки и фильтрами
+		self.v_lay.setSpacing(10)  # отступ между кнопками управления
 
 		# Инициализируем внутренние виджеты
 		self.grid_mode_widget = GridModeWidget()
@@ -646,6 +643,38 @@ class TagsWidget(TransparentWidget):
 		return QSize(width, self.heightForWidth(width))
 
 
+class PixmapPool:
+	"""
+	Держит QPixmap только у недавно показанных виджетов.
+	Видимые виджеты не выгружаются, даже если их больше capacity.
+	"""
+
+	def __init__(self, capacity: int = 80):
+		self.capacity = capacity
+		self._shown: dict[Thumb, None] = {}   # порядок вставки = давность показа
+
+	def mark_shown(self, wid: "Thumb", visible: set):
+		self._shown.pop(wid, None)
+		self._shown[wid] = None
+		self.trim(visible)
+
+	def forget(self, wid: "Thumb"):
+		self._shown.pop(wid, None)
+
+	def trim(self, visible: set):
+		limit = max(self.capacity, 2 * len(visible))
+		for wid in list(self._shown):
+			if len(self._shown) <= limit:
+				break
+			if wid in visible:
+				continue
+			wid.unload_pixmap()
+			del self._shown[wid]
+
+	def clear(self):
+		self._shown.clear()
+
+
 class Grid(UScrollVerticalArea):
 	load_st_grid = pyqtSignal()
 	restart_scaner = pyqtSignal()
@@ -714,14 +743,17 @@ class Grid(UScrollVerticalArea):
 		self.date_timer = QTimer(self)
 		self.date_timer.setSingleShot(True)
 
-		# --- Ресайз и сглаживание ---
-		# settle: ресайз или прокрутка затихли, пора раскладывать и сглаживать видимые
+		# --- Ресайз и раскладка ---
+		# settle: ресайз или прокрутка затихли, пора раскладывать сетку
 		self._settle_timer = QTimer(self)
 		self._settle_timer.setSingleShot(True)
-		self._settle_timer.timeout.connect(self._settle)
+		self._settle_timer.timeout.connect(self.rearrange)
 		self._settle_debounce_ms = 200
-		self._smooth_signals = SmoothSignals()
-		self._smooth_signals.done.connect(self._on_smooth_ready)
+
+		# --- Загрузка миниатюр ---
+		self._thumb_signals = ThumbSignals()
+		self._thumb_signals.done.connect(self._on_thumb_loaded)
+		self._pixmap_pool = PixmapPool(capacity=80)
 
 		# --- Вкладка прокрутки ---
 		self.scroll_wid = TransparentFrame()
@@ -777,12 +809,11 @@ class Grid(UScrollVerticalArea):
 		self.grid_controls_widget.grid_mode_widget.setText(
 			Lng.captions_off if JsonData.square_thumbs else Lng.captions_on
 		)
-		self.grid_controls_widget.sort_widget.update_langs()	
+		self.grid_controls_widget.sort_widget.update_langs()
 		self.grid_controls_widget.filters_widget.button.setText(Lng.filters)
 
 		for url, thumb in self.url_to_wid.items():
 			thumb.update_langs()
-
 
 	# --- Приложения ---
 
@@ -850,6 +881,20 @@ class Grid(UScrollVerticalArea):
 			self.clear_selected_widgets()
 			self.wid_to_selected_widgets(wid)
 
+	def selected_urls(self) -> list[str]:
+		"""rel_path выделенных виджетов в порядке выделения."""
+		return [w.data_item.rel_path for w in self._sel]
+
+	def select_by_urls(self, urls: list[str]):
+		"""Выделяет указанные виджеты, предыдущее выделение сбрасывается. Один сигнал в конце."""
+		def apply():
+			self.clear_selected_widgets()
+			for url in urls:
+				wid = self.url_to_wid.get(url)
+				if wid is not None:
+					self._add_sel(wid)
+		self._bulk_selection(apply)
+
 	# --- Геометрия ---
 
 	def get_grid_spacing(self):
@@ -872,7 +917,6 @@ class Grid(UScrollVerticalArea):
 
 	# @Utils.timed("rearrange")
 	def rearrange(self):
-		# print("rearrange")
 		spacing = self.get_grid_spacing()
 		self.grid_lay.setSpacing(spacing)
 		max_col = self.get_max_columns()
@@ -899,15 +943,13 @@ class Grid(UScrollVerticalArea):
 		self._refresh_visible()
 		QTimer.singleShot(0, self._fill_if_needed)
 
-	# --- Ресайз и сглаживание ---
-
 	def _kick_settle(self):
 		"""Запускает таймер раскладки, если он ещё не запущен: события не сбрасывают отсчёт."""
 		if not self._settle_timer.isActive():
 			self._settle_timer.start(self._settle_debounce_ms)
 
 	def resize_thumbnails(self):
-		# слайдер: сразу меняем геометрию и ставим быстрые картинки видимым
+		# слайдер: сразу меняем геометрию и запрашиваем картинки видимым
 		self._apply_resize_fast()
 		self._kick_settle()
 
@@ -917,11 +959,6 @@ class Grid(UScrollVerticalArea):
 			wid.set_text_and_size()
 		self.grid_lay.setSpacing(self.get_grid_spacing())
 		self.rearrange()
-
-	def _settle(self):
-		# ресайз или прокрутка затихли: раскладка и сглаженные картинки видимых
-		self.rearrange()
-		self._start_smooth_pass()
 
 	def _visible_widgets(self) -> list[Thumb]:
 		if not self.ordered or self._cols <= 0:
@@ -945,36 +982,38 @@ class Grid(UScrollVerticalArea):
 					result.append(wid)
 		return result
 
-	def _refresh_visible(self):
-		"""Ставит быструю картинку только видимым миниатюрам."""
-		for wid in self._visible_widgets():
-			wid.set_fast_pixmap()
+	# --- Загрузка миниатюр ---
 
-	def _start_smooth_pass(self):
-		self._smooth_signals.gen += 1
+	def _request_pixmaps(self, widgets: list[Thumb]):
+		"""Отправляет в пул чтение миниатюр для виджетов, у которых нужного размера ещё нет."""
 		idx = Dynamic.current_pixmap_size_index
-		items = [
-			(w.data_item.rel_path, idx, w.data_item.base_qimage)
-			for w in self._visible_widgets()
-			if w.data_item.resized_qimages[idx] is None
-		]
-		if items:
-			UThreadPool.start(SmoothThumbsTask(self._smooth_signals.gen, items,
-											   self._smooth_signals))
+		jobs = []
+		for w in widgets:
+			if w.needs_load(idx):
+				w.mark_requested(idx)
+				jobs.append((
+					w.data_item.rel_path,
+					str(Mf.get_abs_thumb_path(w.data_item.rel_thumb_path)),
+					idx,
+				))
+		if jobs:
+			UThreadPool.start(ThumbLoadTask(jobs, self._thumb_signals))
 
-	def selected_urls(self) -> list[str]:
-		"""rel_path выделенных виджетов в порядке выделения."""
-		return [w.data_item.rel_path for w in self._sel]
+	def _on_thumb_loaded(self, rel_path: str, idx: int, qimg: QImage):
+		# слот в GUI-потоке: виджет мог быть удалён или картинка устарела
+		wid = self.url_to_wid.get(rel_path)
+		if wid is None:
+			return
+		if wid.apply_pixmap(idx, qimg):
+			self._pixmap_pool.mark_shown(wid, set(self._visible_widgets()))
 
-	def select_by_urls(self, urls: list[str]):
-		"""Выделяет указанные виджеты, предыдущее выделение сбрасывается. Один сигнал в конце."""
-		def apply():
-			self.clear_selected_widgets()
-			for url in urls:
-				wid = self.url_to_wid.get(url)
-				if wid is not None:
-					self._add_sel(wid)
-		self._bulk_selection(apply)
+	def _refresh_visible(self):
+		"""Запрашивает миниатюры видимых виджетов и освобождает лишние QPixmap."""
+		visible = self._visible_widgets()
+		self._request_pixmaps(visible)
+		self._pixmap_pool.trim(set(visible))
+
+	# --- Добавление и удаление ---
 
 	def _on_content_changed(self):
 		"""Хук для наследников: вызывается после добавления или удаления виджетов."""
@@ -991,6 +1030,7 @@ class Grid(UScrollVerticalArea):
 			if self.wid_under_mouse is w:
 				self.wid_under_mouse = None
 			del self.url_to_wid[w.data_item.rel_path]
+			self._pixmap_pool.forget(w)
 			self.grid_lay.removeWidget(w)
 			w.hide()
 			w.deleteLater()
@@ -1055,19 +1095,9 @@ class Grid(UScrollVerticalArea):
 		first = self.url_to_wid[present[0]]
 		QTimer.singleShot(0, lambda: self.ensureWidgetVisible(first))
 
-	def _on_smooth_ready(self, gen: int, rel_path: str, idx: int, qimg: QImage):
-		# слот в GUI-потоке; результаты старого поколения отбрасываем
-		if gen != self._smooth_signals.gen:
-			return
-		wid = self.url_to_wid.get(rel_path)
-		if wid is None:
-			return
-		wid.data_item.resized_qimages[idx] = qimg
-		wid.apply_smooth(idx, qimg)
-
 	def clear_grid(self):
 		"""Удаляет все виджеты сетки (при полной перезагрузке)."""
-		self._smooth_signals.gen += 1   # отменяем ожидающие сглаживания старой сетки
+		self._pixmap_pool.clear()
 		for w in self.url_to_wid.values():
 			self.grid_lay.removeWidget(w)
 			w.deleteLater()

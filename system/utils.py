@@ -43,15 +43,12 @@ class Utils:
 			return None
 
 	@classmethod
-	def scale_qimage_dpr(cls, qimage: QImage, size: int, dpr: int = Static.DPR,
-						smooth: bool = True) -> QImage:
-		mode = Qt.TransformationMode.SmoothTransformation if smooth \
-			else Qt.TransformationMode.FastTransformation
+	def scale_qimage_dpr(cls, qimage: QImage, size: int, dpr: int = Static.DPR) -> QImage:
+		px = int(size * dpr)
 		scaled = qimage.scaled(
-			int(size * dpr),
-			int(size * dpr),
+			px, px,
 			Qt.AspectRatioMode.KeepAspectRatio,
-			mode
+			Qt.TransformationMode.SmoothTransformation,
 		)
 		scaled.setDevicePixelRatio(dpr)
 		return scaled

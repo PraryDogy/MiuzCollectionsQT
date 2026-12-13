@@ -38,42 +38,20 @@ class CatalogImportError(Exception):
 
 
 def build_data_items(res: list[tuple], readable_date: ReadableDateItem) -> list[DataItem]:
-	thumbs = []
-	scaled_fn = Utils.thumb_scaler()
-	ind = Dynamic.current_pixmap_size_index
-	size = Static.THUMB_WIDTHS[ind]
-
-	for rel_img_path, rel_thumb_path, mod, fav in res:
-		abs_thumb_path_ = Mf.get_abs_thumb_path(rel_thumb_path)
-
-		img_bgr = cv2.imread(abs_thumb_path_)
-		if img_bgr is None:
-			continue
-
-		h, w = img_bgr.shape[:2]
-		base_qimage = QImage(img_bgr.data, w, h, 3 * w, QImage.Format.Format_BGR888).copy()
-
-		resized_qimages = [None] * len(Static.THUMB_WIDTHS)
-		resized_qimages[ind] = scaled_fn(base_qimage, size)
-
-		mod_time = datetime.fromtimestamp(mod)
-		hour_min_sec = str(mod_time.time())
-		q_date = readable_date.qdate_from_timestamp(mod)
-		str_date = readable_date.get_readable_date(q_date)
-
-		thumbs.append(DataItem(
-			base_qimage=base_qimage,
-			resized_qimages=resized_qimages,
-			rel_thumb_path=rel_thumb_path,
-			rel_path=rel_img_path,
-			abs_path=Mf.current_mf.create_abs_path(rel_img_path),
-			fav=fav,
-			day_month_year=str_date,
-			hour_min_sec=hour_min_sec,
-			filename=os.path.basename(rel_img_path),
-			ext=os.path.splitext(rel_img_path)[1].lstrip(".").upper(),
-		))
-	return thumbs
+    items = []
+    for rel_img_path, rel_thumb_path, mod, fav in res:
+        q_date = readable_date.qdate_from_timestamp(mod)
+        items.append(DataItem(
+            rel_thumb_path=rel_thumb_path,
+            rel_path=rel_img_path,
+            abs_path=Mf.current_mf.create_abs_path(rel_img_path),
+            fav=fav,
+            day_month_year=readable_date.get_readable_date(q_date),
+            hour_min_sec=str(datetime.fromtimestamp(mod).time()),
+            filename=os.path.basename(rel_img_path),
+            ext=os.path.splitext(rel_img_path)[1].lstrip(".").upper(),
+        ))
+    return items
 
 
 class URunnable(QRunnable):
@@ -960,41 +938,31 @@ class ThumbScale(URunnable):
 
 
 # ==========================================
-# Сглаживание миниатюр после ресайза
+# Загрузка миниатюр для сетки
 # ==========================================
 
-class SmoothSignals(QObject):
-	"""
-	Живёт в GUI-потоке (создаётся владельцем, например Grid).
-	- gen: текущее поколение; воркеры со старым gen прекращают работу.
-	- done(gen, rel_path, idx, image): готовая сглаженная картинка.
-	"""
-	done = pyqtSignal(int, str, int, object)
-
-	def __init__(self):
-		super().__init__()
-		self.gen = 0
+class ThumbSignals(QObject):
+    """Живёт в GUI-потоке. done приходит из пула через очередь сигналов."""
+    done = pyqtSignal(str, int, object)   # rel_path, idx, QImage
 
 
-class SmoothThumbsTask(URunnable):
-	"""
-	CPU-работа с QImage в фоне: сглаженное масштабирование видимых миниатюр.
-	QPixmap здесь не создаётся, он допустим только в GUI-потоке.
-	"""
+class ThumbLoadTask(URunnable):
+    """Читает миниатюру с диска и масштабирует до нужного размера. QPixmap здесь не создаётся."""
 
-	def __init__(self, gen: int, items: list, signals: SmoothSignals):
-		super().__init__()
-		self.gen = gen
-		self.items = items        # [(rel_path, idx, base_qimage), ...]
-		self.sigs = signals
+    def __init__(self, jobs: list[tuple[str, str, int]], signals: ThumbSignals):
+        super().__init__()
+        self.jobs = jobs          # [(rel_path, abs_thumb_path, idx), ...]
+        self.sigs = signals
 
-	def task(self):
-		for rel_path, idx, base in self.items:
-			# поколение сменилось (ресайз, прокрутка, очистка) - результат уже не нужен
-			if self.sigs.gen != self.gen:
-				return
-			qimg = Utils.scale_qimage_dpr(base, Static.THUMB_WIDTHS[idx])
-			self.sigs.done.emit(self.gen, rel_path, idx, qimg)
+    def task(self):
+        for rel_path, abs_thumb, idx in self.jobs:
+            bgr = cv2.imread(abs_thumb)
+            if bgr is None:
+                continue          # битый файл: ячейка останется пустой
+            h, w = bgr.shape[:2]
+            base = QImage(bgr.data, w, h, 3 * w, QImage.Format.Format_BGR888).copy()
+            qimg = Utils.scale_qimage_dpr(base, Static.THUMB_WIDTHS[idx])
+            self.sigs.done.emit(rel_path, idx, qimg)
 
 
 class NewThumbnailsWorker(QObject):
