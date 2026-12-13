@@ -479,12 +479,9 @@ class WinMain(UMainWindow):
 		def poll_task():
 			alive = task.is_alive()
 			queue = task.process_queue
-			ready: set[str] = set()
 			while not queue.empty():
-				rel_img_path, _array = queue.get()
-				ready.add(rel_img_path)
-			if ready:
-				self.grid.reload_thumbs(ready)
+				rel_img_path, array = queue.get()
+				self.grid.apply_thumb_array(rel_img_path, array)
 			if alive:
 				QTimer.singleShot(700, poll_task)
 			else:

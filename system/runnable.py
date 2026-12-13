@@ -914,25 +914,45 @@ class ImageSearcher(URunnable):
 
 class ThumbSignals(QObject):
     """Живёт в GUI-потоке. done приходит из пула через очередь сигналов."""
-    done = pyqtSignal(str, int, object)   # rel_path, idx, QImage
+    done = pyqtSignal(str, int, int, object)   # rel_path, req_id, idx, QImage
 
 
 class ThumbLoadTask(URunnable):
     """Читает миниатюру с диска через Utils и масштабирует. QPixmap здесь не создаётся."""
 
-    def __init__(self, jobs: list[tuple[str, str, int]], signals: ThumbSignals):
+    def __init__(self, jobs: list[tuple[str, int, str, int]], signals: ThumbSignals):
         super().__init__()
-        self.jobs = jobs          # [(rel_path, abs_thumb_path, idx), ...]
+        self.jobs = jobs          # [(rel_path, req_id, abs_thumb_path, idx), ...]
         self.sigs = signals
 
     def task(self):
-        for rel_path, abs_thumb, idx in self.jobs:
+        for rel_path, req_id, abs_thumb, idx in self.jobs:
             nd_array = Utils.load_thumbnail(abs_thumb)
             if nd_array is None:
-                continue          # битый или пропавший файл: ячейка останется пустой
+                continue
             base = Utils.qimage_from_array(nd_array)
             qimg = Utils.scale_qimage_dpr(base, Static.THUMB_WIDTHS[idx])
-            self.sigs.done.emit(rel_path, idx, qimg)
+            self.sigs.done.emit(rel_path, req_id, idx, qimg)
+
+
+class ThumbArrayTask(URunnable):
+    """Масштабирует массив из UpdateThumb до размера сетки. Массив RGB, как отдаёт ImageReader."""
+
+    def __init__(self, rel_path: str, req_id: int, array: np.ndarray, idx: int,
+                 signals: ThumbSignals):
+        super().__init__()
+        self.rel_path = rel_path
+        self.req_id = req_id
+        self.array = array
+        self.idx = idx
+        self.sigs = signals
+
+    def task(self):
+        arr = np.ascontiguousarray(self.array)
+        h, w = arr.shape[:2]
+        base = QImage(arr.data, w, h, 3 * w, QImage.Format.Format_RGB888).copy()
+        qimg = Utils.scale_qimage_dpr(base, Static.THUMB_WIDTHS[self.idx])
+        self.sigs.done.emit(self.rel_path, self.req_id, self.idx, qimg)
 
 
 class NewThumbnailsWorker(QObject):

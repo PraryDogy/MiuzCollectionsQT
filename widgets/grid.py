@@ -8,13 +8,13 @@ from PyQt6.QtGui import (QAction, QColor, QContextMenuEvent, QDrag, QFont,
 from PyQt6.QtSvgWidgets import QSvgWidget
 from PyQt6.QtWidgets import (QApplication, QGridLayout, QHBoxLayout,
 							 QRubberBand, QVBoxLayout)
-
+import numpy as np
 from cfg import Dynamic, JsonData, Static
 from system.icon_cache import gray, register
 from system.items import DataItem, Mf
 from system.lang import Lng
 from system.runnable import (AppsScanner, ThumbLoadTask, ThumbSignals,
-							 ThumbnailsLoader, UThreadPool)
+							 ThumbnailsLoader, UThreadPool, ThumbArrayTask)
 from system.utils import Utils
 
 from ._base_widgets import (FlowLayout, TagWidget, TransparentFrame,
@@ -146,7 +146,8 @@ class Thumb(TransparentFrame):
 		self._framed = False
 		# размер (индекс из THUMB_WIDTHS), который нарисован сейчас и который ждём из пула
 		self._shown_idx: int | None = None
-		self._requested_idx: int | None = None
+		self._req_id = 0
+		self._requested: tuple[int, int] | None = None   # (req_id, idx) ждущего ответа запроса
 
 		# --- Layout ---
 		self.v_lay = QVBoxLayout(self)
@@ -243,26 +244,27 @@ class Thumb(TransparentFrame):
 	# --- Картинка ---
 
 	def needs_load(self, idx: int) -> bool:
-		"""True, если нужного размера ещё нет ни на экране, ни в очереди."""
-		return idx != self._shown_idx and idx != self._requested_idx
+		pending = self._requested[1] if self._requested else None
+		return idx != self._shown_idx and idx != pending
 
-	def mark_requested(self, idx: int):
-		self._requested_idx = idx
+	def mark_requested(self, idx: int) -> int:
+		"""Новый запрос отменяет предыдущий: его ответ будет отброшен."""
+		self._req_id += 1
+		self._requested = (self._req_id, idx)
+		return self._req_id
 
-	def apply_pixmap(self, idx: int, qimg: QImage) -> bool:
-		"""Ставит картинку, если она отвечает на последний запрос. Устаревшие ответы отбрасываются."""
-		if self._requested_idx != idx:
+	def apply_pixmap(self, req_id: int, idx: int, qimg: QImage) -> bool:
+		if self._requested != (req_id, idx):
 			return False
-		self._requested_idx = None
+		self._requested = None
 		self._shown_idx = idx
 		self.img_wid.setPixmap(QPixmap.fromImage(qimg))
 		return True
 
 	def unload_pixmap(self):
-		"""Освобождает QPixmap у виджета вне экрана. Геометрия и подписи остаются."""
 		self.img_wid.clear()
 		self._shown_idx = None
-		self._requested_idx = None
+		self._requested = None
 
 	def set_text_and_size(self):
 		# только геометрия, картинку не трогаем
@@ -985,40 +987,40 @@ class Grid(UScrollVerticalArea):
 	# --- Загрузка миниатюр ---
 
 	def _request_pixmaps(self, widgets: list[Thumb]):
-		"""Отправляет в пул чтение миниатюр для виджетов, у которых нужного размера ещё нет."""
 		idx = Dynamic.current_pixmap_size_index
 		jobs = []
 		for w in widgets:
 			if w.needs_load(idx):
-				w.mark_requested(idx)
+				req_id = w.mark_requested(idx)
 				jobs.append((
 					w.data_item.rel_path,
+					req_id,
 					str(Mf.get_abs_thumb_path(w.data_item.rel_thumb_path)),
 					idx,
 				))
 		if jobs:
 			UThreadPool.start(ThumbLoadTask(jobs, self._thumb_signals))
 
-	def _on_thumb_loaded(self, rel_path: str, idx: int, qimg: QImage):
-		# слот в GUI-потоке: виджет мог быть удалён или картинка устарела
+	def _on_thumb_loaded(self, rel_path: str, req_id: int, idx: int, qimg: QImage):
 		wid = self.url_to_wid.get(rel_path)
 		if wid is None:
 			return
-		if wid.apply_pixmap(idx, qimg):
+		if wid.apply_pixmap(req_id, idx, qimg):
 			self._pixmap_pool.mark_shown(wid, set(self._visible_widgets()))
 
-	def reload_thumbs(self, rel_paths):
-		"""Перечитывает миниатюры с диска для указанных файлов, например после пересоздания."""
-		widgets = []
-		for path in rel_paths:
-			wid = self.url_to_wid.get(path)
-			if wid is None:
-				continue
+	def apply_thumb_array(self, rel_path: str, array):
+		"""Показывает миниатюру, пересозданную из исходника. array=None: ошибка, берём файл с диска."""
+		wid = self.url_to_wid.get(rel_path)
+		if wid is None:
+			return
+		if array is None:
 			wid.unload_pixmap()
-			self._pixmap_pool.forget(wid)
-			widgets.append(wid)
-		self._request_pixmaps(widgets)
-
+			self._request_pixmaps([wid])
+			return
+		idx = Dynamic.current_pixmap_size_index
+		req_id = wid.mark_requested(idx)
+		UThreadPool.start(ThumbArrayTask(rel_path, req_id, array, idx, self._thumb_signals))
+		
 	def _refresh_visible(self):
 		"""Запрашивает миниатюры видимых виджетов и освобождает лишние QPixmap."""
 		visible = self._visible_widgets()
