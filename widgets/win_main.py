@@ -685,6 +685,7 @@ class WinMain(UMainWindow):
 			self.scaner_task.terminate_join()
 		except AttributeError:
 			pass
+		self.load_st_grid()
 		self.start_scaner_task(force_full=(clean_type == "full_repair"))
 
 	def close_all_windows_except_main(self):

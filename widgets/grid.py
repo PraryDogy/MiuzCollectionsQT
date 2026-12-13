@@ -752,6 +752,10 @@ class Grid(UScrollVerticalArea):
 		self._settle_timer.timeout.connect(self.rearrange)
 		self._settle_debounce_ms = 200
 
+
+		self._trace_scroll = False
+		self.verticalScrollBar().valueChanged.connect(self._on_scroll_trace)
+
 		# --- Загрузка миниатюр ---
 		self._thumb_signals = ThumbSignals()
 		self._thumb_signals.done.connect(self._on_thumb_loaded)
@@ -807,6 +811,12 @@ class Grid(UScrollVerticalArea):
 
 		Lng._register_callback(self.update_langs)
 
+	def _on_scroll_trace(self, value: int):
+		if self._trace_scroll:
+			import traceback
+			print("scroll ->", value)
+			traceback.print_stack(limit=8)
+			
 	def update_langs(self):
 		self.grid_controls_widget.grid_mode_widget.setText(
 			Lng.captions_off if JsonData.square_thumbs else Lng.captions_on
@@ -1030,26 +1040,31 @@ class Grid(UScrollVerticalArea):
 		self._pixmap_pool.trim(set(visible))
 
 	def _capture_anchor(self) -> tuple[str, int] | None:
-		"""Первая видимая ячейка и её смещение от верха вьюпорта в координатах полосы прокрутки."""
 		vbar = self.verticalScrollBar()
 		scroll = vbar.value()
+		if scroll == 0:
+			return None   # в самом верху новые фото должны появиться сверху, вид не меняем
 		for wid in self._visible_widgets():
 			top = self.grid_wid.y() + wid.y()
 			if top + wid.height() > scroll:
 				return wid.data_item.rel_path, scroll - top
 		return None
 
-	def _restore_anchor(self, anchor):
+	def _restore_anchor(self, anchor) -> bool:
 		if anchor is None:
-			return
+			return True
 		rel_path, offset = anchor
 		wid = self.url_to_wid.get(rel_path)
 		if wid is None:
-			return
-		self.grid_lay.activate()
+			return True
 		self.scroll_layout.activate()
+		self.grid_lay.activate()
+		self.scroll_wid.adjustSize()
 		top = self.grid_wid.y() + wid.y()
-		self.verticalScrollBar().setValue(top + offset)
+		target = top + offset
+		bar = self.verticalScrollBar()
+		bar.setValue(target)
+		return bar.value() == target
 		
 	# --- Добавление и удаление ---
 
@@ -1092,25 +1107,32 @@ class Grid(UScrollVerticalArea):
 
 		anchor = self._capture_anchor()
 
-		self.thumb_cls = SquareThumb if JsonData.square_thumbs else Thumb
-		self.thumb_cls.calculate_size()
-
-		self.grid_wid.setUpdatesEnabled(False)
+		self.viewport().setUpdatesEnabled(False)
 		try:
-			self._detach([item.rel_path for item in items])
+			self.thumb_cls = SquareThumb if JsonData.square_thumbs else Thumb
+			self.thumb_cls.calculate_size()
 
-			new_widgets = {}
-			for item in items:
-				wid = self.thumb_cls(item)
-				wid.set_no_frame()
-				new_widgets[item.rel_path] = wid
-			self.url_to_wid = {**new_widgets, **self.url_to_wid}
+			self.grid_wid.setUpdatesEnabled(False)
+			try:
+				self._detach([item.rel_path for item in items])
+				new_widgets = {}
+				for item in items:
+					wid = self.thumb_cls(item)
+					wid.set_no_frame()
+					new_widgets[item.rel_path] = wid
+				self.url_to_wid = {**new_widgets, **self.url_to_wid}
+			finally:
+				self.grid_wid.setUpdatesEnabled(True)
+
+			self._layout_count = -1
+			self.rearrange()
+			restored = self._restore_anchor(anchor)
 		finally:
-			self.grid_wid.setUpdatesEnabled(True)
+			self.viewport().setUpdatesEnabled(True)
 
-		self._layout_count = -1
-		self.rearrange()
-		QTimer.singleShot(0, lambda: self._restore_anchor(anchor))
+		if not restored:
+			QTimer.singleShot(0, lambda: self._restore_anchor(anchor))
+
 		self._kick_settle()
 		self._on_content_changed()
 
@@ -1666,6 +1688,7 @@ class GridStandart(Grid):
 
 	def hide_empty_state(self):
 		self._empty_container.hide()
+		self.grid_wid.show()
 
 	def create_thumbnails(self, db_images: list[DataItem]):
 		self.thumb_cls = SquareThumb if JsonData.square_thumbs else Thumb
