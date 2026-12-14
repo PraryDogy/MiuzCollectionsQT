@@ -285,7 +285,7 @@ class DatesWidget(DarkGroupBox):
 		elif start is not None and end is None:
 			text = Lng.date_from.format(date=self.readable_date_wid.get_readable_date(start))
 		elif start is None and end is not None:
-			text = Lng.date_to.forman(date=self.readable_date_wid.get_readable_date(end))
+			text = Lng.date_to.format(date=self.readable_date_wid.get_readable_date(end))
 		else:
 			str_from = self.readable_date_wid.get_readable_date(start)
 			str_to = self.readable_date_wid.get_readable_date(end)
