@@ -627,8 +627,15 @@ class WinMain(UMainWindow):
 		self.settings_win.catalogs_reordered.connect(self.on_catalogs_reordered)
 		self.settings_win.update_root_thumbnails.connect(self.on_root_thumbnails_changed)
 		self.settings_win.scan_interval_changed.connect(self.apply_scan_interval)
+		self.settings_win.exit_clicked.connect(self.on_exit_clicked)
 		self.settings_win.center_to_parent(self.window())
 		self.settings_win.show()
+
+	def on_exit_clicked(self):
+		self.confirm = ConfirmWin(Lng.exit_the_application, "blue", "blue")
+		self.confirm.ok_clicked.connect(self.on_exit)
+		self.confirm.center_to_parent(self)
+		self.confirm.show()
 
 	def on_root_thumbnails_changed(self, _show_root: bool):
 		# высота подписи зависит от настройки, поэтому пересобираем сетку;

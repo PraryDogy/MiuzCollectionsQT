@@ -1050,3 +1050,11 @@ class Lng(metaclass=LngMeta):
 		"Закрыть календарь",
 		"Close calendar"
 	)
+	exit = (
+		"Выход",
+		"Exit"
+	)
+	exit_the_application = (
+		"Выйти из приложения?",
+		"Exit the application?",
+	)

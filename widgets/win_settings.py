@@ -1521,6 +1521,7 @@ class WinSettings(UMainWindow):
 	mf_renamed = pyqtSignal(str)
 	update_root_thumbnails = pyqtSignal(bool)   # наружу, главному окну
 	scan_interval_changed = pyqtSignal()   # наружу, главному окну
+	exit_clicked = pyqtSignal()
 
 	WIDTH = 700
 
@@ -1575,6 +1576,10 @@ class WinSettings(UMainWindow):
 		register(self.new_catalog_btn, "add.svg")
 
 		btn_lay.addStretch()
+
+		self.exit_btn = UPushButton(Lng.exit)
+		self.exit_btn.clicked.connect(self.exit_clicked.emit)
+		btn_lay.addWidget(self.exit_btn)
 
 		self.close_btn = ActiveButton(Lng.close_settings)
 		self.close_btn.clicked.connect(self.deleteLater)
