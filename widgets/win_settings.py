@@ -908,6 +908,7 @@ class GeneralSettings(DarkGroupBox):
 		self.title_wid.set_margins(2, 0, 2, 0)
 		v_lay.addWidget(self.title_wid)
 
+		# высота заголовка основных настроек и mf settings должна совпадать
 		self.title_wid.setFixedHeight(30)
 
 		self.rebootable_settings = RebootableSettings()
@@ -1348,6 +1349,7 @@ class MfSettings(DarkGroupBox):
 		self.main_lay = main_lay
 
 		title_wrapper = TransparentWidget()
+		# высота заголовка основных настроек и mf settings должна совпадать
 		title_wrapper.setFixedHeight(30)
 		self.main_lay.addWidget(title_wrapper)
 		title_lay = QHBoxLayout(title_wrapper)
