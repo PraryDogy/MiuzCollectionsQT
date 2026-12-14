@@ -965,7 +965,7 @@ class NewThumbnailsLoader(URunnable):
 		self.sigs = NewThumbnailsWorker()
 		self.mf = mf
 		self.rel_paths = list(rel_paths)
-		self.readable_date = ReadableDateItem(JsonData.lng_index)
+		self.readable_date = ReadableDateItem()
 
 	def task(self):
 		self.load_thumbnails()

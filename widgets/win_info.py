@@ -93,7 +93,7 @@ class WinInfo(UMainWindow):
 		self.set_close_only()
 		self.setWindowTitle(Lng.info)
 
-		self.readable_date = ReadableDateItem(JsonData.lng_index)
+		self.readable_date = ReadableDateItem()
 		self.labels: dict[str, TransparentLabel] = {}
 		self.data_item = data_item
 		self.abs_path = data_item.abs_path

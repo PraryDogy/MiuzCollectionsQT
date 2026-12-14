@@ -109,7 +109,7 @@ class WinCalendar(UMainWindow):
 	# Теперь принимаем date, который может быть невалидным или None
 	def __init__(self, date: QDate=None):
 		super().__init__()
-		self.readable_date = ReadableDateItem(JsonData.lng_index)
+		self.readable_date = ReadableDateItem()
 		self.date_now = QDate.currentDate()
 
 		# --- РАЗДЕЛЕНИЕ ЛОГИКИ ---
