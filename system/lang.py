@@ -988,3 +988,7 @@ class Lng(metaclass=LngMeta):
 			"{count} новых, нажмите, чтобы показать",
 			"{count} new, click to show"
 		)
+	new = (
+		"Новые",
+		"New"
+	)

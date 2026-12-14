@@ -1,30 +1,30 @@
 import os
 
 import numpy as np
-from PyQt6.QtCore import (QMimeData, QPoint, QRect, QSize, Qt, QTimer, QUrl,
-						  pyqtSignal)
+from PyQt6.QtCore import (QMimeData, QPoint, QRect, QRectF, QSize, Qt, QTimer,
+                          QUrl, pyqtSignal)
 from PyQt6.QtGui import (QAction, QColor, QContextMenuEvent, QDrag, QFont,
-						 QFontMetrics, QIcon, QImage, QKeyEvent, QMouseEvent,
-						 QPainter, QPixmap, QResizeEvent)
+                         QFontMetrics, QIcon, QImage, QKeyEvent, QMouseEvent,
+                         QPainter, QPen, QPixmap, QResizeEvent)
 from PyQt6.QtSvgWidgets import QSvgWidget
 from PyQt6.QtWidgets import (QApplication, QGridLayout, QHBoxLayout,
-							 QRubberBand, QVBoxLayout)
+                             QRubberBand, QVBoxLayout)
 
 from cfg import Dynamic, JsonData, Static
 from system.icon_cache import gray, register
 from system.items import DataItem, Mf
 from system.lang import Lng
 from system.runnable import (AppsScanner, ThumbArrayTask, ThumbLoadTask,
-							 ThumbSignals, ThumbnailsLoader, UThreadPool)
+                             ThumbnailsLoader, ThumbSignals, UThreadPool)
 from system.utils import Utils
 
 from ._base_widgets import (FlowLayout, TagWidget, TransparentFrame,
-							TransparentLabel, TransparentWidget, UMenu,
-							UPushButton, UScrollVerticalArea, USep)
+                            TransparentLabel, TransparentWidget, UMenu,
+                            UPushButton, UScrollVerticalArea, USep)
 from .actions import (CollageAction, CopyFiles, CopyPath, GoToThumbnail,
-					  OpenInView, PasteFiles, RemoveFiles, RevealInFinder,
-					  Save, ScanerRestart, SetFav, UpdateThumbAction,
-					  WinInfoAction)
+                      OpenInView, PasteFiles, RemoveFiles, RevealInFinder,
+                      Save, ScanerRestart, SetFav, UpdateThumbAction,
+                      WinInfoAction)
 from .win_filters import DatesWidget
 
 CONTROLS_MARGIN = 10
@@ -32,13 +32,14 @@ CONTROLS_MARGIN = 10
 
 class ThumbImgWidget(TransparentLabel):
 	_badge_font = None  # общий для всех миниатюр, создаётся лениво
+	_new_color = QColor(22, 120, 52)      # тёмно-зелёный: белый текст контрастен (около 5.6:1)
 
 	def __init__(self):
 		super().__init__()
 		self.setAlignment(Qt.AlignmentFlag.AlignCenter)
 		self._saved_pixmap = None
 		self.badge_text = ""
-		self._badge_rect: QRect | None = None  # пересчитывается при смене текста или размера
+		self._is_new = False
 
 	@classmethod
 	def _get_font(cls) -> QFont:
@@ -51,30 +52,55 @@ class ThumbImgWidget(TransparentLabel):
 
 	def set_badge_text(self, text: str):
 		self.badge_text = text
-		self._badge_rect = None  # пересчитаем в paintEvent
+		self.update()
 
-	def _calc_badge_rect(self, painter: QPainter) -> QRect:
-		painter.setFont(self._get_font())
-		fm = painter.fontMetrics()
-		w = fm.horizontalAdvance(self.badge_text) + 8
-		h = fm.height() + 4
-		return QRect(self.width() - w - 4, 4, w, h)
+	def set_new(self, value: bool):
+		if self._is_new != value:
+			self._is_new = value
+			self.update()
+
+	@staticmethod
+	def _draw_badge(p: QPainter, rect: QRect, text: str, bg: QColor):
+		r = QRectF(rect)
+		# тень: тёмный слой на 1 px ниже, плашка не теряется на светлых фото
+		p.setPen(Qt.PenStyle.NoPen)
+		p.setBrush(QColor(0, 0, 0, 90))
+		p.drawRoundedRect(r.translated(0, 1), 4, 4)
+		# сама плашка без обводки
+		p.setPen(Qt.PenStyle.NoPen)
+		p.setBrush(bg)
+		p.drawRoundedRect(r, 4, 4)
+		# текст
+		p.setPen(QColor(255, 255, 255))
+		p.drawText(rect, Qt.AlignmentFlag.AlignCenter, text)
 
 	def paintEvent(self, event):
 		super().paintEvent(event)
-		if not self.badge_text or self.pixmap() is None or self.pixmap().isNull():
+		has_pixmap = self.pixmap() is not None and not self.pixmap().isNull()
+		show_ext = bool(self.badge_text) and has_pixmap
+		if not show_ext and not self._is_new:
 			return
+
 		p = QPainter(self)
 		p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-		if self._badge_rect is None or self._badge_rect.right() + 4 != self.width():
-			self._badge_rect = self._calc_badge_rect(p)
-		rect = self._badge_rect
-		p.setPen(Qt.PenStyle.NoPen)
-		p.setBrush(QColor(0, 0, 0, 170))
-		p.drawRoundedRect(rect, 3, 3)
-		p.setPen(QColor(255, 255, 255))
 		p.setFont(self._get_font())
-		p.drawText(rect, Qt.AlignmentFlag.AlignCenter, self.badge_text)
+		fm = p.fontMetrics()
+
+		pad_x, pad_y, margin = 6, 3, 6
+		h = fm.height() + pad_y * 2
+
+		top = margin
+		if show_ext:
+			w = fm.horizontalAdvance(self.badge_text) + pad_x * 2
+			rect = QRect(self.width() - w - margin, top, w, h)
+			self._draw_badge(p, rect, self.badge_text, QColor(0, 0, 0, 230))
+			top += h + 4
+
+		if self._is_new:
+			w = fm.horizontalAdvance(Lng.new) + pad_x * 2
+			rect = QRect(self.width() - w - margin, top, w, h)
+			self._draw_badge(p, rect, Lng.new, self._new_color)
+
 		p.end()
 
 	def show_updating(self):
@@ -242,6 +268,9 @@ class Thumb(TransparentFrame):
 
 	def set_no_frame(self):
 		self._set_framed(False)
+
+	def set_new(self, value: bool):
+		self.img_wid.set_new(value)
 
 	# --- Картинка ---
 
@@ -756,6 +785,8 @@ class Grid(UScrollVerticalArea):
 
 		# новые файлы, пришедшие пока пользователь не наверху: показываем по запросу
 		self._pending_new: dict[str, DataItem] = {}
+		# пути файлов, помеченных как новые (бейдж): живут до выделения или пересборки сетки
+		self._new_paths: set[str] = set()
 
 		# --- Дозагрузка ---
 		self._loading_more = False             # защита от параллельных запросов
@@ -901,6 +932,9 @@ class Grid(UScrollVerticalArea):
 		if wid not in self._sel:
 			self._sel[wid] = None
 			wid.set_frame()
+			if wid.data_item.rel_path in self._new_paths:
+				self._new_paths.discard(wid.data_item.rel_path)
+				wid.set_new(False)
 			self._notify_selection()
 
 	def _remove_sel(self, wid: Thumb):
@@ -1095,6 +1129,7 @@ class Grid(UScrollVerticalArea):
 			if self.wid_under_mouse is w:
 				self.wid_under_mouse = None
 			del self.url_to_wid[w.data_item.rel_path]
+			self._new_paths.discard(w.data_item.rel_path)
 			self._pixmap_pool.forget(w)
 			self.grid_lay.removeWidget(w)
 			w.hide()
@@ -1156,6 +1191,8 @@ class Grid(UScrollVerticalArea):
 			for item in items:
 				wid = self.thumb_cls(item)
 				wid.set_no_frame()
+				wid.set_new(True)
+				self._new_paths.add(item.rel_path)
 				new_widgets[item.rel_path] = wid
 			self.url_to_wid = {**new_widgets, **self.url_to_wid}
 		finally:
@@ -1190,6 +1227,9 @@ class Grid(UScrollVerticalArea):
 		"""Удаляет все виджеты сетки (при полной перезагрузке)."""
 		self._pixmap_pool.clear()
 		self._pending_new.clear()
+		self._pixmap_pool.clear()
+		self._pending_new.clear()
+		self._new_paths.clear()
 		self._update_up_btn(0)
 		for w in self.url_to_wid.values():
 			self.grid_lay.removeWidget(w)
