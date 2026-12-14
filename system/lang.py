@@ -143,8 +143,22 @@ class Lng(metaclass=LngMeta):
 		"{current} из {total}",
 		"{current} from {total}"
 	)
-	from_second_ = ("С", "From")
-	in_ = ("в", "in")
+	date_from = (
+		"С {date}",
+		"From {date}"
+	)
+	date_to = (
+		"По {date}",
+		"To {date}"
+	)
+	date_from_to = (
+		"С {date_start} по {date_end}",
+		"From {date_start} to {date_end}"
+	)
+	copying_in = (
+		"Копирование в {dest}",
+		"Copying to {dest}"
+	)
 	copy_file = ("Копировать файл (⌘ + C)", "Copy file (⌘ + C)")
 	copy_files = ("Копировать файлы (⌘ + C)", "Copy files (⌘ + C)")
 	copy = ("Cкопировать (⌘ + C)", "Copy (⌘ + C)")
@@ -235,7 +249,6 @@ class Lng(metaclass=LngMeta):
 	selected_dates = ("Выбранные даты", "Selected dates")
 	all_time = ("За все время", "All time")
 	all_images = ("Все изображения", "All images")
-	to_ = ("По", "To")
 	not_selected = ("Не выбрано", "Not set")
 	selected = ("Выбрано", "Selected")
 	preset_today = ("Сегодня", "Today")

@@ -157,7 +157,7 @@ class WinCopyFiles(UMainWindow):
 			dst_text = Mf.current_mf.mf_alias
 
 		self.setWindowTitle(Lng.copying)
-		self.top_label.setText(f'{Lng.copying} {Lng.in_} \"{dst_text}\"')
+		self.top_label.setText(Lng.copying_in.format(dest=dst_text))
 		self.bottom_label.setText(Lng.preparing)
 
 		self.copy_item = CopyTaskItem(

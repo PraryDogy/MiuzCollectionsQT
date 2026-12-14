@@ -283,13 +283,13 @@ class DatesWidget(DarkGroupBox):
 		elif start is not None and end is not None and (start, end) in self.dates_dict:
 			text = self.dates_dict[start, end]
 		elif start is not None and end is None:
-			text = f"{Lng.from_second_} {self.readable_date_wid.get_readable_date(start)}"
+			text = Lng.date_from.format(date=self.readable_date_wid.get_readable_date(start))
 		elif start is None and end is not None:
-			text = f"{Lng.to_} {self.readable_date_wid.get_readable_date(end)}"
+			text = Lng.date_to.forman(date=self.readable_date_wid.get_readable_date(end))
 		else:
 			str_from = self.readable_date_wid.get_readable_date(start)
 			str_to = self.readable_date_wid.get_readable_date(end)
-			text = f"{Lng.from_second_} {str_from} {Lng.to_.lower()} {str_to}"
+			text = Lng.date_from_to.format(date_start=str_from, date_end=str_to)
 
 		DatesWidget.readable_date = text.lower()
 		self.dynamic_label.setText(f"{Lng.selected_dates}: {text.lower()}")
