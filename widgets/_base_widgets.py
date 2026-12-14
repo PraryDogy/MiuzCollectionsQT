@@ -1526,6 +1526,7 @@ class MfPathWidget(LightHoverGroupBox):
 
 		self.title_wid.raise_()
 		self.update_ui()
+		self.ensurePolished()
 
 	def _set_accent_state(self, state: str):
 		if self.accent.property("state") == state:
