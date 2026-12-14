@@ -1042,3 +1042,7 @@ class Lng(metaclass=LngMeta):
 		"Закрыть фильтры",
 		"Close filters"
 	)
+	close_calendar = (
+		"Закрыть календарь",
+		"Close calendar"
+	)

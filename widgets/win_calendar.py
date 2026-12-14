@@ -97,10 +97,9 @@ class CalendarCircle(TransparentLabel):
 	pass
 
 
-
-
 class WinCalendar(UMainWindow):
 	date_selected = pyqtSignal(QDate)
+	reset_clicked = pyqtSignal()
 	min_year = 2015
 	cell_size = (45, 35)
 	svg_nav_size = (15, 15)
@@ -210,17 +209,13 @@ class WinCalendar(UMainWindow):
 		self.btn_container_layout.setContentsMargins(0, 0, 0, 0)
 		self.btn_container_layout.setSpacing(5)
 
+		self.btn_container_layout.addStretch(1)
+
 		self.reset_button = UPushButton(Lng.reset)
 		self.reset_button.clicked.connect(self.reset_button_cmd)
 		self.btn_container_layout.addWidget(self.reset_button)
 
-		self.btn_container_layout.addStretch(1)
-
-		cancel_btn = UPushButton(Lng.cancel)
-		cancel_btn.clicked.connect(self.deleteLater)
-		self.btn_container_layout.addWidget(cancel_btn)
-
-		self.done_btn = ActiveButton(Lng.apply)
+		self.done_btn = ActiveButton(Lng.close_calendar)
 		self.done_btn.clicked.connect(self.ok_btn_cmd)
 		self.btn_container_layout.addWidget(self.done_btn)
 
@@ -239,16 +234,13 @@ class WinCalendar(UMainWindow):
 		circle.show()
 
 	def ok_btn_cmd(self):
-		# Отправляем выбранную дату, либо пустой (невалидный) QDate, если None
-		emit_date = self.selected_date if self.selected_date else QDate()
-		self.date_selected.emit(emit_date)
 		self.deleteLater()
 
 	def reset_button_cmd(self):
-		# Сбрасываем выделение и возвращаем сетку на текущий месяц
-		self.selected_date = self.date_on_load
-		self.view_date = self.date_on_load
-		self.update_calendar()
+		self.reset_clicked.emit()
+		self.selected_date = self.date_now
+		self.view_date = self.date_now
+		self._update_calendar()
 
 	def create_calendar_widget(self):
 		self.calendar_widget = TransparentWidget()
@@ -349,6 +341,11 @@ class WinCalendar(UMainWindow):
 			self.update_calendar()
 
 	def update_calendar(self):
+		self._update_calendar()
+		emit_date = self.selected_date if self.selected_date else QDate()
+		self.date_selected.emit(emit_date)
+
+	def _update_calendar(self):
 		self.update_dynamic_label()
 
 		# Отрисовываем сетку на основе view_date
