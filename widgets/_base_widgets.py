@@ -1526,7 +1526,6 @@ class MfPathWidget(LightHoverGroupBox):
 
 		self.title_wid.raise_()
 		self.update_ui()
-		self.ensurePolished()
 
 	def _set_accent_state(self, state: str):
 		if self.accent.property("state") == state:
@@ -1542,11 +1541,13 @@ class MfPathWidget(LightHoverGroupBox):
 	def update_ui(self):
 		if self._path_exists():
 			self.title_wid.set_text(Lng.connected)
-			self.mf_path_wid.setText(self.draft_mf_path)
-			self.descr_wid.setText(Lng.catalog_was_found)
 			self.title_wid.svg_widget.load(str(Static.COLOR_ICONS / "connection_green.svg"))
+			self.descr_wid.setText(Lng.catalog_was_found)
 			self.setToolTip(self.draft_mf_path)
 			self._set_accent_state("ok")
+
+			self.mf_path_wid.setText(self.draft_mf_path)
+
 		else:
 			self.title_wid.set_text(Lng.no_connection)
 			self.title_wid.svg_widget.load(str(Static.COLOR_ICONS / "connection_red.svg"))
