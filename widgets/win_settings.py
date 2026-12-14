@@ -1561,7 +1561,7 @@ class WinSettings(UMainWindow):
 		self.init_right_side()
 
 		# кнопки внизу правой части: растяжка прижимает блок к низу
-		self.right_lay.addStretch(1)
+		self.central_layout.addStretch(1)
 
 		btn_wrapper = TransparentWidget()
 		self.central_layout.addWidget(btn_wrapper)
