@@ -184,7 +184,7 @@ class ThumbnailsLoader(URunnable):
 	def __init__(self):
 		super().__init__()
 		self.sigs = ThumbnailsLoader.Sigs()
-		self.readable_date = ReadableDateItem(JsonData.lng_index)
+		self.readable_date = ReadableDateItem()
 
 	def task(self):
 		try:

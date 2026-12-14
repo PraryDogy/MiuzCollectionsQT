@@ -100,22 +100,11 @@ class CalendarTag(TagWidget):
 
 class DatesWidget(DarkGroupBox):
 	load_st_grid = pyqtSignal()
-	readable_date = None
 
 	def __init__(self, parent=None):
 		super().__init__(parent)
 
-		_today = QDate.currentDate()
-		self.readable_date_wid = ReadableDateItem(JsonData.lng_index)
-
-		self.dates_dict = {
-			(_today, _today): Lng.preset_today,
-			(_today.addDays(-1), _today.addDays(-1)): Lng.preset_yesterday,
-			(_today.addDays(-7), _today): Lng.preset_week,
-			(_today.addDays(-14), _today): Lng.preset_two_weeks,
-			(_today.addMonths(-1), _today): Lng.preset_month,
-			(_today.addYears(-1), _today): Lng.preset_year,
-		}
+		self.readable = ReadableDateItem()
 
 		self.main_layout = QVBoxLayout(self)
 		self.main_layout.setContentsMargins(5, 5, 5, 5)
@@ -137,13 +126,7 @@ class DatesWidget(DarkGroupBox):
 		self.main_layout.addSpacing(5)
 
 		self.preset_menu = UMenu(parent=self)
-
-		for qdates, text in self.dates_dict.items():
-			action = QAction(text, self.preset_menu)
-			action.triggered.connect(
-				lambda _, d=qdates: self.apply_dates(d[0], d[1])
-			)
-			self.preset_menu.addAction(action)
+		self.preset_menu.aboutToShow.connect(self._rebuild_preset_menu)
 
 		self.date_btns_widget = TransparentWidget()
 		self.date_btns_layout = QHBoxLayout(self.date_btns_widget)
@@ -179,6 +162,15 @@ class DatesWidget(DarkGroupBox):
 
 		self.refresh_labels()
 
+	def _rebuild_preset_menu(self):
+		self.preset_menu.clear()
+		for start, end, text in self.readable.presets():
+			action = QAction(text, self.preset_menu)
+			action.triggered.connect(
+				lambda _, s=start, e=end: self.apply_dates(s, e)
+			)
+			self.preset_menu.addAction(action)
+
 	# --- состояние берём напрямую из Dynamic ---
 
 	@staticmethod
@@ -188,9 +180,6 @@ class DatesWidget(DarkGroupBox):
 	@staticmethod
 	def current_end() -> QDate | None:
 		return _to_qdate(Dynamic.py_date_end)
-
-	def is_all_time(self) -> bool:
-		return Dynamic.py_date_start is None and Dynamic.py_date_end is None
 
 	def date_digits(self, q_date: QDate) -> str:
 		return q_date.toString("dd.MM.yyyy")
@@ -258,40 +247,18 @@ class DatesWidget(DarkGroupBox):
 		self.update_readable_date_label()
 
 	def set_date_buttons_text(self):
-		empty_text = Lng.not_selected
 		start, end = self.current_start(), self.current_end()
 
-		if start is None:
-			self.left_calendar_tag.text_widget.setText(empty_text)
-			self.left_calendar_tag.set_qss_style(self.left_calendar_tag.qss_gray)
-		else:
-			self.left_calendar_tag.text_widget.setText(self.date_digits(start))
-			self.left_calendar_tag.set_qss_style(self.left_calendar_tag.qss_green)
-
-		if end is None:
-			self.right_calendar_tag.text_widget.setText(empty_text)
-			self.right_calendar_tag.set_qss_style(self.right_calendar_tag.qss_gray)
-		else:
-			self.right_calendar_tag.text_widget.setText(self.date_digits(end))
-			self.right_calendar_tag.set_qss_style(self.right_calendar_tag.qss_green)
+		for tag, value in ((self.left_calendar_tag, start), (self.right_calendar_tag, end)):
+			if value is None:
+				tag.text_widget.setText(Lng.not_selected)
+				tag.set_qss_style(tag.qss_gray)
+			else:
+				tag.text_widget.setText(self.date_digits(value))
+				tag.set_qss_style(tag.qss_green)
 
 	def update_readable_date_label(self):
-		start, end = self.current_start(), self.current_end()
-
-		if self.is_all_time():
-			text = Lng.all_time
-		elif start is not None and end is not None and (start, end) in self.dates_dict:
-			text = self.dates_dict[start, end]
-		elif start is not None and end is None:
-			text = Lng.date_from.format(date=self.readable_date_wid.get_readable_date(start))
-		elif start is None and end is not None:
-			text = Lng.date_to.format(date=self.readable_date_wid.get_readable_date(end))
-		else:
-			str_from = self.readable_date_wid.get_readable_date(start)
-			str_to = self.readable_date_wid.get_readable_date(end)
-			text = Lng.date_from_to.format(date_start=str_from, date_end=str_to)
-
-		DatesWidget.readable_date = text.lower()
+		text = self.readable.get_full_date_row(self.current_start(), self.current_end())
 		self.dynamic_label.setText(f"{Lng.selected_dates}: {text.lower()}")
 
 

@@ -349,6 +349,22 @@ class ReadableDateItem:
 		lng, country = data.get(JsonData.lng_index)
 		self.q_locale = QLocale(lng, country)
 
+	@staticmethod
+	def presets(today: QDate | None = None) -> list[tuple[QDate, QDate, str]]:
+		"""
+		Быстрые периоды в порядке показа: (начало, конец, название).
+		Считаются от текущей даты при каждом вызове, поэтому не устаревают.
+		"""
+		today = today or QDate.currentDate()
+		return [
+			(today, today, Lng.preset_today),
+			(today.addDays(-1), today.addDays(-1), Lng.preset_yesterday),
+			(today.addDays(-7), today, Lng.preset_week),
+			(today.addDays(-14), today, Lng.preset_two_weeks),
+			(today.addMonths(-1), today, Lng.preset_month),
+			(today.addYears(-1), today, Lng.preset_year),
+		]
+
 	def get_full_date_row(self, date_start: QDate = None, date_end: QDate = None) -> str:
 		"""
 		Готовая строка периода:
@@ -362,7 +378,7 @@ class ReadableDateItem:
 			return Lng.all_time
 
 		if date_start is not None and date_end is not None:
-			preset = self._preset_name(date_start, date_end)
+			preset = self.preset_name(date_start, date_end)
 			if preset:
 				return preset
 			return Lng.date_from_to.format(
@@ -375,28 +391,20 @@ class ReadableDateItem:
 
 		return Lng.date_to.format(date=self.get_readable_date(date_end))
 
-	@staticmethod
-	def _preset_name(date_start: QDate, date_end: QDate) -> str | None:
-		"""Название быстрого периода, если диапазон совпадает с одним из пресетов."""
-		today = QDate.currentDate()
-		presets = {
-			(today, today): Lng.preset_today,
-			(today.addDays(-1), today.addDays(-1)): Lng.preset_yesterday,
-			(today.addDays(-7), today): Lng.preset_week,
-			(today.addDays(-14), today): Lng.preset_two_weeks,
-			(today.addMonths(-1), today): Lng.preset_month,
-			(today.addYears(-1), today): Lng.preset_year,
-		}
-		return presets.get((date_start, date_end))	
+	def preset_name(self, date_start: QDate, date_end: QDate) -> str | None:
+		"""Название пресета, если диапазон совпадает с одним из них."""
+		for start, end, name in self.presets():
+			if start == date_start and end == date_end:
+				return name
+		return None
 
-	def get_readable_date(self, date: QDate = None):
+	def get_readable_date(self, date: QDate = None) -> str | None:
 		"""
 		10 января 1991
 		"""
 		if date:
 			return self.q_locale.toString(date, "d MMMM yyyy")
-		else:
-			return None
+		return None
 
 	@staticmethod
 	def qdate_from_timestamp(timestamp: float) -> QDate:

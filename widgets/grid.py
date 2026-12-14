@@ -574,7 +574,7 @@ class GridTag(TagWidget):
 
 class GridDatesTag(GridTag):
 	def __init__(self):
-		super().__init__(DatesWidget.readable_date, "calendar.svg")
+		super().__init__(self.get_date(), "calendar.svg")
 		self.right_svg_clicked.connect(self.reset_dates)
 		self.text_widget.setMaximumWidth(250)
 
@@ -582,13 +582,13 @@ class GridDatesTag(GridTag):
 		Dynamic.py_date_start = None
 		Dynamic.py_date_end = None
 
-	def update_langs(self):
-		return
-		item = ReadableDateItem(JsonData.lng_index)
-		date_start = item.get_readable_date(Dynamic.py_date_start)
-		date_end = item.get_readable_date(Dynamic.py_date_end)
-		print(date_start, date_end)
+	def get_date(self):
+		item = ReadableDateItem()
+		return item.get_full_date_row(Dynamic.py_date_start, Dynamic.py_date_end)
 
+	def update_langs(self):
+		date = self.get_date()
+		self.text_widget.setText(date)
 
 class GridWordTag(GridTag):
 	def __init__(self, text: str):
