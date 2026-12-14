@@ -191,7 +191,7 @@ class WinMain(UMainWindow):
 			lambda: self._replace_unavailable(())
 		)
 		self.bar_top.open_smb_win.connect(
-			lambda mf: self.open_win_smb(mf)
+			lambda mf: self.open_win_smb(mf, dialog=True)
 		)
 		self._render_connection_state()
 
