@@ -11,9 +11,10 @@ from pathlib import Path
 import numpy as np
 from PyQt6.QtCore import QDate, QLocale
 
-from cfg import Static
+from cfg import JsonData, Static
 
 from .image_reader import ImageReader
+from .lang import Lng
 from .utils import Utils
 
 
@@ -340,19 +341,62 @@ class Servers:
 
 
 class ReadableDateItem:
-	def __init__(self, lng_index: int):
+	def __init__(self):
 		data = {
 			0: (QLocale.Language.Russian, QLocale.Country.Russia),
 			1: (QLocale.Language.English, QLocale.Country.UnitedStates),
 		}
-		lng, country = data.get(lng_index)
+		lng, country = data.get(JsonData.lng_index)
 		self.q_locale = QLocale(lng, country)
 
-	def get_readable_date(self, date: QDate):
+	def get_full_date_row(self, date_start: QDate = None, date_end: QDate = None) -> str:
+		"""
+		Готовая строка периода:
+		- Lng.all_time: даты не заданы
+		- сегодня / вчера / за неделю / за две недели / за месяц / за год
+		- с 10 января 1991
+		- по 10 января 1991
+		- с 10 января 1991 по 15 февраля 1992
+		"""
+		if date_start is None and date_end is None:
+			return Lng.all_time
+
+		if date_start is not None and date_end is not None:
+			preset = self._preset_name(date_start, date_end)
+			if preset:
+				return preset
+			return Lng.date_from_to.format(
+				date_start=self.get_readable_date(date_start),
+				date_end=self.get_readable_date(date_end),
+			)
+
+		if date_end is None:
+			return Lng.date_from.format(date=self.get_readable_date(date_start))
+
+		return Lng.date_to.format(date=self.get_readable_date(date_end))
+
+	@staticmethod
+	def _preset_name(date_start: QDate, date_end: QDate) -> str | None:
+		"""Название быстрого периода, если диапазон совпадает с одним из пресетов."""
+		today = QDate.currentDate()
+		presets = {
+			(today, today): Lng.preset_today,
+			(today.addDays(-1), today.addDays(-1)): Lng.preset_yesterday,
+			(today.addDays(-7), today): Lng.preset_week,
+			(today.addDays(-14), today): Lng.preset_two_weeks,
+			(today.addMonths(-1), today): Lng.preset_month,
+			(today.addYears(-1), today): Lng.preset_year,
+		}
+		return presets.get((date_start, date_end))	
+
+	def get_readable_date(self, date: QDate = None):
 		"""
 		10 января 1991
 		"""
-		return self.q_locale.toString(date, "d MMMM yyyy")
+		if date:
+			return self.q_locale.toString(date, "d MMMM yyyy")
+		else:
+			return None
 
 	@staticmethod
 	def qdate_from_timestamp(timestamp: float) -> QDate:

@@ -12,7 +12,7 @@ from PyQt6.QtWidgets import (QApplication, QGridLayout, QHBoxLayout,
 
 from cfg import Dynamic, JsonData, Static
 from system.icon_cache import gray, register
-from system.items import DataItem, Mf
+from system.items import DataItem, Mf, ReadableDateItem
 from system.lang import Lng
 from system.runnable import (AppsScanner, ThumbArrayTask, ThumbLoadTask,
                              ThumbnailsLoader, ThumbSignals, UThreadPool)
@@ -355,6 +355,7 @@ class UpBtn(TransparentFrame):
 		self.setCursor(Qt.CursorShape.PointingHandCursor)
 		self.setFixedSize(40, 40)
 		self._pending = 0
+		self.count = 0
 
 		lay = QVBoxLayout(self)
 		lay.setContentsMargins(0, 0, 0, 0)
@@ -367,8 +368,12 @@ class UpBtn(TransparentFrame):
 
 		register(self.svg, "arrow_up.svg")
 
+	def update_langs(self):
+		self.setToolTip(Lng.x_new_images.format(count=self.count) if self.count else "")
+
 	def set_pending(self, count: int):
 		self._pending = count
+		self.count = count
 		self.setToolTip(Lng.x_new_images.format(count=count) if count else "")
 		self.update()
 
@@ -563,6 +568,9 @@ class GridTag(TagWidget):
 		register(self.left_svg_widget, l_icon)
 		register(self.right_svg_widget, self.RIGHT_ICON)
 
+	def update_lang(self):
+		raise Exception ("забыл переназначить update lang")
+
 
 class GridDatesTag(GridTag):
 	def __init__(self):
@@ -574,6 +582,13 @@ class GridDatesTag(GridTag):
 		Dynamic.py_date_start = None
 		Dynamic.py_date_end = None
 
+	def update_langs(self):
+		return
+		item = ReadableDateItem(JsonData.lng_index)
+		date_start = item.get_readable_date(Dynamic.py_date_start)
+		date_end = item.get_readable_date(Dynamic.py_date_end)
+		print(date_start, date_end)
+
 
 class GridWordTag(GridTag):
 	def __init__(self, text: str):
@@ -582,6 +597,9 @@ class GridWordTag(GridTag):
 
 	def remove_word_tag(self, *args):
 		Dynamic.word_tags_list.remove(self.text_widget.text())
+
+	def update_langs(self):
+		pass
 
 
 class GridFavTag(GridTag):
@@ -592,6 +610,9 @@ class GridFavTag(GridTag):
 	def disable_fav_tag(self, *args):
 		Dynamic.favs_tag_enabled = False
 
+	def update_langs(self):
+		self.text_widget.setText(Lng.favorites)
+
 
 class GridNoSubfoldersTag(GridTag):
 	def __init__(self):
@@ -601,15 +622,32 @@ class GridNoSubfoldersTag(GridTag):
 	def disable_subfolders_tag(self, *args):
 		Dynamic.no_subfolders_tag_enabled = False
 
+	def update_langs(self):
+		self.text_widget.setText(Lng.without_subfolders)
+
 
 class GridTextSearchTag(GridTag):
 	def __init__(self):
 		super().__init__(", ".join(Dynamic.search_words_list), "text_edit.svg")
 
+	def update_langs(self):
+		pass
+
 
 class GridImgSearchTag(GridTag):
 	def __init__(self):
 		super().__init__(Lng.image_search, "camera.svg")
+
+	def update_langs(self):
+		self.text_widget.setText(Lng.image_search)
+
+
+class ResetTag(GridTag):
+	def __init__(self):
+		super().__init__(text=Lng.reset_all, l_icon=gray("restore.svg"))
+
+	def update_langs(self):
+		self.text_widget.setText(Lng.reset_all)
 
 
 class TagsWidget(TransparentWidget):
@@ -679,14 +717,15 @@ class TagsWidget(TransparentWidget):
 				self.flow_layout.addWidget(tag)
 
 		if self._has_filters():
-			tag = TagWidget(
-				text=Lng.reset_all,
-				l_svg=gray("restore.svg")
-			)
-			tag.set_qss_style(tag.qss_red)
-			tag.clicked.connect(self.reset_all_filters.emit)
-			self.flow_layout.addWidget(tag)
-			register(tag.left_svg_widget, "restore.svg")
+			self.tag_reset = ResetTag()
+			self.tag_reset.set_qss_style(tag.qss_red)
+			self.tag_reset.clicked.connect(self.reset_all_filters.emit)
+			self.flow_layout.addWidget(self.tag_reset)
+			register(self.tag_reset.left_svg_widget, "restore.svg")
+
+	def update_langs(self):
+		for i in self.findChildren(TagWidget):
+			i.update_langs()
 
 	def refresh(self):
 		while self.flow_layout.count():
@@ -883,6 +922,11 @@ class Grid(UScrollVerticalArea):
 
 		for url, thumb in self.url_to_wid.items():
 			thumb.update_langs()
+
+		self.up_btn.update_langs()
+
+		if hasattr(self, "tags_widget"):
+			self.tags_widget.update_langs()
 
 	# --- Кнопка «наверх» и счётчик новых ---
 
