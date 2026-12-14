@@ -33,7 +33,7 @@ class SuperWarnWin(UMainWindow):
 
 		self.central_layout.addSpacing(10)
 
-		self.change_path_btn = ActiveButton(Lng.change_path)
+		self.change_path_btn = ActiveButton(Lng.change_catalog_path)
 		self.change_path_btn.clicked.connect(self.change_path_cmd)
 		self.central_layout.addWidget(self.change_path_btn)
 

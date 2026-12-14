@@ -283,13 +283,13 @@ class DatesWidget(DarkGroupBox):
 		elif start is not None and end is not None and (start, end) in self.dates_dict:
 			text = self.dates_dict[start, end]
 		elif start is not None and end is None:
-			text = f"{Lng.from_text} {self.readable_date_wid.get_readable_date(start)}"
+			text = f"{Lng.from_second_} {self.readable_date_wid.get_readable_date(start)}"
 		elif start is None and end is not None:
-			text = f"{Lng.to_text} {self.readable_date_wid.get_readable_date(end)}"
+			text = f"{Lng.to_} {self.readable_date_wid.get_readable_date(end)}"
 		else:
 			str_from = self.readable_date_wid.get_readable_date(start)
 			str_to = self.readable_date_wid.get_readable_date(end)
-			text = f"{Lng.from_text} {str_from} {Lng.to_text.lower()} {str_to}"
+			text = f"{Lng.from_second_} {str_from} {Lng.to_.lower()} {str_to}"
 
 		DatesWidget.readable_date = text.lower()
 		self.dynamic_label.setText(f"{Lng.selected_dates}: {text.lower()}")
@@ -406,7 +406,7 @@ class UserTags(TransparentWidget):
 
 		self.text_win = InputTextWin(
 			title=Lng.new_tag,
-			description=Lng.new_tag_desc
+			description=Lng.choose_tag_name
 		)
 		self.text_win.setWindowTitle(Lng.new_tag)
 		self.text_win.center_to_parent(self.window())

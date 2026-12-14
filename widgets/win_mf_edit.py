@@ -48,7 +48,7 @@ class ImportAliasWin(UMainWindow):
 		group_lay.setSpacing(10)
 
 		title = TitleWidget(
-			title=Lng.alias_taken,
+			title=Lng.name_is_taken,
 			descr=Lng.alias_taken_long.format(mf_alias=taken_alias),
 			sep=False
 		)
@@ -84,7 +84,7 @@ class ImportAliasWin(UMainWindow):
 		name = name.replace("\n", " ").strip()
 
 		if Mf.is_alias_taken(name):
-			self.allert = AllertWin(Lng.alias_taken, "blue", "red")
+			self.allert = AllertWin(Lng.name_is_taken, "blue", "red")
 			self.allert.confirm_btn.setText(Lng.close)
 			self.allert.center_to_parent(self)
 			self.allert.show()
@@ -341,7 +341,7 @@ class NewMfWin(UMainWindow):
 
 		alias = mf_alias.replace("\n", " ").strip()
 		if Mf.is_alias_taken(alias):
-			self.allert = AllertWin(Lng.alias_taken, "blue", "red")
+			self.allert = AllertWin(Lng.name_is_taken, "blue", "red")
 			self.allert.confirm_btn.setText(Lng.close)
 			self.allert.center_to_parent(self)
 			self.allert.show()

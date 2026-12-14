@@ -176,7 +176,7 @@ class RebootableSettings(LightGroupBox):
 		self.lng_btn.setFixedWidth(50)
 
 		self.lng_row = RowArrowWidget(
-			Lng.language_max,
+			Lng.change_language,
 			Static.COLOR_ICONS / "language.svg",
 			right_widget=self.lng_btn,
 			arrow=False,
@@ -234,8 +234,8 @@ class RebootableSettings(LightGroupBox):
 		self.root_folder_actions = []
 
 		options = (
-			(Lng.show, True),
-			(Lng.not_show, False),
+			(Lng.on, True),
+			(Lng.off, False),
 		)
 
 		for title, value in options:
@@ -249,7 +249,7 @@ class RebootableSettings(LightGroupBox):
 		self.root_folder_btn.setMenu(menu)
 
 		self.root_folder_row = RowArrowWidget(
-			Lng.advanced_info,
+			Lng.show_root_name,
 			Static.COLOR_ICONS / "info 2.svg",
 			right_widget=self.root_folder_btn,
 			arrow=False,
@@ -263,9 +263,9 @@ class RebootableSettings(LightGroupBox):
 		self.root_folder_btn.setText(Lng.yes if JsonData.root_folder_name else Lng.no)
 
 	def update_langs(self):
-		self.lng_row.text_widget.setText(Lng.language_max)
+		self.lng_row.text_widget.setText(Lng.change_language)
 		self.scanner_row.text_widget.setText(Lng.search_interval)
-		self.root_folder_row.text_widget.setText(Lng.advanced_info)
+		self.root_folder_row.text_widget.setText(Lng.show_root_name)
 		self.set_root_btn_text()
 
 		self.spin.setSuffix(f" {Lng.minutes}")
@@ -401,7 +401,7 @@ class SizesWin(UMainWindow):
 		self.grid.setHorizontalSpacing(12)
 		self.grid.setVerticalSpacing(12)
 
-		for col, text in enumerate((Lng.folder, Lng.file_size, Lng.images)):
+		for col, text in enumerate((Lng.catalog, Lng.file_size, Lng.images)):
 			label = TransparentLabel(text)
 			label.setStyleSheet("font-weight: bold;")
 			self.grid.addWidget(label, 0, col)
@@ -540,7 +540,7 @@ class CatalogOrderWin(UMainWindow):
 
 		title = TitleWidget(
 			title=Lng.sort,
-			descr=Lng.catalog_sort_descr,
+			descr=Lng.drag_to_change_order,
 			sep=True
 		)
 		title.set_margins(5, 0, 5, 0)
@@ -654,7 +654,7 @@ class NonRebootableSettings(LightGroupBox):
 
 		main_layout.addWidget(USep())
 
-		self.erase_row = RowArrowWidget(Lng.erase_data, Static.COLOR_ICONS / "trash.svg")
+		self.erase_row = RowArrowWidget(Lng.erase_all_data, Static.COLOR_ICONS / "trash.svg")
 		self.erase_row.clicked.connect(self.erase_all_data)
 		main_layout.addWidget(self.erase_row)
 
@@ -673,7 +673,7 @@ class NonRebootableSettings(LightGroupBox):
 			restart_app()
 
 		self.confirm = ConfirmWin(Lng.reset_all_description, "red", "yellow")
-		self.confirm.confirm_btn.setText(Lng.erase_data)
+		self.confirm.confirm_btn.setText(Lng.erase_all_data)
 		self.confirm.ok_clicked.connect(fin)
 		self.confirm.center_to_parent(self.window())
 		self.confirm.show()
@@ -687,7 +687,7 @@ class NonRebootableSettings(LightGroupBox):
 		self.storage_row.text_widget.setText(Lng.data_storage_title)
 		self.order_row.text_widget.setText(Lng.catalog_sort)
 		self.finder_row.text_widget.setText(Lng.show_system_files)
-		self.erase_row.text_widget.setText(Lng.erase_data)
+		self.erase_row.text_widget.setText(Lng.erase_all_data)
 
 
 class ThemeBtn(TransparentFrame):
@@ -1011,7 +1011,7 @@ class MfRepairWidget(ArrowActionWidget):
 class MfRemoveWidget(ArrowActionWidget):
 	def __init__(self):
 		super().__init__(
-			Lng.remove_folder,
+			Lng.delete_catalog,
 			Lng.catalog_delete_warning,
 			Static.COLOR_ICONS / "trash.svg",
 		)

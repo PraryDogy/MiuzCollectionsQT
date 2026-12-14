@@ -48,7 +48,7 @@ class WinTextSearch(UMainWindow):
 		self.title_row.add_title_button(self.format_button)
 
 		self.text_edit = UTextEdit()
-		self.text_edit.setPlaceholderText(Lng.search_placeholder_texts)
+		self.text_edit.setPlaceholderText(Lng.enter_text_to_search)
 		group_layout.addWidget(self.text_edit)
 
 		# черновик грузим из Dynamic, а не из аргумента

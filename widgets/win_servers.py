@@ -73,7 +73,7 @@ class ServerList(UListWidget):
 		self._update_empty_overlay()
 
 	def remove_cmd(self, server_item: ServerItem):
-		self.confirm = ConfirmWin(Lng.confirm_delete, "red", "yellow")
+		self.confirm = ConfirmWin(Lng.confirm_delete_server, "red", "yellow")
 		self.confirm.ok_clicked.connect(lambda: self.remove_server.emit(server_item))
 		self.confirm.center_to_parent(self.window())
 		self.confirm.show()
@@ -186,7 +186,7 @@ class LoginWin(UMainWindow):
 		form_lay.setSpacing(5)
 
 		# Псевдоним
-		form_lay.addWidget(ServerLabel(Lng.alias.capitalize()))
+		form_lay.addWidget(ServerLabel(Lng.name.capitalize()))
 		self.alias = ULineEdit()
 		self.alias.setPlaceholderText(Lng.server_alias_placeholder)
 		form_lay.addWidget(self.alias)
@@ -194,7 +194,7 @@ class LoginWin(UMainWindow):
 		form_lay.addSpacing(4)
 
 		# Сервер
-		form_lay.addWidget(ServerLabel(Lng.server.capitalize()))
+		form_lay.addWidget(ServerLabel(Lng.server_adress.capitalize()))
 		self.server = ULineEdit()
 		self.server.setPlaceholderText("smb://shares/design/")
 		form_lay.addWidget(self.server)

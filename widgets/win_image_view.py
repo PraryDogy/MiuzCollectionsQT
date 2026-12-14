@@ -434,7 +434,7 @@ class WinImageView(UMainWindow):
 		abs_paths = [self.current_data_item.abs_path, ]
 		# открыть в приложении
 		open_menu = UMenu(
-			title=f"{Lng.open_in}",
+			title=f"{Lng.open_in_app}",
 			parent=self.menu_
 		)
 

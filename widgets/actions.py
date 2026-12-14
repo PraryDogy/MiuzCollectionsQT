@@ -91,16 +91,16 @@ class PasteFiles(QAction):
 class UpdateThumbAction(QAction):
 	def __init__(self, parent: QMenu, rel_paths: list[str]):
 		if len(rel_paths) == 1:
-			text = Lng.update_thumb
+			text = Lng.update_image
 		else:
-			text = Lng.update_thumbs
+			text = Lng.update_images
 		super().__init__(text=text, parent=parent)
 
 
 class GoToThumbnail(QAction):
 	def __init__(self, parent: QMenu):
 		super().__init__(
-			text=Lng.show_in_folder,
+			text=Lng.go_to_folder,
 			parent=parent
 		)
 

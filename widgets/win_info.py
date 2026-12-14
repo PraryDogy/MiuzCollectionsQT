@@ -25,7 +25,7 @@ class CopyPathButton(UPushButton):
 	ms = 1000
 
 	def __init__(self):
-		super().__init__(Lng.copy_dirpath)
+		super().__init__(Lng.copy_path)
 		self.copy_qicon = QIcon(str(gray("copy.svg")))
 		self.green_qicon = QIcon(str(Static.COLOR_ICONS / "green_checkmark.svg"))
 		self.is_locked = False

@@ -1410,47 +1410,6 @@ class SvgBg(TransparentLabel):
 		super().mouseReleaseEvent(event)
 
 
-class PathFoundOverlay(TransparentFrame):
-	"""Временная плашка поверх карточки пути: «Каталог найден»."""
-	SHOW_MS = 1500
-
-	def __init__(self, parent: QWidget):
-		super().__init__(parent)
-		self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
-
-		lay = QVBoxLayout(self)
-		lay.setContentsMargins(0, 0, 0, 0)
-		lay.setSpacing(6)
-		lay.setAlignment(Qt.AlignmentFlag.AlignCenter)
-
-		icon = QSvgWidget(str(Static.COLOR_ICONS / "green_checkmark.svg"))
-		icon.setFixedSize(24, 24)
-		icon.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
-		lay.addWidget(icon, alignment=Qt.AlignmentFlag.AlignCenter)
-
-		text = TransparentLabel(Lng.ok_catalog_path)
-		text.setAlignment(Qt.AlignmentFlag.AlignCenter)
-		text.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
-		lay.addWidget(text)
-
-		self._timer = QTimer(self)
-		self._timer.setSingleShot(True)
-		self._timer.timeout.connect(self.hide)
-		self.hide()
-
-	def show_for(self):
-		self.raise_()
-		self.show()
-		self._timer.start(self.SHOW_MS)
-
-	# клики не уходят в карточку, пока плашка видна
-	def mousePressEvent(self, e):
-		e.accept()
-
-	def mouseReleaseEvent(self, e):
-		e.accept()
-
-
 class MfPathWidget(LightHoverGroupBox):
 	changed = pyqtSignal()
 	path_chosen = pyqtSignal(str)   # путь выбран и существует, можно применять
@@ -1466,8 +1425,6 @@ class MfPathWidget(LightHoverGroupBox):
 
 		self.mf = mf
 		self.draft_mf_path = mf.mf_path if mf else None
-
-		self.found_overlay = PathFoundOverlay(self)
 
 		self.main_lay = QVBoxLayout(self)
 		self.main_lay.setContentsMargins(10, 10, 10, 10)
@@ -1574,7 +1531,7 @@ class MfPathWidget(LightHoverGroupBox):
 
 	def show_found_alert(self):
 		"""Одинаковый алерт «Каталог найден» для смены пути в любом окне."""
-		self.allert = AllertWin(Lng.catalog_available, "blue", "green")
+		self.allert = AllertWin(Lng.catalog_found, "blue", "green")
 		self.allert.confirm_btn.setText(Lng.ok)
 		self.allert.ok_clicked.connect(self.allert.deleteLater)
 		self.allert.center_to_parent(self.window())
@@ -1626,7 +1583,6 @@ class MfPathWidget(LightHoverGroupBox):
 
 	def resizeEvent(self, a0):
 		super().resizeEvent(a0)
-		self.found_overlay.setGeometry(self.rect())
 
 
 class MfAliasWidget(LightGroupBox):
@@ -1648,7 +1604,7 @@ class MfAliasWidget(LightGroupBox):
 		v_layout.setSpacing(5)
 
 		title = TitleWidget(
-			Lng.catalog_name,
+			Lng.name,
 			# Lng.folder_name_full.format(minim=self.MINIM, maxim=self.MAXIM),
 			title_svg=Static.COLOR_ICONS / "info.svg",
 			sep=False
@@ -1658,7 +1614,7 @@ class MfAliasWidget(LightGroupBox):
 		v_layout.addWidget(title)
 
 
-		autoname_button = UPushButton(Lng.auto_name)
+		autoname_button = UPushButton(Lng.suggest_free_name)
 		autoname_button.setIcon(QIcon(str(gray("wand.svg"))))
 		autoname_button.clicked.connect(self.auto_name_clicked.emit)
 		title.add_title_button(autoname_button)
@@ -1713,25 +1669,25 @@ class MfAliasWidget(LightGroupBox):
 
 		if not text:
 			self.checker_svg.load(str(Static.COLOR_ICONS / "yellow_warning.svg"))
-			self.checker_text.setText(Lng.enter_alias_warning)
+			self.checker_text.setText(Lng.please_enter_name)
 		elif error_text:
 			self.checker_svg.load(str(Static.COLOR_ICONS / "yellow_warning.svg"))
 			self.checker_text.setText(error_text)
 		else:
 			self.checker_svg.load(str(Static.COLOR_ICONS / "green_checkmark.svg"))
-			self.checker_text.setText(Lng.alias_ok)
+			self.checker_text.setText(Lng.name_is_free)
 
 	# --- Правила проверки (одно место для ввода и для сохранения) ---
 
 	def _get_error(self, mf_alias: str) -> str | None:
 		if not mf_alias:
-			return Lng.enter_alias_warning
+			return Lng.please_enter_name
 		if len(mf_alias) < self.MINIM or len(mf_alias) > self.MAXIM:
 			return Lng.string_limit.format(minim=self.MINIM, maxim=self.MAXIM)
 		# if not self.PATTERN.fullmatch(mf_alias):
 			# return Lng.valid_message
 		if any(i.mf_alias.lower() == mf_alias.lower() for i in Mf.items):
-			return Lng.alias_taken
+			return Lng.name_is_taken
 		return None
 
 	def validate_and_show_win(self):
@@ -1773,7 +1729,7 @@ class SaveChangesWidget(TransparentWidget):
 		self.cancel_button.clicked.connect(self.cancel_clicked.emit)
 		self.h_lay.addWidget(self.cancel_button)
 
-		self.save_button = ActiveButton(Lng.save_changes_text)
+		self.save_button = ActiveButton(Lng.save_changes)
 		self.save_button.clicked.connect(self.save_clicked.emit)
 		self.h_lay.addWidget(self.save_button)
 

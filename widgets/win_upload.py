@@ -22,7 +22,7 @@ class UploadWin(UMainWindow):
 
 		self.central_layout.addSpacing(10)
 
-		self.descr = TransparentLabel(Lng.upload_files_description)
+		self.descr = TransparentLabel(Lng.files_will_uploaded_to)
 		self.descr.setAlignment(Qt.AlignmentFlag.AlignCenter)
 		self.central_layout.addWidget(self.descr)
 

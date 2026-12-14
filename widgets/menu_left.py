@@ -328,7 +328,7 @@ class MenuLeft(UTreeWidget):
 			add_root_actions(menu)
 			menu.addSeparator()
 
-		copy_path = QAction(Lng.copy_dirpath, menu)
+		copy_path = QAction(Lng.copy_path, menu)
 		copy_path.triggered.connect(lambda: self.copy_path.emit([item.abs_path, ]))
 		menu.addAction(copy_path)
 

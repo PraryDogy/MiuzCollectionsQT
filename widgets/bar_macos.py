@@ -24,7 +24,7 @@ class AboutWin(UMainWindow):
 		super().__init__()
 		self.set_always_on_top()
 		self.set_close_only()
-		self.setWindowTitle(Lng.show_about)
+		self.setWindowTitle(Lng.about_app)
 		self.setFixedWidth(270)
 		self.central_layout.setSpacing(0)
 
@@ -75,7 +75,7 @@ class BarMacos(QMenuBar):
 		self.mainMenu.addSeparator()
 
 		# Добавили self. к действию "О программе"
-		self.actionAbout = QAction(Lng.show_about, self)
+		self.actionAbout = QAction(Lng.about_app, self)
 		self.actionAbout.setMenuRole(QAction.MenuRole.NoRole)
 		self.actionAbout.triggered.connect(self.open_about_window)
 		self.mainMenu.addAction(self.actionAbout)

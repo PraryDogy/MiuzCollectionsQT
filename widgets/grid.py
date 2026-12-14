@@ -227,7 +227,7 @@ class Thumb(TransparentFrame):
 		ext = f"{Lng.type_}: {self.data_item.ext}"
 		filename = f"{Lng.file_name}: {self.data_item.filename}"
 		location = f"{Lng.location}: {self.data_item.abs_path}"
-		modified = f"{Lng.modified}: {self.data_item.day_month_year} {self.data_item.hour_min_sec}"
+		modified = f"{Lng.changed}: {self.data_item.day_month_year} {self.data_item.hour_min_sec}"
 		self.setToolTip("\n".join([ext, filename, location, modified]))
 
 	def _add_captions(self):
@@ -1499,7 +1499,7 @@ class Grid(UScrollVerticalArea):
 			# открыть в приложении
 			if len(rel_paths) == 1:
 				open_menu = UMenu(
-					title=f"{Lng.open_in}",
+					title=f"{Lng.open_in_app}",
 					parent=self.menu_
 				)
 				act = QAction(Lng.open_default, open_menu)

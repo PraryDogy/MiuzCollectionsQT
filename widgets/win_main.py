@@ -419,7 +419,7 @@ class WinMain(UMainWindow):
 		self.bar_bottom.bar_path.update_path(abs_path)
 
 	def on_hide_digits_clicked(self):
-		self.allert = AllertWin(Lng.hide_digits_full, "blue", "blue")
+		self.allert = AllertWin(Lng.hide_digits_descr, "blue", "blue")
 		self.allert.ok_clicked.connect(self.allert.deleteLater)
 		self.allert.center_to_parent(self)
 		self.allert.show()
