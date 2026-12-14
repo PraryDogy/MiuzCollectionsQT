@@ -1178,7 +1178,6 @@ class TitleWidget(TransparentWidget):
 			self.description_widget.setText(descr)
 
 
-# если переименовываешь, не забудь qss
 class TagWidget(TransparentFrame):
 	right_svg_clicked = pyqtSignal()
 	clicked = pyqtSignal()
@@ -1204,10 +1203,9 @@ class TagWidget(TransparentFrame):
 		self.h_lay.setSpacing(6)
 		self.h_lay.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
+		self.left_svg_widget: QSvgWidget | None = None
 		if l_svg:
-			self.left_svg_widget = QSvgWidget(str(l_svg))
-			self.left_svg_widget.setFixedSize(14, 14)
-			self.h_lay.addWidget(self.left_svg_widget)
+			self.set_left_icon(l_svg)
 
 		text = text if text else ""
 		self.text_widget = TransparentLabel(text)
@@ -1226,6 +1224,30 @@ class TagWidget(TransparentFrame):
 			self.right_svg_widget.mouseReleaseEvent = self.right_svg_cmd
 			self.right_svg_widget.setFixedSize(14, 14)
 			self.right_svg_lay.addWidget(self.right_svg_widget)
+
+	# --- левая иконка ---
+
+	def set_left_icon(self, svg: Path):
+		"""Добавляет левую иконку или меняет картинку у существующей.
+
+		Виджет переиспользуется, чтобы ссылка в icon_cache.register оставалась рабочей.
+		"""
+		if self.left_svg_widget is None:
+			self.left_svg_widget = QSvgWidget()
+			self.left_svg_widget.setFixedSize(14, 14)
+			self.h_lay.insertWidget(0, self.left_svg_widget)
+		self.left_svg_widget.load(str(svg))
+
+	def remove_left_icon(self):
+		"""Убирает левую иконку из тега. Если её не было, ничего не делает."""
+		if self.left_svg_widget is None:
+			return
+		self.h_lay.removeWidget(self.left_svg_widget)
+		self.left_svg_widget.hide()
+		self.left_svg_widget.deleteLater()
+		self.left_svg_widget = None
+
+	# --- стиль и события ---
 
 	def set_qss_style(self, qss_style: str):
 		self.qss_style = qss_style

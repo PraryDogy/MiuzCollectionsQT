@@ -602,7 +602,7 @@ class Lng(metaclass=LngMeta):
 	)
 	not_selected = (
 		"Не выбрано",
-		"Not set",
+		"Not selected",
 	)
 	selected = (
 		"Выбрано",

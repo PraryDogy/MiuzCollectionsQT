@@ -94,8 +94,7 @@ class WinFiltersTitleWidget(TitleWidget):
 class CalendarTag(TagWidget):
 	def __init__(self):
 		super().__init__(Lng.not_selected)
-		self.adjustSize()
-		self.setFixedWidth(self.width())
+		self.setFixedWidth(93)
 
 
 class DatesWidget(DarkGroupBox):
