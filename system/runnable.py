@@ -1420,6 +1420,10 @@ class MfRenamer(URunnable):
 				.values({Dirs.mf_alias.name: alias_to})
 			)
 
+	@staticmethod
+	def _is_case_only(a: Path, b: Path) -> bool:
+		return a.name != b.name and a.name.lower() == b.name.lower()
+
 	def _rename(self) -> tuple[bool, str]:
 		self.signals.progress_.emit(0)
 
@@ -1434,13 +1438,13 @@ class MfRenamer(URunnable):
 		rows = self._db_rows()
 		db_folders, name_only = self._collect_folders(rows)
 		folders = sorted(db_folders | set(name_only))
-		case_only = self.new_alias.lower() == self.old_alias.lower()
 
 		plan: list[tuple[Path, Path]] = []
 		for name in folders:
 			src = Static.HASHDIR / name
 			dst = Static.HASHDIR / self._new_folder_name(name)
-			if dst.exists() and not case_only:
+			# на регистронезависимой ФС dst.exists() для смены регистра всегда True
+			if not self._is_case_only(src, dst) and dst.exists():
 				return False, f"папка миниатюр уже существует: {dst.name}"
 			plan.append((src, dst))
 
@@ -1449,14 +1453,27 @@ class MfRenamer(URunnable):
 		old_pairs = list(rows)
 		new_pairs = [(tid, self._swap_hash(h)) for tid, h in rows]
 
-		renamed: list[tuple[Path, Path]] = []
+		steps: list[tuple[Path, Path]] = []   # каждый os.rename, нужен для отката
 		db_done = False
+
+		def move(a: Path, b: Path):
+			os.rename(a, b)
+			steps.append((a, b))
+
 		total = len(plan) or 1
 		last_pct = 10
 		try:
 			for i, (src, dst) in enumerate(plan, 1):
-				os.rename(src, dst)
-				renamed.append((src, dst))
+				if self._is_case_only(src, dst):
+					# смена регистра через временное имя: так ФС точно фиксирует изменение
+					tmp = src.with_name(f"{src.name}.~rename")
+					if tmp.exists():
+						raise OSError(f"временное имя занято: {tmp.name}")
+					move(src, tmp)
+					move(tmp, dst)
+				else:
+					move(src, dst)
+
 				pct = 10 + int(70 * i / total)
 				if pct != last_pct:
 					last_pct = pct
@@ -1472,22 +1489,23 @@ class MfRenamer(URunnable):
 					self._write_hashes(old_pairs, self.old_alias)
 				except Exception as e:
 					print("rename: откат БД не удался:", e)
-			self._undo(renamed)
+			self._undo(steps)
 			raise
 
 		return True, (
 			f"{self.old_alias!r} -> {self.new_alias!r}: "
-			f"папок {len(renamed)} (из БД {len(db_folders)}, по имени {len(name_only)}), "
+			f"папок {len(plan)} (из БД {len(db_folders)}, по имени {len(name_only)}), "
 			f"строк thumbs {len(new_pairs)}"
 		)
 
 	@staticmethod
-	def _undo(renamed: list[tuple[Path, Path]]):
-		for src, dst in reversed(renamed):
+	def _undo(steps: list[tuple[Path, Path]]):
+		# откатываем в обратном порядке каждый реальный rename, включая временные шаги
+		for a, b in reversed(steps):
 			try:
-				os.rename(dst, src)
+				os.rename(b, a)
 			except OSError as e:
-				print(f"rename: откат папки {dst} не удался:", e)
+				print(f"rename: откат {b} -> {a} не удался:", e)
 
 
 class CatalogExporter(URunnable):
