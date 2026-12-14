@@ -10,7 +10,6 @@ from pathlib import Path
 
 import numpy as np
 from PyQt6.QtCore import QDate, QLocale
-from PyQt6.QtGui import QImage
 
 from cfg import Static
 

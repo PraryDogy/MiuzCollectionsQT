@@ -2,14 +2,13 @@ from PyQt6.QtCore import Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import QIcon
 from PyQt6.QtWidgets import QHBoxLayout
 
-from cfg import Static
 from system.icon_cache import gray
 from system.items import Mf, RootProbe, Servers
 from system.lang import Lng
 
 from ._base_widgets import (ActiveButton, DarkGroupBox, MfPathWidget,
-                            QVBoxLayout, TitleWidget, TransparentLabel,
-                            TransparentWidget, UMainWindow, UPushButton, AllertWin)
+                            QVBoxLayout, TransparentLabel,
+                            TransparentWidget, UMainWindow, UPushButton)
 from .win_servers import ServersWin
 
 

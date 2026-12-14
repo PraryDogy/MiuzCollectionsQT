@@ -5,7 +5,7 @@ from PyQt6.QtCore import (QMimeData, QPoint, QRect, QRectF, QSize, Qt, QTimer,
                           QUrl, pyqtSignal)
 from PyQt6.QtGui import (QAction, QColor, QContextMenuEvent, QDrag, QFont,
                          QFontMetrics, QIcon, QImage, QKeyEvent, QMouseEvent,
-                         QPainter, QPen, QPixmap, QResizeEvent)
+                         QPainter, QPixmap, QResizeEvent)
 from PyQt6.QtSvgWidgets import QSvgWidget
 from PyQt6.QtWidgets import (QApplication, QGridLayout, QHBoxLayout,
                              QRubberBand, QVBoxLayout)

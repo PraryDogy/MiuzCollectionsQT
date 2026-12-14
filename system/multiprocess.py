@@ -398,7 +398,6 @@ class UpdateThumb:
 		def _write_thumb(abs_img_path: str, abs_thumb_path: str):
 			image_item = ImageArrayItem(abs_img_path)
 			image_item.load()
-			import cv2
 			image_item.resize(Static.THUMB_MAX_SIZE)
 
 			result = Utils.write_thumbnail(image_item.image_array, abs_thumb_path)

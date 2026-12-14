@@ -8,7 +8,7 @@ from PyQt6.QtSvgWidgets import QSvgWidget
 from PyQt6.QtWidgets import (QFileDialog, QHBoxLayout, QStackedWidget,
                              QVBoxLayout)
 
-from cfg import Dynamic, Static
+from cfg import Dynamic
 from system.icon_cache import gray
 from system.image_reader import ImageReader
 from system.items import ImageArrayItem, Mf

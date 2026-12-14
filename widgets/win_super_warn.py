@@ -4,7 +4,7 @@ from PyQt6.QtSvgWidgets import QSvgWidget
 from cfg import Static
 from system.lang import Lng
 
-from ._base_widgets import (ActiveButton, TransparentLabel, UMainWindow,
+from ._base_widgets import (ActiveButton, UMainWindow,
                             UPushButton, WrapLabel)
 
 
