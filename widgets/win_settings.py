@@ -1576,7 +1576,7 @@ class WinSettings(UMainWindow):
 		btn_lay.addWidget(self.new_catalog_btn)
 		register(self.new_catalog_btn, "add.svg")
 
-		self.close_btn = ActiveButton(Lng.close)
+		self.close_btn = ActiveButton(Lng.close_settings)
 		self.close_btn.clicked.connect(self.deleteLater)
 		btn_lay.addWidget(self.close_btn)
 
@@ -1586,7 +1586,7 @@ class WinSettings(UMainWindow):
 
 	def update_langs(self):
 		self.new_catalog_btn.setText(Lng.new_catalog)
-		self.close_btn.setText(Lng.close)
+		self.close_btn.setText(Lng.close_settings)
 		self.left_menu.item(0).setText(Lng.general_settings)
 		self.setWindowTitle(Lng.settings)
 

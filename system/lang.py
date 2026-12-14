@@ -1034,3 +1034,7 @@ class Lng(metaclass=LngMeta):
 		"Новые",
 		"New",
 	)
+	close_settings = (
+		"Закрыть настройки",
+		"Close settings"
+	)
