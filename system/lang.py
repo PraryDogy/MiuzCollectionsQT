@@ -276,6 +276,10 @@ class Lng(metaclass=LngMeta):
 		"Импортировать каталог",
 		"Import catalog",
 	)
+	import_ = (
+		"Импорт",
+		"Import"
+	)
 	minutes = (
 		"минут",
 		"minutes",
@@ -581,8 +585,8 @@ class Lng(metaclass=LngMeta):
 		"Find folder",
 	)
 	suggest_free_name = (
-		"Подобрать свободное имя",
-		"Suggest a free name",
+		"Подобрать имя",
+		"Suggest a name",
 	)
 	period = (
 		"Период",

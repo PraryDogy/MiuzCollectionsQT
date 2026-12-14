@@ -226,7 +226,7 @@ class NewMfWin(UMainWindow):
 		self.setWindowTitle(Lng.new_catalog)
 		self.set_always_on_top()
 		self.set_close_only()
-		self.setFixedWidth(510)
+		self.setFixedWidth(450)
 
 		self.has_unsaved = False
 		self.discard_win = None
@@ -274,7 +274,7 @@ class NewMfWin(UMainWindow):
 		self.save_changes_wid.attention_icon.text_widget.deleteLater()
 		self.central_layout.addWidget(self.save_changes_wid)
 
-		find_catalog = UPushButton(Lng.import_catalog)
+		find_catalog = UPushButton(Lng.import_)
 		find_catalog.setIcon(QIcon(str(gray("magnifier.svg"))))
 		find_catalog.clicked.connect(self.import_cmd)
 		self.save_changes_wid.add_left_button(find_catalog)
