@@ -1283,6 +1283,7 @@ class ArrowActionWidget(LightHoverGroupBox):
 		self.text_lay.setSpacing(7)
 
 		self.title_widget = TitleWidget(title, description, icon, sep=False)
+		self.title_widget.set_margins(2, 0, 2, 0)
 		self.text_lay.addWidget(self.title_widget)
 
 		self.start_btn = QSvgWidget(str(gray("arrow_right.svg")))
@@ -1457,6 +1458,7 @@ class MfPathWidget(LightHoverGroupBox):
 			title_svg=Static.COLOR_ICONS / "connection_red.svg",
 			sep=True
 		)
+		self.title_wid.set_margins(2, 0, 2, 0)
 		self.main_lay.addWidget(self.title_wid)
 
 		body = TransparentWidget()

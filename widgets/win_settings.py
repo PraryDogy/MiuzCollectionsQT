@@ -1186,6 +1186,7 @@ class MfStopListWidget(LightHoverGroupBox):
 			Static.COLOR_ICONS / "stop.svg",
 			sep=False
 		)
+		title_label.set_margins(2, 0, 2, 0)
 		content_lay.addWidget(title_label)
 
 		self.add_button = QSvgWidget(str(gray("arrow_right.svg")))
