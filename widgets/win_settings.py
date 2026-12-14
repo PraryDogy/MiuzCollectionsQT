@@ -908,6 +908,8 @@ class GeneralSettings(DarkGroupBox):
 		self.title_wid.set_margins(2, 0, 2, 0)
 		v_lay.addWidget(self.title_wid)
 
+		self.title_wid.setFixedHeight(30)
+
 		self.rebootable_settings = RebootableSettings()
 		self.rebootable_settings.update_root_thumbnails.connect(
 			self.update_root_thumbnails.emit
@@ -1346,6 +1348,7 @@ class MfSettings(DarkGroupBox):
 		self.main_lay = main_lay
 
 		title_wrapper = TransparentWidget()
+		title_wrapper.setFixedHeight(30)
 		self.main_lay.addWidget(title_wrapper)
 		title_lay = QHBoxLayout(title_wrapper)
 		title_lay.setContentsMargins(2, 0, 2, 0)
@@ -1587,6 +1590,7 @@ class WinSettings(UMainWindow):
 
 		self.adjustSize()
 		self.setFixedHeight(self.height())
+		self.left_menu.setFixedHeight(580)
 		Lng._register_callback(self.update_langs)
 
 	def update_langs(self):
