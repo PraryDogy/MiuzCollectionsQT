@@ -7,24 +7,24 @@ from PyQt6.QtCore import QSize, Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import QAction, QIcon
 from PyQt6.QtSvgWidgets import QSvgWidget
 from PyQt6.QtWidgets import (QApplication, QFileDialog, QHBoxLayout,
-                             QSizePolicy, QVBoxLayout)
+							 QSizePolicy, QVBoxLayout)
 
 from cfg import JsonData, Static
 from system.icon_cache import gray
 from system.items import Mf
 from system.lang import Lng
 from system.runnable import (CatalogImporter, CatalogPreparer, ImportSession,
-                             MfRenamer, UThreadPool)
+							 MfRenamer, UThreadPool)
 
 from ._base_widgets import (AllertWin, ConfirmWin, DarkGroupBox, LightGroupBox,
-                            MfPathWidget, PleaseWaitWin, SaveChangesWidget,
-                            TitleWidget, TransparentLabel, TransparentWidget,
-                            ULineEdit, UMainWindow, UMenu, UPushButton)
+							MfPathWidget, PleaseWaitWin, SaveChangesWidget,
+							TitleWidget, TransparentLabel, TransparentWidget,
+							ULineEdit, UMainWindow, UMenu, UPushButton)
 
 
 def restart_app():
+	# os.execl заменяет процесс, дальше код не выполняется
 	os.execl(sys.executable, sys.executable, *sys.argv)
-	QApplication.exit(0)
 
 
 class MfAliasWidget(LightGroupBox):
@@ -35,8 +35,9 @@ class MfAliasWidget(LightGroupBox):
 	MINIM = 3
 	MAXIM = 30
 
-	def __init__(self):
+	def __init__(self, exclude: Mf | None = None):
 		super().__init__()
+		self.exclude = exclude
 		self.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Maximum)
 
 		self.name_is_valid: bool = False
@@ -47,14 +48,11 @@ class MfAliasWidget(LightGroupBox):
 
 		title = TitleWidget(
 			Lng.name,
-			# Lng.folder_name_full.format(minim=self.MINIM, maxim=self.MAXIM),
-			title_svg=Static.COLOR_ICONS / "info.svg",
+			title_svg=str(Static.COLOR_ICONS / "info.svg"),
 			sep=False
 		)
-		# title.v_lay.setSpacing(5)
 		title.set_margins(0, 0, 0, 0)
 		v_layout.addWidget(title)
-
 
 		autoname_button = UPushButton(Lng.suggest_free_name)
 		autoname_button.setIcon(QIcon(str(gray("wand.svg"))))
@@ -65,7 +63,6 @@ class MfAliasWidget(LightGroupBox):
 
 		self.line_edit = ULineEdit()
 		self.line_edit.setPlaceholderText(Lng.folder_name_full.format(minim=self.MINIM, maxim=self.MAXIM))
-		# self.line_edit.setPlaceholderText(Lng.alias_immutable)
 		self.line_edit.textChanged.connect(self._on_text_changed)
 		v_layout.addWidget(self.line_edit)
 
@@ -126,9 +123,7 @@ class MfAliasWidget(LightGroupBox):
 			return Lng.please_enter_name
 		if len(mf_alias) < self.MINIM or len(mf_alias) > self.MAXIM:
 			return Lng.string_limit.format(minim=self.MINIM, maxim=self.MAXIM)
-		# if not self.PATTERN.fullmatch(mf_alias):
-			# return Lng.valid_message
-		if any(i.mf_alias.lower() == mf_alias.lower() for i in Mf.items):
+		if Mf.is_alias_taken(mf_alias, exclude=self.exclude):
 			return Lng.name_is_taken
 		return None
 
@@ -199,17 +194,11 @@ class ImportAliasWin(UMainWindow):
 		self.mf_alias_widget.set_mf_name(self._suggest_name())
 
 	def save_cmd(self):
+		# validate_and_show_win уже проверяет занятость имени
 		name = self.mf_alias_widget.validate_and_show_win()
 		if not name:
 			return
 		name = name.replace("\n", " ").strip()
-
-		if Mf.is_alias_taken(name):
-			self.allert = AllertWin(Lng.name_is_taken, "blue", "red")
-			self.allert.confirm_btn.setText(Lng.close)
-			self.allert.center_to_parent(self)
-			self.allert.show()
-			return
 
 		self._accepted = True
 		self.confirmed.emit(name)
@@ -247,6 +236,8 @@ class NewMfWin(UMainWindow):
 		self.session: ImportSession | None = None
 		self.alias_win = None
 		self.done_win = None
+		self.confirm = None
+		self.allert = None
 		self.imported_mf: Mf | None = None
 		self.min_time_passed = False
 		self.import_result = None
@@ -345,6 +336,8 @@ class NewMfWin(UMainWindow):
 		return f"{Lng.please_wait}\n{Lng.import_progress} {pct}%"
 
 	def _start_progress(self):
+		# предыдущее окно ожидания не должно оставаться на экране
+		self._close_progress()
 		self._progress_id += 1
 		pid = self._progress_id
 
@@ -418,8 +411,7 @@ class NewMfWin(UMainWindow):
 
 		kind, value = self.import_result
 		if kind == "ok":
-			self.imported_mf = value
-			self._finish_import()
+			self._show_done(value)
 		else:
 			self._show_error()
 
@@ -430,6 +422,7 @@ class NewMfWin(UMainWindow):
 		self.allert.show()
 
 	def _show_done(self, mf: Mf):
+		# Mf ещё не добавлен в список: добавление и закрытие выполняются после подтверждения
 		self.imported_mf = mf
 		self.done_win = AllertWin(Lng.done, "blue", "green")
 		self.done_win.confirm_btn.setText(Lng.close)
@@ -440,9 +433,15 @@ class NewMfWin(UMainWindow):
 	def _finish_import(self):
 		# Mf добавляется в список и записывается здесь, в GUI-потоке
 		mf = self.imported_mf
-		if mf is not None and not Mf.is_alias_taken(mf.mf_alias):
-			Mf.items.append(mf)
-			Mf.write_json_data()
+		if mf is None:
+			return
+		if Mf.is_alias_taken(mf.mf_alias):
+			# имя могло быть занято, пока шло подтверждение: не добавляем молча
+			self._show_error()
+			return
+
+		Mf.items.append(mf)
+		Mf.write_json_data()
 		self.has_unsaved = False
 		self.created.emit(mf)
 		self.closed.emit()
@@ -452,6 +451,7 @@ class NewMfWin(UMainWindow):
 	# --- создание каталога вручную ---
 
 	def save_changes(self):
+		# validate_and_show_win проверяет имя, включая занятость
 		mf_alias = self.mf_alias_widget.validate_and_show_win()
 		if not mf_alias:
 			return
@@ -461,12 +461,6 @@ class NewMfWin(UMainWindow):
 			return
 
 		alias = mf_alias.replace("\n", " ").strip()
-		if Mf.is_alias_taken(alias):
-			self.allert = AllertWin(Lng.name_is_taken, "blue", "red")
-			self.allert.confirm_btn.setText(Lng.close)
-			self.allert.center_to_parent(self)
-			self.allert.show()
-			return
 
 		def fin():
 			mf = Mf(
@@ -535,9 +529,10 @@ class NewMfWin(UMainWindow):
 class EditMfAliasWin(UMainWindow):
 	saved = pyqtSignal(str)
 
-	def __init__(self, mf_alias: str | None = None):
+	def __init__(self, mf: Mf):
 		super().__init__()
-		self.original_alias = (mf_alias or "").strip()
+		self.mf = mf
+		self.original_alias = mf.mf_alias.strip()
 		self.has_unsaved = False
 		self.discard_win = None
 		self.confirm = None
@@ -573,7 +568,7 @@ class EditMfAliasWin(UMainWindow):
 		title.set_margins(2, 0, 2, 0)
 		main_title_lay.addWidget(title)
 
-		self.mf_alias_widget = MfAliasWidget()
+		self.mf_alias_widget = MfAliasWidget(exclude=mf)
 		self.mf_alias_widget.auto_name_clicked.connect(self.autoname_cmd)
 		self.mf_alias_widget.changed.connect(self._on_changed)
 		if self.original_alias:
@@ -591,9 +586,9 @@ class EditMfAliasWin(UMainWindow):
 
 	def autoname_cmd(self):
 		base = Lng.catalog
-		taken = {mf.mf_alias for mf in Mf.items if mf.mf_alias != self.original_alias}
 		name, n = base, 1
-		while name in taken:
+		# проверка без учёта регистра, как и в валидации
+		while Mf.is_alias_taken(name, exclude=self.mf):
 			name = f"{base} {n}"
 			n += 1
 		self.mf_alias_widget.set_mf_name(name)
@@ -679,11 +674,8 @@ class EditMfAliasWin(UMainWindow):
 
 	def _on_done_closed(self):
 		# Mf обновляется здесь, в GUI-потоке, после подтверждения
-		mf = next((m for m in Mf.items if m.mf_alias == self.original_alias), None)
-		if mf is not None:
-			mf.mf_alias = self._pending_alias
-			Mf.write_json_data()
-
+		self.mf.mf_alias = self._pending_alias
+		Mf.write_json_data()
 		self.original_alias = self._pending_alias
 		self.has_unsaved = False
 		self.saved.emit(self._pending_alias)
@@ -765,13 +757,13 @@ class FirstLoadWin(NewMfWin):
 		self.rus_action = QAction(Lng.lng_menu_rus, self.lng_menu)
 		self.rus_action.setIcon(self.rus_icon)
 		self.rus_action.setIconVisibleInMenu(True)
-		self.rus_action.triggered.connect(lambda e: self.change_lang_cmd(0))
+		self.rus_action.triggered.connect(lambda: self.change_lang_cmd(0))
 		self.lng_menu.addAction(self.rus_action)
 
 		self.eng_action = QAction(Lng.lng_menu_eng, self.lng_menu)
 		self.eng_action.setIcon(self.eng_icon)
 		self.eng_action.setIconVisibleInMenu(True)
-		self.eng_action.triggered.connect(lambda e: self.change_lang_cmd(1))
+		self.eng_action.triggered.connect(lambda: self.change_lang_cmd(1))
 		self.lng_menu.addAction(self.eng_action)
 
 		self.lng_button = UPushButton("")
@@ -814,8 +806,8 @@ class FirstLoadWin(NewMfWin):
 		restart_app()
 
 	def after_save(self):
+		# restart_app заменяет процесс, поэтому дальше код не выполняется
 		restart_app()
-		return super().after_save()
 
 	def keyPressEvent(self, a0):
 		if a0.key() == Qt.Key.Key_Escape:

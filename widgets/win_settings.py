@@ -1386,7 +1386,7 @@ class MfSettings(DarkGroupBox):
 		self.ensurePolished()
 
 	def open_edit_mf_alias(self, e):
-		self.edit_mf_alias = EditMfAliasWin(self.mf.mf_alias)
+		self.edit_mf_alias = EditMfAliasWin(self.mf)
 		self.edit_mf_alias.saved.connect(self.title_mf.setText)
 		self.edit_mf_alias.saved.connect(self.renamed.emit)
 		self.edit_mf_alias.center_to_parent(self.window())
