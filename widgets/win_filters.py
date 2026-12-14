@@ -494,13 +494,14 @@ class WinFilters(UMainWindow):
 		# self.new_tag_button.setIconSize(QSize(10, 10))
 		self.buttons_layout.addWidget(self.new_tag_button)
 
+
 		self.buttons_layout.addStretch(1)
 
 		self.reset_all_button = UPushButton(Lng.reset_all)
 		self.reset_all_button.clicked.connect(self.reset_all_cmd)
 		self.buttons_layout.addWidget(self.reset_all_button)
 
-		close_button = ActiveButton(Lng.close)
+		close_button = ActiveButton(Lng.close_filters)
 		close_button.clicked.connect(self.deleteLater)
 		self.buttons_layout.addWidget(close_button)
 

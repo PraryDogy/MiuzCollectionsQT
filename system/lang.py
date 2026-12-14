@@ -1038,3 +1038,7 @@ class Lng(metaclass=LngMeta):
 		"Закрыть настройки",
 		"Close settings"
 	)
+	close_filters = (
+		"Закрыть фильтры",
+		"Close filters"
+	)
