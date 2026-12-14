@@ -1052,7 +1052,7 @@ class ConfirmWin(AllertWin):
 		super()._add_buttons()
 		self.cancel_btn = UPushButton(Lng.cancel)
 		self.cancel_btn.clicked.connect(self.on_cancel)
-		self.central_layout.addSpacing(5)
+		self.central_layout.addSpacing(6)
 		self.central_layout.addWidget(self.cancel_btn)
 
 	def _emit_close_result(self):
