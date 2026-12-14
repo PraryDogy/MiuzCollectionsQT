@@ -212,13 +212,18 @@ class DatesWidget(DarkGroupBox):
 
 	# --- календарь ---
 
-	def reset_clicked(self):
-		print("reset clicked")
+	def reset_clicked(self, flag: str):
+		if flag == "start":
+			Dynamic.py_date_start = None
+		else:
+			Dynamic.py_date_end = None
+		self.refresh_labels()
+		self.load_st_grid.emit()
 
 	def show_calendar_win(self, flag: str):
 		qdate = self.current_start() if flag == "start" else self.current_end()
 		self.calendar_win = WinCalendar(qdate)
-		self.calendar_win.reset_clicked.connect(self.reset_clicked)
+		self.calendar_win.reset_clicked.connect(lambda: self.reset_clicked(flag))
 		self.calendar_win.center_to_parent(self.window())
 		self.calendar_win.date_selected.connect(
 			lambda date, f=flag: self._on_calendar_date(f, date)
