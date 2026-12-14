@@ -1065,7 +1065,7 @@ class IgnoreListWin(UMainWindow):
 		btns_lay.setContentsMargins(0, 0, 0, 0)
 		btns_lay.setSpacing(5)
 
-		remove_btn = UPushButton(Lng.delete)
+		remove_btn = UPushButton(Lng.remove)
 		remove_btn.clicked.connect(self.btn_cmd)
 		btns_lay.addWidget(remove_btn)
 

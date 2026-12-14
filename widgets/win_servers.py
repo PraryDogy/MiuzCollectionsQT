@@ -114,7 +114,7 @@ class ServerList(UListWidget):
 			)
 			self.menu_.addAction(edit)
 
-			rem = QAction(Lng.delete, self.menu_)
+			rem = QAction(Lng.remove, self.menu_)
 			rem.triggered.connect(
 				lambda: self.remove_cmd(list_item.server_item)
 			)

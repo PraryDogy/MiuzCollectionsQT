@@ -132,9 +132,13 @@ class Lng(metaclass=LngMeta):
 		"Открыть",
 		"Open",
 	)
-	delete = (
+	remove = (
 		"Удалить",
 		"Remove",
+	)
+	remove_x_question = (
+		"Удалить изображения ({count})?",
+		"Remove images ({count})?"
 	)
 	copy_name = (
 		"Скопировать имя",

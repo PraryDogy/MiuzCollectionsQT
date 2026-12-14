@@ -53,12 +53,6 @@ def dirs_to_rescan(abs_paths) -> set[str]:
 	"""Каталоги, которые нужно пересканировать после изменения файлов."""
 	return {os.path.dirname(p) for p in abs_paths}
 
-
-def remove_confirm_key(files_count: int) -> str:
-	"""Ключ текста подтверждения удаления в Lng."""
-	return "remove_file_question" if files_count == 1 else "remove_files_question"
-
-
 def filter_supported(paths) -> list[str]:
 	"""Оставляет файлы с поддерживаемыми расширениями (без учёта регистра)."""
 	return [p for p in paths if p.lower().endswith(SUPPORTED_EXT_LOWER)]
@@ -575,7 +569,7 @@ class WinMain(UMainWindow):
 
 		mf = Mf.current_mf
 		dirs_to_scan = dirs_to_rescan(abs_paths)
-		text = getattr(Lng, remove_confirm_key(len(abs_paths)))
+		text = Lng.remove_x_question.format(count=len(abs_paths))
 
 		self.confirm = ConfirmWin(text, "red", "yellow")
 		self.confirm.ok_clicked.connect(start_file_remover)

@@ -68,9 +68,9 @@ class Save(QAction):
 class RemoveFiles(QAction):
 	def __init__(self, parent: QMenu, total: int):
 		if total > 1:
-			text_ = f"{Lng.delete}"
+			text_ = f"{Lng.remove}"
 		else:
-			text_ = f"{Lng.delete}"
+			text_ = f"{Lng.remove}"
 		super().__init__(text_, parent)
 
 
