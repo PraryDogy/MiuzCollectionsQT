@@ -1453,8 +1453,11 @@ class MfPathWidget(LightHoverGroupBox):
 		self.text_lay = QVBoxLayout(content)
 		self.text_lay.setContentsMargins(0, 0, 0, 0)
 		self.text_lay.setSpacing(0)
-
-		self.mf_path_wid = TransparentLabel(mf.mf_path if mf else Lng.catalog_path_empty)
+		if mf:
+			text = mf.mf_path
+		else:
+			text = Lng.catalog_not_found
+		self.mf_path_wid = TransparentLabel(text)
 		self.mf_path_wid.set_elide(True)
 		self.mf_path_wid.set_style("regular", "regular", "regular", True)
 		self.text_lay.addWidget(self.mf_path_wid)

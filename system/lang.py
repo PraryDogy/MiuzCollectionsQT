@@ -64,10 +64,6 @@ class Lng(metaclass=LngMeta):
 		"Загрузка...",
 		"Loading...",
 	)
-	file_loading = (
-		"Загрузка файлов",
-		"Loading files",
-	)
 	no_photo = (
 		"Нет фотографий",
 		"No photos",
@@ -115,14 +111,6 @@ class Lng(metaclass=LngMeta):
 	settings = (
 		"Настройки",
 		"Settings",
-	)
-	catalog_settings = (
-		"Настройки каталога",
-		"Catalog settings",
-	)
-	total_files = (
-		"Всего файлов",
-		"Total files",
 	)
 	type_ = (
 		"Тип",
@@ -395,10 +383,6 @@ class Lng(metaclass=LngMeta):
 	indexing_files = (
 		"Индексация файлов {current} из {total}",
 		"Indexing files {current} of {total}",
-	)
-	indexing = (
-		"Индексация",
-		"Indexing",
 	)
 	changed = (
 		"Изменен",
