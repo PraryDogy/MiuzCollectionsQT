@@ -83,12 +83,7 @@ class ProgressWin(UMainWindow):
 		if total_count == 0:
 			text = Lng.preparing
 		else:
-			text = (
-				f"{Lng.indexing} "
-				f"{current_count} "
-				f"{Lng.from_} "
-				f"{total_count}"
-			)
+			text = Lng.indexing_files.format(current=current_count, total=total_count)
 
 		self.text_label.setText(text)
 

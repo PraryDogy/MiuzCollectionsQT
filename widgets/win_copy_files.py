@@ -274,9 +274,7 @@ class WinCopyFiles(UMainWindow):
 
 		below_text = (
 			self.windowTitle(),
-			str(copy_item.current_file_count),
-			Lng.from_,
-			str(copy_item.total_file_count),
+			Lng.copying_file_count.format(current=str(copy_item.current_file_count), total=str(copy_item.total_file_count))
 		)
 		self.bottom_label.setText(" ".join(below_text))
 
@@ -385,9 +383,7 @@ class WinCopyFiles(UMainWindow):
 		if self.copy_item:
 			below_text = (
 				self.windowTitle(),
-				str(self.copy_item.total_file_count),
-				Lng.from_,
-				str(self.copy_item.total_file_count),
+				Lng.copying_file_count.format(current=str(self.copy_item.total_file_count), total=str(self.copy_item.total_file_count))
 			)
 			self.bottom_label.setText(" ".join(below_text))
 

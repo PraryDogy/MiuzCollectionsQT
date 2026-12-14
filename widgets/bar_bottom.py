@@ -247,8 +247,7 @@ class ProgressWidget(TransparentLabel):
 
 		return (
 			f"{self._short_dir(progress.dir_path)}: ",
-			f"{Lng.indexing_files.lower()} "
-			f"{progress.current} {Lng.from_} {progress.total}"
+			f"{Lng.indexing_files.lower().format(current=progress.current, total=progress.total)} "
 		)
 
 	# --- Отладка ---

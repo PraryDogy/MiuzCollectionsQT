@@ -139,7 +139,10 @@ class Lng(metaclass=LngMeta):
 	change_language = ("Сменить язык (Change language)", "Change language (Сменить язык)")
 	erase_all_data = ("Сбросить все данные", "Reset all data")
 	copying = ("Копирование", "Copying")
-	from_ = ("из", "from")
+	copying_file_count = (
+		"{current} из {total}",
+		"{current} from {total}"
+	)
 	from_second_ = ("С", "From")
 	in_ = ("в", "in")
 	copy_file = ("Копировать файл (⌘ + C)", "Copy file (⌘ + C)")
@@ -155,7 +158,10 @@ class Lng(metaclass=LngMeta):
 	add_connection = ("Добавить подключение", "Add connection")
 	search_in_catalog = ("Поиск в каталоге", "Search in catalog")
 	search_in_mf_alias = ("Поиск в \"{mf_alias}\"", "Search in \"{mf_alias}\"")
-	indexing_files = ("Индексация файлов", "Indexing files")
+	indexing_files = (
+			"Индексация файлов {current} из {total}",
+			"Indexing files {current} of {total}"
+		)
 	indexing = ("Индексация", "Indexing")
 	changed = ("Изменен", "Changed")
 	changed_short = ("Изм.", "Mod.")
