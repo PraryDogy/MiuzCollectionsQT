@@ -929,7 +929,6 @@ class GeneralSettings(DarkGroupBox):
 
 		v_lay.addWidget(AboutWid())
 
-		self.ensurePolished()
 		Lng._register_callback(self.update_langs)
 
 	def update_langs(self):
@@ -1354,12 +1353,13 @@ class MfSettings(DarkGroupBox):
 		title_wrapper.setFixedHeight(30)
 		self.main_lay.addWidget(title_wrapper)
 		title_lay = QHBoxLayout(title_wrapper)
-		title_lay.setContentsMargins(2, 0, 2, 0)
+		title_lay.setContentsMargins(0, 0, 0, 0)
 		title_lay.setSpacing(10)
 
 		self.title_mf = TransparentLabel(mf.mf_alias)
 		self.title_mf.set_style("regular", "big", "bold")
 		self.title_mf.set_elide(True, ignore_width=False)
+		self.title_mf.setContentsMargins(2, 0, 2, 0)
 		title_lay.addWidget(self.title_mf)
 
 		title_lay.addStretch()
@@ -1388,8 +1388,6 @@ class MfSettings(DarkGroupBox):
 			self.remove_folder = MfRemoveWidget()
 			self.remove_folder.clicked.connect(self.remove_mf)
 			main_lay.addWidget(self.remove_folder)
-
-		self.ensurePolished()
 
 	def open_edit_mf_alias(self, e):
 		self.edit_mf_alias = EditMfAliasWin(self.mf)
@@ -1668,6 +1666,7 @@ class WinSettings(UMainWindow):
 
 		self.current_page = r_wid
 		self.right_lay.insertWidget(0, r_wid)
+		r_wid.ensurePolished()
 
 	def on_mf_renamed(self, new_alias: str):
 		# Mf уже переименован в MfRenamer, здесь только обновляем UI
