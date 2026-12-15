@@ -1,44 +1,8 @@
 /* =====================================================================
    СВЕТЛАЯ ТЕМА
 
-   Структура и правила совпадают с dark.qss, меняются только цвета.
-   Радиусы тоже совпадают с dark.qss: менять их нужно в обеих темах.
-   Слои различаются фоном и рамкой. Цвет акцента используется только
-   для действий и состояний: основная кнопка, синий тег, активная зона.
-
-   Палитра (по ролям):
-     Фоны
-       #dde3ea                  окно (UMainWindow)
-       #e8edf2                  UFrame
-       #f2f5f8                  UGroupBox, списки, деревья, таблицы, меню
-       #f7f9fb                  поля, кнопки
-       #e4eaf1                  DarkGroupBox (контейнер страницы)
-       #e9eef4                  наведение HoverGroupBox, поля в настройках
-       #dce3eb                  тег серый, плитки
-       rgba(255, 255, 255, 255) кнопка «вверх»
-       rgba(0, 0, 0, 150)       затемнение окна
-     Рамки
-       #cdd6e0                  рамка UFrame, таблиц, меню
-       #d3dbe4                  рамка UGroupBox, HoverGroupBox
-       #c3cdd9                  рамка кнопок, полей, тегов
-       #a9b7c7                  рамка при наведении
-       #94a4b6                  рамка индикаторов при наведении
-     Состояния
-       #dde6f0                  выделение строк, наведение меню
-       #eaf0f6                  наведение кнопок и полей
-       #d3dde9                  нажатие, иконочная кнопка: выбрано
-       #7f90a4                  полоса прокрутки: нажатие
-     Текст
-       #26313d                  основной текст
-       #ffffff                  текст на синей заливке
-       #5d6a79                  серый текст подписей
-     Акцент (только действия и состояния)
-       #0a6ce0                  ActiveButton, синий тег
-       #1a7cf0                  ActiveButton: наведение и рамка
-       #0859bd                  ActiveButton: нажатие
-     Слайдер
-       #aebbca                  дорожка
-       #6b7a8c                  ползунок
+   Структура и правила синхронизированы с dark.qss.
+   Геометрия должна совпадать с dark.qss; цвета остаются светлыми.
    ===================================================================== */
 
 
@@ -196,13 +160,6 @@ WinImgSearchDropWidget {
     border-radius: 11px;
 }
 
-UpBtn {
-    background: rgba(238, 238, 238, 255);
-    border: 1px solid #c3cdd9;
-    border-radius: 20px;
-    color: #26313d;
-}
-
 UMainWinOverlay {
     background: rgba(0, 0, 0, 150);
     border-radius: 11px;
@@ -273,10 +230,11 @@ RedButton:pressed {
     border: 1px solid #f04a57;
 }
 
+
 SvgBg {
     background: transparent;
     border: none;
-    border-radius: 11px;
+    border-radius: 12px;
     color: #26313d;
 }
 
@@ -609,11 +567,7 @@ TagWidget[style="gray"] {
     border: 1px solid #cdd6e0;
 }
 
-TagWidget[style="gray"]:hover {
-    background: #d2dbe5;
-    border: 1px solid #c3cdd9;
-}
-
+TagWidget[style="gray"]:hover,
 TagWidget[style="gray"][hovered="true"] {
     background: #d2dbe5;
     border: 1px solid #c3cdd9;
@@ -656,11 +610,7 @@ TagWidget[style="transparent"] {
     border: 1px solid #c3cdd9;
 }
 
-TagWidget[style="transparent"]:hover {
-    background: #dde6f0;
-    border: 1px solid #a9b7c7;
-}
-
+TagWidget[style="transparent"]:hover,
 TagWidget[style="transparent"][hovered="true"] {
     background: #dde6f0;
     border: 1px solid #a9b7c7;
@@ -691,7 +641,7 @@ USlider::handle:horizontal {
 /* =====================================================================
    ПОЛОСА ПРОКРУТКИ
    width / height — полный размер области, margin — отступ от краёв.
-   Видимая ширина = 14 - 3 - 3 = 8px, скругление = 6px.
+   Видимая ширина = 14 - 3 - 3 = 8px, скругление = 4px.
    ===================================================================== */
 
 QScrollBar {
@@ -974,6 +924,7 @@ ThemeBtn[selected="true"][hovered="true"] {
     border: 2px solid #1a7cf0;
 }
 
+
 /* Наведение строк с выбором (RowArrowWidget) */
 RowArrowWidget {
     background: transparent;
@@ -1000,6 +951,7 @@ PathFoundOverlay[state="ok"] {
     border: 1px solid #10b981;
 }
 
+
 /* Сортировка каталогов: список внутри карточки */
 CatalogOrderWin UListWidget {
     background: #f7f9fb;
@@ -1011,12 +963,14 @@ CatalogOrderWin UListWidget {
 #StatusAccent {
     border: none;
 }
+
 #StatusAccent[state="ok"] {
-    background: #4CAF50;   /* ваш зелёный */
+    background: #4CAF50;
     border-radius: 6px;
 }
+
 #StatusAccent[state="warn"] {
-    background: #FFC107;   /* ваш жёлтый */
+    background: #FFC107;
     border-radius: 6px;
 }
 
@@ -1028,8 +982,27 @@ NoConnectionWin UListWidget {
 }
 
 
-AllertWin UPushButton,
-ReplaceWin UPushButton,
-UploadWin UPushButton {
-    border-radius: 14px;
+/* Теги календаря */
+CalendarTag {
+    background: #dce3eb;
+    border: 1px solid #cdd6e0;
+    border-radius: 12px;
+    color: #26313d;
+    padding: 0px 7px;
+}
+
+CalendarTag:hover {
+    background: #d2dbe5;
+    border: 1px solid #c3cdd9;
+}
+
+CalendarTag[style="green"] {
+    background: #d1fae5;
+    border: 1px solid #10b981;
+    color: #065f46;
+}
+
+CalendarTag[style="green"]:hover {
+    background: #a7f3d0;
+    border: 1px solid #34d399;
 }

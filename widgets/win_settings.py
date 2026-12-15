@@ -1577,10 +1577,11 @@ class WinSettings(UMainWindow):
 
 		Lng._register_callback(self.update_langs)
 
-		# только так левое меню адекватно работает и не меняет высоту
-		# если айтем имеет слишком длинный текст и элидится
-		self.setFixedHeight(710)
-		self.left_menu.setFixedHeight(625)
+		self.resized = False
+
+		self.left_menu.setFixedHeight(605)
+		self.adjustSize()
+		self.setFixedHeight(self.height())
 
 	def update_langs(self):
 		self.new_catalog_btn.setText(Lng.new_catalog)
@@ -1652,6 +1653,7 @@ class WinSettings(UMainWindow):
 			r_wid.restart_scaner.connect(self.restart_scaner.emit)
 			r_wid.renamed.connect(self.on_mf_renamed)
 
+		r_wid.ensurePolished()
 		self.current_page = r_wid
 		self.right_lay.insertWidget(0, r_wid)
 
