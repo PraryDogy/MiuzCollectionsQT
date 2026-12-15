@@ -1224,6 +1224,12 @@ class TitleWidget(TransparentWidget):
 			self.description_widget.setText(descr)
 
 
+class SvgButton(UPushButton):
+	def __init__(self, icon: Path):
+		super().__init__("")
+		self.setIcon(QIcon(str(icon)))
+
+
 class TagWidget(TransparentFrame):
 	right_svg_clicked = pyqtSignal()
 	clicked = pyqtSignal()
@@ -1260,16 +1266,10 @@ class TagWidget(TransparentFrame):
 		self.h_lay.addWidget(self.text_widget)
 
 		if r_svg:
-			right_svg_wrapper = TransparentWidget()
-			self.h_lay.addWidget(right_svg_wrapper)
-			self.right_svg_lay = QVBoxLayout(right_svg_wrapper)
-			self.right_svg_lay.setContentsMargins(0, 0, 0, 0)
-			self.right_svg_lay.setSpacing(0)
-
-			self.right_svg_widget = QSvgWidget(str(r_svg))
-			self.right_svg_widget.mouseReleaseEvent = self.right_svg_cmd
+			self.right_svg_widget = SvgButton(r_svg)
+			self.right_svg_widget.clicked.connect(self.right_svg_cmd)
 			self.right_svg_widget.setFixedSize(14, 14)
-			self.right_svg_lay.addWidget(self.right_svg_widget)
+			self.h_lay.addWidget(self.right_svg_widget)
 
 	# --- левая иконка ---
 

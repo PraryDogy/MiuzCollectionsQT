@@ -559,14 +559,13 @@ class GridControlsWidget(ControlsWrapper):
 
 
 class GridTag(TagWidget):
-	RIGHT_ICON = "cancel_solid.svg"
+	RIGHT_ICON = "cancel_solid_offset.svg"
 
 	def __init__(self, text: str, l_icon: str):
 		# l_icon: имя серой иконки из GRAY_ICONS, например "calendar.svg"
 		super().__init__(text, gray(l_icon), gray(self.RIGHT_ICON))
 		self.set_qss_style(self.qss_green)
 		self.right_svg_widget.setFixedSize(12, 12)
-		self.right_svg_lay.setContentsMargins(0, 1, 0, 0)
 
 		# перекраска при смене темы: обе иконки серые, значит обе регистрируем
 		register(self.left_svg_widget, l_icon)

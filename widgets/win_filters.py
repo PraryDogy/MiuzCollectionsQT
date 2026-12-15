@@ -478,7 +478,7 @@ class UserTags(TransparentWidget):
 
 		self.confirm = RemoveTagWin(widget.text_widget.text())
 		self.confirm.confirm_clicked.connect(ok_clicked)
-		self.confirm.show_below(widget)
+		self.confirm.show_below(widget.right_svg_widget)
 		self.confirm.show()
 
 	def hasHeightForWidth(self):

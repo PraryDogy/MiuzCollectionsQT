@@ -949,3 +949,8 @@ CalendarTag[style="green"]:hover {
 UserTags UPushButton {
     border-radius: 12px;
 }
+
+SvgButton, SvgButton:hover {
+    background: transparent;
+    border: none;
+}
