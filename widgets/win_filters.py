@@ -32,10 +32,12 @@ class InputTextWin(UPopup):
 		self.central_layout.setSpacing(5)
 
 		text = " " + description
-		self.description_label = WrapLabel(self, text)
+		self.description_label = TransparentLabel(text)
 		self.description_label.setAlignment(Qt.AlignmentFlag.AlignLeft)
-		self.description_label.set_style("gray", "regular", "regular")
+		self.description_label.set_style("regular", "regular", "regular")
 		self.central_layout.addWidget(self.description_label)
+
+		self.central_layout.addSpacing(5)
 
 		self.line_edit_widget = ULineEdit()
 		self.line_edit_widget.setPlaceholderText(Lng.input_text)
@@ -65,6 +67,7 @@ class InputTextWin(UPopup):
 		btn_layout.addWidget(self.ok_btn)
 
 		self.setFixedWidth(300)
+		self.adjustSize()
 		# self.set_fixed_height_wraps()
 
 	def ok_clicked_cmd(self):
