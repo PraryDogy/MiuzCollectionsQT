@@ -10,7 +10,7 @@ from system.lang import Lng
 from ._base_widgets import (ActiveButton, DarkGroupBox, ConfirmWin, FlowLayout,
                             TagWidget, TitleWidget, TransparentLabel,
                             TransparentWidget, ULineEdit,
-                            UMainWindow, UMenu, UPushButton, WrapLabel)
+                            UMainWindow, UMenu, UPushButton, WrapLabel, UPopup)
 from .win_calendar import WinCalendar
 
 
@@ -472,13 +472,13 @@ class TagsWidget(DarkGroupBox):
 			self.load_st_grid.emit()
 
 
-class WinFilters(UMainWindow):
+class WinFilters(UPopup):
 	load_st_grid = pyqtSignal()
 
 	def __init__(self):
 		super().__init__()
-		self.set_always_on_top()
-		self.set_close_only()
+		# self.set_always_on_top()
+		# self.set_close_only()
 		self.setWindowTitle(Lng.filters)
 		self.setFixedWidth(590)
 

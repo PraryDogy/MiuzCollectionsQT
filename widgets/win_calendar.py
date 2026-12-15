@@ -338,22 +338,6 @@ class WinCalendar(UPopup):
 		circle.move((self.cell_size[0] - size) // 2, (self.cell_size[1] - size) // 2)
 		circle.show()
 
-	# --- показ и закрытие ---
-
-	def show_below(self, anchor: QWidget):
-		self.adjustSize()
-		below = anchor.mapToGlobal(QPoint(0, anchor.height() + 4))
-		above = anchor.mapToGlobal(QPoint(0, -self.height() - 4))
-
-		screen = QGuiApplication.screenAt(below) or anchor.screen()
-		area = screen.availableGeometry()
-
-		x = min(max(below.x(), area.left()), area.right() - self.width() + 1)
-		y = below.y() if below.y() + self.height() <= area.bottom() else above.y()
-
-		self.move(x, y)
-		self.show()
-
 	def keyPressEvent(self, ev):
 		if ev.key() == Qt.Key.Key_Escape:
 			self.close()
