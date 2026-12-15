@@ -1,8 +1,10 @@
+from collections import OrderedDict
 from dataclasses import dataclass
 from multiprocessing import shared_memory
 
 import numpy as np
-from PyQt6.QtCore import QEvent, QPointF, QSize, Qt, QTimer, pyqtSignal
+from PyQt6.QtCore import (QEvent, QObject, QPointF, QSize, Qt, QTimer,
+                          pyqtSignal)
 from PyQt6.QtGui import (QAction, QContextMenuEvent, QCursor, QImage,
                          QKeyEvent, QMouseEvent, QPixmap, QResizeEvent,
                          QTransform)
@@ -13,14 +15,17 @@ from PyQt6.QtWidgets import (QApplication, QGraphicsOpacityEffect,
 from typing_extensions import Literal
 
 from cfg import Static
-from system.utils import Utils
 from system.items import DataItem, ImageArrayItem, Mf, RootProbe
 from system.lang import Lng
 from system.multiprocess import ImageArrayItemLoader, ProcessWorker
-from system.runnable import ImgArrayQImage, UThreadPool
+from system.runnable import URunnable, UThreadPool
+from system.utils import Utils
 
 from ._base_widgets import TransparentWidget, UMainWindow, UMenu
 from .actions import CopyPath, RevealInFinder, Save, SetFav, WinInfoAction
+
+CACHE_MAX_ITEMS = 10
+CACHE_MAX_BYTES = 512 * 1024 * 1024   # подберите под память машины
 
 
 @dataclass(slots=True)
@@ -29,6 +34,45 @@ class ImgViewItem:
 	data_items: list[DataItem]
 	is_selection: bool
 	image_apps: dict[str, str]
+
+
+class ImageSignals(QObject):
+	# без родителя: задачи из пула могут сработать после удаления окна, соединение сниметься само
+	thumb_ready = pyqtSignal(int, str, object)   # req_id, rel_path, QImage
+	full_ready = pyqtSignal(int, str, object)    # req_id, rel_path, QImage
+
+
+class ThumbShowTask(URunnable):
+	"""Миниатюра лежит в локальном HASHDIR, сетевой диск не трогаем: читаем в пуле потоков."""
+
+	def __init__(self, req_id: int, rel_path: str, abs_thumb: str, signals: ImageSignals):
+		super().__init__()
+		self.req_id = req_id
+		self.rel_path = rel_path
+		self.abs_thumb = abs_thumb
+		self.sigs = signals
+
+	def task(self):
+		nd_array = Utils.load_thumbnail(self.abs_thumb)
+		if nd_array is None:
+			return
+		qimg = Utils.qimage_from_array(nd_array)
+		self.sigs.thumb_ready.emit(self.req_id, self.rel_path, qimg)
+
+
+class FullToQImageTask(URunnable):
+	"""Полный массив, пришедший из процесса, превращаем в QImage в пуле потоков."""
+
+	def __init__(self, req_id: int, rel_path: str, array: np.ndarray, signals: ImageSignals):
+		super().__init__()
+		self.req_id = req_id
+		self.rel_path = rel_path
+		self.array = array
+		self.sigs = signals
+
+	def task(self):
+		qimg = Utils.qimage_from_array(self.array)
+		self.sigs.full_ready.emit(self.req_id, self.rel_path, qimg)
 
 
 class WinImgViewGraphics(QGraphicsView):
@@ -211,6 +255,16 @@ class NextButton(ImgViewSvg):
 		self.load(str(Static.COLOR_ICONS / "arrow_right.svg"))
 
 
+def _release_shm(item: ImageArrayItem):
+	"""Удаляет shared memory, которую процесс создал, но которую мы не забрали."""
+	try:
+		shm = shared_memory.SharedMemory(name=item.shm_name)
+		shm.close()
+		shm.unlink()
+	except FileNotFoundError:
+		pass
+
+
 class WinImageView(UMainWindow):
 	select_thumb = pyqtSignal(str)
 	open_win_info = pyqtSignal(DataItem)
@@ -220,17 +274,35 @@ class WinImageView(UMainWindow):
 	save_files = pyqtSignal(list)
 	open_in_app = pyqtSignal(tuple)
 	image_not_exists = pyqtSignal()
-	
+
 	ww, hh = 0, 0
 	xx, yy = 0, 0
+
+	POLL_MS = 100   # процесс не даёт сигнала о готовности, поэтому опрашиваем очередь
 
 	def __init__(self, img_view_item: ImgViewItem):
 		super().__init__()
 
 		self.image_apps = img_view_item.image_apps
-		self.url_to_pixmap: dict[str, QPixmap] = {}
+		self.url_to_pixmap: OrderedDict[str, QPixmap] = OrderedDict()
 		self.img_view_item = img_view_item
 		self.current_data_item = img_view_item.start_data_item
+
+		# номер текущего запроса: результаты других запросов отбрасываются
+		self._req_id = 0
+		# запрос, чей полноразмерный результат уже показан (защита от перезаписи миниатюрой)
+		self._shown_req = -1
+		# запрос, для которого сейчас идёт загрузка в процессе
+		self._full_req: int | None = None
+		self.read_img_task: ProcessWorker | None = None
+
+		self._signals = ImageSignals()
+		self._signals.thumb_ready.connect(self._on_thumb_ready)
+		self._signals.full_ready.connect(self._on_full_ready)
+
+		self.read_img_timer = QTimer(self)
+		self.read_img_timer.setSingleShot(True)
+		self.read_img_timer.timeout.connect(self._poll_full)
 
 		self.setMinimumSize(QSize(500, 400))
 		self.installEventFilter(self)
@@ -259,11 +331,10 @@ class WinImageView(UMainWindow):
 		self.zoom_btns.zoom_fit.connect(lambda: self.zoom_cmd("fit"))
 		self.zoom_btns.zoom_close.connect(self.deleteLater)
 
-		# self.hide_all_buttons()
-		QTimer.singleShot(100, self.load_thumb)
+		QTimer.singleShot(100, self.show_current)
 
-# SYSTEM SYSTEM SYSTEM SYSTEM SYSTEM SYSTEM SYSTEM SYSTEM SYSTEM SYSTEM SYSTEM
-	
+	# SYSTEM SYSTEM SYSTEM SYSTEM SYSTEM SYSTEM SYSTEM SYSTEM SYSTEM SYSTEM SYSTEM
+
 	def zoom_cmd(self, flag: Literal["in", "out", "fit"]):
 		actions = {
 			"in": self.img_wid.zoom_in,
@@ -286,67 +357,126 @@ class WinImageView(UMainWindow):
 		for i in btns:
 			i.raise_()
 
-	def load_thumb(self):
-		abs_path = Mf.get_abs_thumb_path(self.current_data_item.rel_thumb_path)
-		nd_array = Utils.load_thumbnail(abs_path)
-		qimg = Utils.qimage_from_array(nd_array)
-		if qimg is not None:
-			self.restart_img_wid(QPixmap.fromImage(qimg))
-		# если миниатюры нет, остаётся чёрный фон из __init__
+	# --- загрузка: миниатюра сразу, полный размер в процессе ---
+
+	def show_current(self):
+		"""Показывает текущий файл: из кэша, либо миниатюру и полный размер в фоне."""
+		self._req_id += 1
+		req = self._req_id
+		self._stop_full_load()
+		self.set_title()
+
+		rel = self.current_data_item.rel_path
+		cached = self._cache_get(rel)
+		if cached is not None:
+			self.restart_img_wid(cached)
+			self._shown_req = req
+			return
+
+		abs_thumb = str(Mf.get_abs_thumb_path(self.current_data_item.rel_thumb_path))
+		UThreadPool.start(ThumbShowTask(req, rel, abs_thumb, self._signals))
 
 		if not RootProbe.is_available(Mf.current_mf.mf_path):
 			return  # миниатюра остаётся, полный файл не грузим
 
-		self.set_title()
-		self.load_image()
+		self._start_full_load(req)
 
-	def load_image(self, ms = 300):
+	def _on_thumb_ready(self, req: int, rel: str, qimg: QImage):
+		# миниатюра пришла позже полного размера или устарела: не трогаем экран
+		if req != self._req_id or self._shown_req == req:
+			return
+		self.restart_img_wid(QPixmap.fromImage(qimg))
 
-		def fin(qimage: QImage, shm: shared_memory.SharedMemory):
-			qpixmap = QPixmap.fromImage(qimage)
-			self.url_to_pixmap[self.current_data_item.rel_path] = qpixmap
-			self.restart_img_wid(qpixmap)
+	def _start_full_load(self, req: int):
+		self._full_req = req
+		self.read_img_task = ProcessWorker(
+			target=ImageArrayItemLoader.start,
+			args=(self.current_data_item.abs_path, None),
+		)
+		self.read_img_task.start()
+		self.read_img_timer.start(self.POLL_MS)
+
+	def _stop_full_load(self):
+		self.read_img_timer.stop()
+		self._full_req = None
+		task = self.read_img_task
+		if task is None:
+			return
+		self.read_img_task = None
+		task.terminate_join()
+		# если процесс успел положить результат в очередь, но мы его не забрали,
+		# shared memory иначе останется в системе; очистка best effort
+		try:
+			while not task.process_queue.empty():
+				_release_shm(task.process_queue.get_nowait())
+		except Exception:
+			pass
+
+	def _poll_full(self):
+		self.read_img_timer.stop()
+		task = self.read_img_task
+		if task is None:
+			return
+
+		queue = task.process_queue
+		if not queue.empty():
+			self._take_full_array(queue.get())
+			self._stop_full_load()   # задача выполнена, процесс больше не нужен
+			return
+
+		if not task.is_alive():
+			self._stop_full_load()   # процесс завершился без результата
+		else:
+			self.read_img_timer.start(self.POLL_MS)
+
+	def _take_full_array(self, item: ImageArrayItem):
+		req = self._req_id
+		rel = self.current_data_item.rel_path
+
+		shm = shared_memory.SharedMemory(name=item.shm_name)
+		try:
+			if item.image_path != self.current_data_item.abs_path:
+				return
+			# копируем до освобождения shm: иначе QImage будет ссылаться на память, которой уже нет
+			view = np.ndarray(item.shape, dtype=np.dtype(item.dtype), buffer=shm.buf)
+			arr = view.copy()
+			del view
+		finally:
 			shm.close()
 			shm.unlink()
 
-		def poll():
-			self.read_img_timer.stop()
-			queue = self.read_img_task.process_queue
-			if not queue.empty():
-				array_item: ImageArrayItem = queue.get()
-				shm = shared_memory.SharedMemory(name=array_item.shm_name)
-				img_array = np.ndarray(array_item.shape, dtype=np.dtype(array_item.dtype), buffer=shm.buf)
+		UThreadPool.start(FullToQImageTask(req, rel, arr, self._signals))
 
-				if array_item.image_path == self.current_data_item.abs_path:
-					qimage_task = ImgArrayQImage(img_array)
-					qimage_task.sigs.finished_.connect(
-						lambda qimage: fin(qimage, shm)
-					)
-					UThreadPool.start(qimage_task)
-			
-			if not self.read_img_task.is_alive():
-				self.read_img_task.terminate_join()
-			else:
-				self.read_img_timer.start(ms)
+	def _on_full_ready(self, req: int, rel: str, qimg: QImage):
+		if req != self._req_id:
+			return
+		pixmap = QPixmap.fromImage(qimg)
+		self._cache_put(rel, pixmap)
+		self._shown_req = req
+		self.restart_img_wid(pixmap)
 
-		if hasattr(self, "read_img_task"):
-			self.read_img_task.terminate_join()
-			self.read_img_timer.stop()
+	def _cache_get(self, rel: str) -> QPixmap | None:
+		pixmap = self.url_to_pixmap.get(rel)
+		if pixmap is not None:
+			self.url_to_pixmap.move_to_end(rel)   # недавно использованный — в конец
+		return pixmap
 
-		if self.current_data_item.rel_path in self.url_to_pixmap:
-			self.restart_img_wid(self.url_to_pixmap[self.current_data_item.rel_path])
-		else:
+	def _cache_put(self, rel: str, pixmap: QPixmap):
+		self.url_to_pixmap[rel] = pixmap
+		self.url_to_pixmap.move_to_end(rel)
+		self._cache_evict(keep=rel)
 
-			self.read_img_task = ProcessWorker(
-				target=ImageArrayItemLoader.start,
-				args=(self.current_data_item.abs_path, None, )
-			)
-			self.read_img_timer = QTimer(self)
-			self.read_img_timer.setSingleShot(True)
-			self.read_img_timer.timeout.connect(poll)
+	def _cache_bytes(self) -> int:
+		# 4 байта на пиксель: ARGB, оценка для лимита, не точный размер
+		return sum(p.width() * p.height() * 4 for p in self.url_to_pixmap.values())
 
-			self.read_img_task.start()
-			self.read_img_timer.start(ms)
+	def _cache_evict(self, keep: str):
+		# вытесняем самый давний, но текущий файл не трогаем
+		while len(self.url_to_pixmap) > CACHE_MAX_ITEMS or self._cache_bytes() > CACHE_MAX_BYTES:
+			victim = next((k for k in self.url_to_pixmap if k != keep), None)
+			if victim is None:
+				break
+			del self.url_to_pixmap[victim]
 
 	def rotate(self, value: int):
 		pixmap = self.img_wid.get_pixmap()
@@ -370,14 +500,10 @@ class WinImageView(UMainWindow):
 			i.show()
 
 	def switch_image(self, offset):
-		current_index = self.img_view_item.data_items.index(self.current_data_item)
-		next_index = current_index + offset
-		if next_index < 0:
-			next_index = len(self.img_view_item.data_items) - 1
-		elif next_index >= len(self.img_view_item.data_items):
-			next_index = 0
-		self.current_data_item = self.img_view_item.data_items[next_index]
-		self.load_thumb()
+		items = self.img_view_item.data_items
+		current_index = items.index(self.current_data_item)
+		self.current_data_item = items[(current_index + offset) % len(items)]
+		self.show_current()
 		if not self.img_view_item.is_selection:
 			self.select_thumb.emit(self.current_data_item.rel_path)
 
@@ -387,14 +513,14 @@ class WinImageView(UMainWindow):
 		)
 
 
-# EVENTS EVENTS EVENTS EVENTS EVENTS EVENTS EVENTS EVENTS EVENTS EVENTS 
+# EVENTS EVENTS EVENTS EVENTS EVENTS EVENTS EVENTS EVENTS EVENTS EVENTS
 
 	def keyPressEvent(self, ev: QKeyEvent | None) -> None:
 
 		if ev.modifiers() & Qt.KeyboardModifier.ControlModifier:
 			if ev.key() == Qt.Key.Key_I:
 				self.open_win_info.emit(self.current_data_item)
-			
+
 			elif ev.key() == Qt.Key.Key_Left:
 				self.rotate(-90)
 
@@ -517,7 +643,7 @@ class WinImageView(UMainWindow):
 		self.setFocus()
 
 		return super().resizeEvent(a0)
-	
+
 	def enterEvent(self, event):
 		self.show_all_buttons()
 		self.mouse_move_timer.start(2000)
@@ -527,26 +653,18 @@ class WinImageView(UMainWindow):
 		self.hide_all_buttons()
 		return super().leaveEvent(a0)
 
+	def _save_geometry(self):
+		WinImageView.ww = self.size().width()
+		WinImageView.hh = self.size().height()
+		WinImageView.xx = self.x()
+		WinImageView.yy = self.y()
+
 	def closeEvent(self, a0):
-		try:
-			self.read_img_task.terminate_join()
-			self.read_img_timer.stop()
-		except AttributeError as e:
-			print("close img view error", e)
-		WinImageView.ww = self.size().width()
-		WinImageView.hh = self.size().height()
-		WinImageView.xx = self.x()
-		WinImageView.yy = self.y()
+		self._stop_full_load()
+		self._save_geometry()
 		return super().closeEvent(a0)
-	
+
 	def deleteLater(self):
-		try:
-			self.read_img_task.terminate_join()
-			self.read_img_timer.stop()
-		except AttributeError as e:
-			print("close img view error", e)
-		WinImageView.ww = self.size().width()
-		WinImageView.hh = self.size().height()
-		WinImageView.xx = self.x()
-		WinImageView.yy = self.y()
+		self._stop_full_load()
+		self._save_geometry()
 		return super().deleteLater()
