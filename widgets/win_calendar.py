@@ -216,7 +216,7 @@ class WinCalendar(UMainWindow):
 		self.btn_container_layout.addWidget(self.reset_button)
 
 		self.done_btn = ActiveButton(Lng.close_calendar)
-		self.done_btn.clicked.connect(self.ok_btn_cmd)
+		self.done_btn.clicked.connect(self.deleteLater)
 		self.btn_container_layout.addWidget(self.done_btn)
 
 		self.create_calendar_widget()
@@ -232,9 +232,6 @@ class WinCalendar(UMainWindow):
 		circle.setFixedSize(size, size)
 		circle.move((self.cell_size[0] - size) // 2, (self.cell_size[1] - size) // 2)
 		circle.show()
-
-	def ok_btn_cmd(self):
-		self.deleteLater()
 
 	def reset_button_cmd(self):
 		self.reset_clicked.emit()
@@ -418,8 +415,6 @@ class WinCalendar(UMainWindow):
 						self._add_circle(btn_day, day_num, "today")
 					else:
 						btn_day.setText(str(day_num))
-					btn_day.clicked.connect(self.day_selected)
-
 					btn_day.clicked.connect(self.day_selected)
 
 				week_layout.addWidget(btn_day)
