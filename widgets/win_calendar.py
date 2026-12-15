@@ -112,10 +112,28 @@ class WinCalendar(QFrame):
 	# --- построение ---
 
 	def _build_ui(self):
-		title = TitleWidget("", title_svg=Static.COLOR_ICONS / "calendar 2.svg")
+		header = TransparentWidget()
+		header_layout = QHBoxLayout(header)
+		header_layout.setContentsMargins(5, 0, 5, 10)
+		header_layout.setSpacing(5)
+
+		title = TitleWidget(
+			"",
+			title_svg=Static.COLOR_ICONS / "calendar 2.svg",
+			sep=False
+		)
 		title.v_lay.setSpacing(10)
-		self.wrapper_layout.addWidget(title)
 		self.dynamic_label = title.title_label
+		header_layout.addWidget(title)
+
+		header_layout.addStretch()
+
+		reset_btn = UPushButton(Lng.reset)
+		reset_btn.clicked.connect(self.reset_date)
+		header_layout.addWidget(reset_btn)
+
+		self.wrapper_layout.addWidget(header)
+		self.wrapper_layout.addWidget(USep())
 
 		nav_widget = TransparentWidget()
 		self.wrapper_layout.addWidget(nav_widget)
@@ -147,10 +165,10 @@ class WinCalendar(QFrame):
 
 		self.wrapper_layout.addWidget(USep())
 
-		header = TransparentWidget()
-		header_layout = QHBoxLayout(header)
-		header_layout.setContentsMargins(0, 0, 0, 0)
-		header_layout.setSpacing(0)
+		week_header = TransparentWidget()
+		week_layout = QHBoxLayout(week_header)
+		week_layout.setContentsMargins(0, 0, 0, 0)
+		week_layout.setSpacing(0)
 
 		locale = self.readable.q_locale
 		for col in range(7):
@@ -159,8 +177,8 @@ class WinCalendar(QFrame):
 			lbl.set_style("gray", "regular", "regular")
 			lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
 			lbl.setFixedSize(*self.cell_size)
-			header_layout.addWidget(lbl)
-		self.wrapper_layout.addWidget(header)
+			week_layout.addWidget(lbl)
+		self.wrapper_layout.addWidget(week_header)
 
 		self.wrapper_layout.addWidget(USep())
 
@@ -169,24 +187,6 @@ class WinCalendar(QFrame):
 		self.calendar_container_layout.setContentsMargins(0, 0, 0, 0)
 		self.calendar_container_layout.setSpacing(0)
 		self.wrapper_layout.addWidget(self.calendar_container)
-
-		self.wrapper_layout.addWidget(USep())
-
-		buttons = TransparentWidget()
-		btn_layout = QHBoxLayout(buttons)
-		btn_layout.setContentsMargins(0, 0, 0, 0)
-		btn_layout.setSpacing(5)
-		btn_layout.addStretch(1)
-
-		reset_btn = UPushButton(Lng.reset)
-		reset_btn.clicked.connect(self.reset_date)
-		btn_layout.addWidget(reset_btn)
-
-		done_btn = ActiveButton(Lng.close_calendar)
-		done_btn.clicked.connect(self.close)
-		btn_layout.addWidget(done_btn)
-
-		self.wrapper_layout.addWidget(buttons)
 
 	def _populate_months(self):
 		self.menu_month.clear()
