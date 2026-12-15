@@ -93,7 +93,7 @@ UMainWindow {
 UFrame {
     background: #10161d;
     border: 1px solid #223040;
-    border-radius: 11px;
+    border-radius: 14px;
     color: #c9d1da;
 }
 
@@ -101,7 +101,7 @@ UFrame {
 UBlackFrame {
     background: #000000;
     border: 1px solid transparent;
-    border-radius: 11px;
+    border-radius: 14px;
     color: #c9d1da;
 }
 
