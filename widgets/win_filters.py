@@ -393,6 +393,7 @@ class UserTags(TransparentWidget):
 			self.flow_layout.addWidget(tag)
 
 		self.new_tag = TagWidget(text=Lng.new_tag, l_svg=gray("crest.svg"))
+		self.new_tag.set_qss_style(TagWidget.qss_transparent)
 		self.new_tag.clicked.connect(self.new_tag_clicked.emit)
 		self.flow_layout.addWidget(self.new_tag)
 
