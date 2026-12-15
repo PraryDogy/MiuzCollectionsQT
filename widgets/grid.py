@@ -320,6 +320,9 @@ class Thumb(TransparentFrame):
 		self._set_fav_data(value)
 		self._update_caption()
 
+	def has_pixmap(self) -> bool:
+		return self._shown_idx is not None
+
 
 class SquareThumb(Thumb):
 	@classmethod
@@ -1137,6 +1140,8 @@ class Grid(UScrollVerticalArea):
 		if wid.apply_pixmap(req_id, idx, qimg):
 			self._pixmap_pool.mark_shown(wid, set(self._visible_widgets()))
 
+		self._show_if_loaded()
+
 	def _refresh_visible(self):
 		"""Запрашивает миниатюры видимых виджетов и освобождает лишние QPixmap."""
 		visible = self._visible_widgets()
@@ -1422,6 +1427,16 @@ class Grid(UScrollVerticalArea):
 			return wid.parent()
 		else:
 			return None
+
+	def _hide_until_loaded(self):
+		self.grid_wid.setVisible(False)
+
+	def _show_if_loaded(self):
+		if self.grid_wid.isVisible():
+			return
+		visible = self._visible_widgets()
+		if all(w.has_pixmap() for w in visible):
+			self.grid_wid.setVisible(True)
 
 	def handle_rubber_band_selection(self, rect: QRect, ctrl: bool):
 		# один раз переводим прямоугольник резинки в координаты grid_wid
@@ -1808,9 +1823,10 @@ class GridStandart(Grid):
 	def hide_empty_state(self):
 		self._empty_container.hide()
 		# после пустого состояния сетка была скрыта: возвращаем её
-		self.grid_wid.show()
+		# self.grid_wid.show()
 
 	def create_thumbnails(self, db_images: list[DataItem]):
+		self._hide_until_loaded()
 		self.thumb_cls = SquareThumb if JsonData.square_thumbs else Thumb
 		self.thumb_cls.calculate_size()
 
