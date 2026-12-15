@@ -77,17 +77,16 @@ class RowArrowWidget(TransparentFrame):
 		right_widget: TransparentWidget | None = None,
 		arrow: bool = True,
 		hoverable: bool = True,
-		margins: tuple[int, int, int, int] = (5, 8, 5, 8),
-		height: int | None = None,
 	):
 		super().__init__()
 		self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
 		self.setProperty("hovered", "false")
+		self.setFixedHeight(35)
 		self._hoverable = hoverable
 		self._clickable = arrow or right_widget is None  # строка с правым виджетом не кликабельна
 
 		layout = QHBoxLayout(self)
-		layout.setContentsMargins(*margins)
+		layout.setContentsMargins(5, 0, 5, 0)
 		layout.setSpacing(10)
 
 		self.left_icon = QSvgWidget(str(icon))
@@ -109,9 +108,6 @@ class RowArrowWidget(TransparentFrame):
 
 		if self._clickable and self.arrow_wid is not None:
 			self.setCursor(Qt.CursorShape.PointingHandCursor)
-
-		if height is not None:
-			self.setFixedHeight(height)
 
 		self.adjustSize()
 
@@ -204,7 +200,6 @@ class RebootableSettings(LightGroupBox):
 			right_widget=self.lng_btn,
 			arrow=False,
 			hoverable=False,
-			margins=(5, 0, 5, 0),
 		)
 
 		menu = UMenu()
@@ -245,7 +240,6 @@ class RebootableSettings(LightGroupBox):
 			right_widget=self.spin,
 			arrow=False,
 			hoverable=False,
-			margins=(5, 0, 5, 0),
 		)
 		layout.addWidget(self.scanner_row)
 
@@ -277,7 +271,6 @@ class RebootableSettings(LightGroupBox):
 			right_widget=self.root_folder_btn,
 			arrow=False,
 			hoverable=False,
-			margins=(5, 0, 5, 0),
 		)
 		layout.addWidget(self.root_folder_row)
 		self.set_root_btn_text()
@@ -786,7 +779,6 @@ class ThemesWidget(LightGroupBox):
             Static.COLOR_ICONS / "theme.svg",
             arrow=False,
             hoverable=False,
-            margins=(5, 5, 5, 5),
         )
         main_lay.addWidget(self.title_wid)
 
@@ -1584,8 +1576,9 @@ class WinSettings(UMainWindow):
 		btn_lay.addWidget(self.close_btn)
 
 		self.adjustSize()
+		# это работает только, если general settings по высоте больше
+		# остальных вкладок, так как general загружается первым
 		self.setFixedHeight(self.height())
-		self.left_menu.setFixedHeight(580)
 		Lng._register_callback(self.update_langs)
 
 	def update_langs(self):
