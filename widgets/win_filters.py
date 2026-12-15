@@ -539,9 +539,7 @@ class WinFilters(UPopup):
 		close_button.clicked.connect(self.deleteLater)
 		self.buttons_layout.addWidget(close_button)
 
-		self.tags_widget.user_tags.adjustSize()
-		self.tags_widget.adjustSize()
-		self.adjustSize()
+		self.ensurePolished()
 
 	def reset_all_cmd(self):
 		dates_applied = self.dates_widget.clear_dates()
