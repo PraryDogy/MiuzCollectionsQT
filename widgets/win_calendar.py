@@ -77,8 +77,8 @@ class WinCalendar(UPopup):
 	svg_circle_size = 27
 	WEEK_ROWS = 6   # всегда 6 строк: высота попапа не прыгает при смене месяца
 
-	def __init__(self, date: QDate | None = None, parent: QWidget | None = None):
-		super().__init__(parent)
+	def __init__(self, date: QDate | None = None):
+		super().__init__()
 
 		self.readable = ReadableDateItem()
 		self.date_now = QDate.currentDate()

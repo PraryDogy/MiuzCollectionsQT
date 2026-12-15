@@ -1144,28 +1144,30 @@ class UPopup(TransparentWidget):
 		self.central_layout.setSpacing(10)
 
 	def show_below(self, anchor: QWidget, gap: int = 4, align: str = "left"):
-		"""Показывает попап под якорем.
+		# размер берём из sizeHint: при первом показе self.width() ещё не актуален
+		self.ensurePolished()
+		self.central_layout.activate()
+		size = self.sizeHint()
+		w, h = size.width(), size.height()
+		self.resize(w, h)
 
-		align: "left" — левый край попапа по левому краю якоря,
-		       "right" — правый край попапа по правому краю якоря.
-		Если под якорем не хватает места, попап открывается над ним.
-		"""
-		self.adjustSize()
+		# глобальные координаты левого верхнего угла якоря
+		origin = anchor.mapToGlobal(QPoint(0, 0))
+		aw, ah = anchor.width(), anchor.height()
 
-		anchor_top_left = anchor.mapToGlobal(QPoint(0, 0))
 		if align == "right":
-			x = anchor_top_left.x() + anchor.width() - self.width()
+			x = origin.x() + aw - w
 		else:
-			x = anchor_top_left.x()
+			x = origin.x()
 
-		below_y = anchor_top_left.y() + anchor.height() + gap
-		above_y = anchor_top_left.y() - self.height() - gap
+		below_y = origin.y() + ah + gap
+		above_y = origin.y() - h - gap
 
-		screen = QGuiApplication.screenAt(anchor_top_left) or anchor.screen()
+		screen = QGuiApplication.screenAt(origin) or anchor.screen()
 		area = screen.availableGeometry()
 
-		x = min(max(x, area.left()), area.right() - self.width() + 1)
-		y = below_y if below_y + self.height() <= area.bottom() else above_y
+		x = min(max(x, area.left()), area.right() - w + 1)
+		y = below_y if below_y + h <= area.bottom() else above_y
 
 		self.move(x, y)
 		self.show()
