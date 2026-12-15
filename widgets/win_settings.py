@@ -139,6 +139,28 @@ class RowArrowWidget(TransparentFrame):
 		return super().mouseReleaseEvent(a0)
 
 
+class PageWrapper(DarkGroupBox):
+
+	def __init__(self, title: str):
+		super().__init__()
+
+		self.content_layout = QVBoxLayout(self)
+		self.content_layout.setSpacing(10)
+		self.content_layout.setContentsMargins(10, 10, 10, 10)
+
+		self.title_wrapper = TransparentWidget()
+		self.content_layout.addWidget(self.title_wrapper)
+
+		self.title_layout = QHBoxLayout(self.title_wrapper)
+		self.title_layout.setContentsMargins(0, 0, 0, 0)
+		self.title_layout.setSpacing(0)
+
+		self.title_wid = TitleWidget(title=title, sep=False)
+		self.title_wid.setFixedHeight(30)
+		self.title_wid.set_margins(2, 0, 2, 0)
+		self.title_layout.addWidget(self.title_wid)
+
+
 class RebootableSettings(LightGroupBox):
 	update_root_thumbnails = pyqtSignal(bool)
 	scan_interval_changed = pyqtSignal()   # интервал записан, WinMain пересчитает таймер
@@ -892,24 +914,13 @@ class AboutWid(LightGroupBox):
 		h_lay.addStretch()
 
 
-class GeneralSettings(DarkGroupBox):
+class GeneralSettings(PageWrapper):
 	catalogs_reordered = pyqtSignal()
 	update_root_thumbnails = pyqtSignal(bool)
 	scan_interval_changed = pyqtSignal()
 
 	def __init__(self):
-		super().__init__()
-
-		v_lay = QVBoxLayout(self)
-		v_lay.setSpacing(10)
-		v_lay.setContentsMargins(10, 10, 10, 10)
-
-		self.title_wid = TitleWidget(title=Lng.general_settings, sep=False)
-		self.title_wid.set_margins(2, 0, 2, 0)
-		v_lay.addWidget(self.title_wid)
-
-		# высота заголовка основных настроек и mf settings должна совпадать
-		self.title_wid.setFixedHeight(30)
+		super().__init__(Lng.general_settings)
 
 		self.rebootable_settings = RebootableSettings()
 		self.rebootable_settings.update_root_thumbnails.connect(
@@ -918,16 +929,16 @@ class GeneralSettings(DarkGroupBox):
 		self.rebootable_settings.scan_interval_changed.connect(
 			self.scan_interval_changed.emit
 		)
-		v_lay.addWidget(self.rebootable_settings)
+		self.content_layout.addWidget(self.rebootable_settings)
 
 		non_rebootable = NonRebootableSettings()
 		non_rebootable.catalog_order_changed.connect(self.catalogs_reordered.emit)
-		v_lay.addWidget(non_rebootable)
+		self.content_layout.addWidget(non_rebootable)
 
 		self.themes = ThemesWidget()
-		v_lay.addWidget(self.themes)
+		self.content_layout.addWidget(self.themes)
 
-		v_lay.addWidget(AboutWid())
+		self.content_layout.addWidget(AboutWid())
 
 		Lng._register_callback(self.update_langs)
 
@@ -1324,14 +1335,14 @@ class ExportMf(ArrowActionWidget):
 		subprocess.Popen(["open", "-R", str(zip_path)])
 
 
-class MfSettings(DarkGroupBox):
+class MfSettings(PageWrapper):
 	mf_removed = pyqtSignal()
 	repair_done = pyqtSignal(str)   # clean_type: "simple_repair" или "full_repair"
 	restart_scaner = pyqtSignal()   # путь применён, сканер нужно перезапустить
 	renamed = pyqtSignal(str)
 
 	def __init__(self, mf: Mf):
-		super().__init__()
+		super().__init__(mf.mf_alias)
 
 		self.mf = mf
 
@@ -1343,51 +1354,32 @@ class MfSettings(DarkGroupBox):
 		self.cleaner_min_time = False
 		self._cleaner_pid = 0
 
-		main_lay = QVBoxLayout(self)
-		main_lay.setContentsMargins(10, 10, 10, 15)
-		main_lay.setSpacing(10)
-		self.main_lay = main_lay
-
-		title_wrapper = TransparentWidget()
-		# высота заголовка основных настроек и mf settings должна совпадать
-		title_wrapper.setFixedHeight(30)
-		self.main_lay.addWidget(title_wrapper)
-		title_lay = QHBoxLayout(title_wrapper)
-		title_lay.setContentsMargins(0, 0, 0, 0)
-		title_lay.setSpacing(10)
-
-		self.title_mf = TransparentLabel(mf.mf_alias)
-		self.title_mf.set_style("regular", "big", "bold")
-		self.title_mf.set_elide(True, ignore_width=False)
-		self.title_mf.setContentsMargins(2, 0, 2, 0)
-		title_lay.addWidget(self.title_mf)
-
-		title_lay.addStretch()
+		self.title_layout.addStretch()
 
 		renamer = UPushButton(Lng.rename)
 		renamer.setIcon(QIcon(str(gray("text_edit.svg"))))
 		renamer.clicked.connect(self.open_edit_mf_alias)
-		title_lay.addWidget(renamer)
+		self.title_layout.addWidget(renamer)
 
 		self.path_widget = MfPathWidget(mf=self.mf)
 		self.path_widget.path_chosen.connect(self._auto_apply_path)
-		main_lay.addWidget(self.path_widget)
+		self.content_layout.addWidget(self.path_widget)
 
 		self.mf_stop_list = MfStopListWidget(self.mf)
 		self.mf_stop_list.applied.connect(self.restart_scaner.emit)
-		main_lay.addWidget(self.mf_stop_list)
+		self.content_layout.addWidget(self.mf_stop_list)
 
 		self.repair_widget = MfRepairWidget()
 		self.repair_widget.clicked.connect(self.open_repair_win)
-		main_lay.addWidget(self.repair_widget)
+		self.content_layout.addWidget(self.repair_widget)
 
 		self.export_widget = ExportMf(self.mf)
-		main_lay.addWidget(self.export_widget)
+		self.content_layout.addWidget(self.export_widget)
 
 		if len(Mf.items) > 1:
 			self.remove_folder = MfRemoveWidget()
 			self.remove_folder.clicked.connect(self.remove_mf)
-			main_lay.addWidget(self.remove_folder)
+			self.content_layout.addWidget(self.remove_folder)
 
 	def open_edit_mf_alias(self, e):
 		self.edit_mf_alias = EditMfAliasWin(self.mf)
