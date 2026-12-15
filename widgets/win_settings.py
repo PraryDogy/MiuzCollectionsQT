@@ -169,8 +169,8 @@ class RebootableSettings(LightGroupBox):
 	def __init__(self):
 		super().__init__()
 
-		self.rus_flag_icon = QIcon(str(Static.COLOR_ICONS / "rus_flag.svg"))
-		self.eng_flag_icon = QIcon(str(Static.COLOR_ICONS / "eng_flag.svg"))
+		self.rus_flag_icon = QIcon(str(Static.COLOR_ICONS / "rus_flag_offset.svg"))
+		self.eng_flag_icon = QIcon(str(Static.COLOR_ICONS / "eng_flag_offset.svg"))
 
 		# интервал сканера пишем с задержкой, корневая папка применяется сразу
 		self._scan_saver = DebouncedAction(self._save_scan_time, self.SAVE_DELAY_MS, self)

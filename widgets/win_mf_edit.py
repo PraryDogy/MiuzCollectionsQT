@@ -747,8 +747,8 @@ class FirstLoadWin(NewMfWin):
 			self.mf_alias_widget.line_edit.setText(saved["mf_alias"])
 			self.has_unsaved = True
 
-		self.rus_icon = QIcon(str(Static.COLOR_ICONS / "rus_flag.svg"))
-		self.eng_icon = QIcon(str(Static.COLOR_ICONS / "eng_flag.svg"))
+		self.rus_icon = QIcon(str(Static.COLOR_ICONS / "rus_flag_offset.svg"))
+		self.eng_icon = QIcon(str(Static.COLOR_ICONS / "eng_flag_offset.svg"))
 
 		icon = self.rus_icon if Lng.CURRENT_LNG_INDEX == 0 else self.eng_icon
 
