@@ -1143,33 +1143,10 @@ class UPopup(TransparentWidget):
 		self.central_layout.setContentsMargins(10, 10, 10, 10)
 		self.central_layout.setSpacing(10)
 
-	def show_below(self, anchor: QWidget, gap: int = 4, align: str = "left"):
-		# размер берём из sizeHint: при первом показе self.width() ещё не актуален
-		self.ensurePolished()
-		self.central_layout.activate()
-		size = self.sizeHint()
-		w, h = size.width(), size.height()
-		self.resize(w, h)
-
-		# глобальные координаты левого верхнего угла якоря
-		origin = anchor.mapToGlobal(QPoint(0, 0))
-		aw, ah = anchor.width(), anchor.height()
-
-		if align == "right":
-			x = origin.x() + aw - w
-		else:
-			x = origin.x()
-
-		below_y = origin.y() + ah + gap
-		above_y = origin.y() - h - gap
-
-		screen = QGuiApplication.screenAt(origin) or anchor.screen()
-		area = screen.availableGeometry()
-
-		x = min(max(x, area.left()), area.right() - w + 1)
-		y = below_y if below_y + h <= area.bottom() else above_y
-
-		self.move(x, y)
+	def show_below(self, anchor: QWidget, align: str = "left"):
+		origin = anchor.mapToGlobal(QPoint(0, anchor.height() + 4))
+		x = origin.x() if align == "left" else origin.x() + anchor.width() - self.width()
+		self.move(x, origin.y())
 		self.show()
 
 	def keyPressEvent(self, ev):

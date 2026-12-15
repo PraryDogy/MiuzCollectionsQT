@@ -422,7 +422,7 @@ class WinMain(UMainWindow):
 		self.filters_win = WinFilters()
 		self.filters_win.load_st_grid.connect(self.load_st_grid)
 		self.filters_win.show_below(
-			self.grid.grid_controls_widget.filters_widget.button,
+			self.grid.grid_controls_widget,
 			align="left"
 			)
 
