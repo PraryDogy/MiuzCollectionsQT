@@ -6,7 +6,8 @@ from typing import Literal
 from PyQt6.QtCore import (QEvent, QPoint, QRect, QRectF, QSize, Qt, QTimer,
                           pyqtSignal)
 from PyQt6.QtGui import (QAction, QCloseEvent, QColor, QContextMenuEvent,
-                         QFontMetrics, QIcon, QPainter, QPainterPath, QPalette)
+                         QFontMetrics, QGuiApplication, QIcon, QPainter,
+                         QPainterPath, QPalette)
 from PyQt6.QtSvgWidgets import QSvgWidget
 from PyQt6.QtWidgets import (QCheckBox, QFileDialog, QFrame, QGroupBox,
                              QHBoxLayout, QLabel, QLayout, QLineEdit,
@@ -1118,6 +1119,39 @@ class PleaseWaitWin(UMainWindow):
 			return
 		super().keyPressEvent(event)
 
+
+
+class UPopup(TransparentFrame):
+	"""Всплывающий блок без рамки. Закрывается кликом вне себя и по Escape."""
+
+	def __init__(self, parent: QWidget | None = None):
+		super().__init__(parent, Qt.WindowType.Popup | Qt.WindowType.FramelessWindowHint)
+		self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+		self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+
+		self.central_layout = QVBoxLayout(self)
+		self.central_layout.setContentsMargins(10, 5, 10, 10)
+		self.central_layout.setSpacing(10)
+
+	def show_below(self, anchor: QWidget, gap: int = 4):
+		self.adjustSize()
+		below = anchor.mapToGlobal(QPoint(0, anchor.height() + gap))
+		above = anchor.mapToGlobal(QPoint(0, -self.height() - gap))
+
+		screen = QGuiApplication.screenAt(below) or anchor.screen()
+		area = screen.availableGeometry()
+
+		x = min(max(below.x(), area.left()), area.right() - self.width() + 1)
+		y = below.y() if below.y() + self.height() <= area.bottom() else above.y()
+
+		self.move(x, y)
+		self.show()
+
+	def keyPressEvent(self, ev):
+		if ev.key() == Qt.Key.Key_Escape:
+			self.close()
+			return
+		super().keyPressEvent(ev)
 
 
 class TitleWidget(TransparentWidget):
