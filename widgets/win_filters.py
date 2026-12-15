@@ -1,7 +1,8 @@
 import time
 
-from PyQt6.QtCore import QDate, QSize, Qt, pyqtSignal, QEvent
+from PyQt6.QtCore import QDate, QEvent, QSize, Qt, pyqtSignal
 from PyQt6.QtGui import QAction, QIcon
+from PyQt6.QtSvgWidgets import QSvgWidget
 from PyQt6.QtWidgets import QHBoxLayout, QSizePolicy, QVBoxLayout
 
 from cfg import Dynamic, JsonData, Static
@@ -9,10 +10,10 @@ from system.icon_cache import gray
 from system.items import Filters, ReadableDateItem
 from system.lang import Lng
 
-from ._base_widgets import (ActiveButton, ConfirmWin, DarkGroupBox, FlowLayout,
+from ._base_widgets import (ActiveButton, DarkGroupBox, FlowLayout, RedButton,
                             TagWidget, TitleWidget, TransparentLabel,
-                            TransparentWidget, ULineEdit, UMainWindow, UMenu,
-                            UPopup, UPushButton, WrapLabel)
+                            TransparentWidget, ULineEdit, UMenu, UPopup,
+                            UPushButton, WrapLabel)
 from .win_calendar import WinCalendar
 
 
@@ -82,6 +83,45 @@ class InputTextWin(UPopup):
 		elif a0.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
 			self.ok_clicked_cmd()
 		return super().keyPressEvent(a0)
+
+
+class RemoveTagWin(UPopup):
+	confirm_clicked = pyqtSignal()
+
+	def __init__(self, tag: str):
+		super().__init__()
+		self.central_layout.setSpacing(5)
+
+		self.svg_widget = QSvgWidget(str(Static.COLOR_ICONS / "yellow_warning.svg"))
+		self.svg_widget.setFixedSize(30, 30)
+
+		self.text_widget = TransparentLabel(Lng.remove_tag_question.format(tag=tag))
+		self.text_widget.setWordWrap(True)
+		text_container = TransparentWidget()
+		text_layout = QHBoxLayout(text_container)
+		text_layout.addWidget(self.text_widget)
+		text_layout.setContentsMargins(5, 0, 5, 0)
+		self.central_layout.addWidget(text_container)
+
+
+		self.cancel_button = UPushButton(Lng.cancel)
+		self.cancel_button.clicked.connect(self.deleteLater)
+
+		self.confirm_button = RedButton(Lng.remove_tag_confirm)
+		self.confirm_button.clicked.connect(self.confirm_clicked.emit)
+		self.confirm_button.clicked.connect(self.deleteLater)
+
+		buttons_container = TransparentWidget()
+		buttons_layout = QHBoxLayout(buttons_container)
+		buttons_layout.addStretch()
+		buttons_layout.addWidget(self.confirm_button)
+		buttons_layout.addWidget(self.cancel_button)
+		buttons_layout.setContentsMargins(0, 0, 0, 0)
+		buttons_layout.setSpacing(5)
+		self.central_layout.addWidget(buttons_container)
+
+		# self.setFixedHeight(90)
+		self.adjustSize()
 
 
 class WinFiltersTitleWidget(TitleWidget):
@@ -436,10 +476,9 @@ class UserTags(TransparentWidget):
 				self.load_st_grid.emit()
 			widget.deleteLater()
 
-		self.confirm = ConfirmWin(Lng.remove_tag_question, "red", "yellow")
-		self.confirm.confirm_btn.setText(Lng.remove_tag_confirm)
-		self.confirm.ok_clicked.connect(ok_clicked)
-		self.confirm.center_to_parent(self.window())
+		self.confirm = RemoveTagWin(widget.text_widget.text())
+		self.confirm.confirm_clicked.connect(ok_clicked)
+		self.confirm.show_below(widget)
 		self.confirm.show()
 
 	def hasHeightForWidth(self):

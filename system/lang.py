@@ -661,8 +661,8 @@ class Lng(metaclass=LngMeta):
 		"Date management",
 	)
 	remove_tag_question = (
-		"Вы уверены, что хотите удалить этот тег из приложения навсегда?",
-		"Are you sure you want to permanently delete this tag from the app?",
+		'Вы уверены, что хотите удалить тег "{tag}" из приложения навсегда?',
+		'Are you sure you want to permanently delete tag "{tag}" from the app?',
 	)
 	remove_tag_confirm = (
 		"Удалить тег",

@@ -171,8 +171,8 @@ class TransparentLabel(TextMixin, QLabel):
 		self._original_text = text or ""
 		self._update_text()
 
-	def setWordWrap(self, on: bool):
-		raise RuntimeError("TransparentLabel однострочный, для переноса используйте WrapLabel")
+	# def setWordWrap(self, on: bool):
+		# raise RuntimeError("TransparentLabel однострочный, для переноса используйте WrapLabel")
 
 	def _selected_text(self) -> str:
 		return self.selectedText()
