@@ -646,6 +646,7 @@ class GridImgSearchTag(GridTag):
 class ResetTag(GridTag):
 	def __init__(self):
 		super().__init__(text=Lng.reset_all, l_icon=gray("restore.svg"))
+		self.right_svg_widget.deleteLater()
 
 	def update_langs(self):
 		self.text_widget.setText(Lng.reset_all)
