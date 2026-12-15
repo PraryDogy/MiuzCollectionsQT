@@ -1,27 +1,23 @@
-from pathlib import Path
+from PyQt6.QtCore import QDate, QPoint, Qt, pyqtSignal
+from PyQt6.QtGui import QAction, QGuiApplication, QMouseEvent
+from PyQt6.QtWidgets import QFrame, QHBoxLayout, QVBoxLayout, QWidget
 
-from PyQt6.QtCore import QDate, Qt, pyqtSignal
-from PyQt6.QtGui import QAction, QMouseEvent
-from PyQt6.QtWidgets import QHBoxLayout, QSizePolicy, QVBoxLayout
-
-from cfg import JsonData, Static
+from cfg import Static
 from system.icon_cache import gray
 from system.items import ReadableDateItem
 from system.lang import Lng
 
-from ._base_widgets import (ActiveButton, SvgBg, TitleWidget, TransparentLabel, TransparentWidget, UMainWindow, UMenu, UPushButton, USep, DarkGroupBox)
+from ._base_widgets import (ActiveButton, DarkGroupBox, SvgBg, TitleWidget,
+							TransparentLabel, TransparentWidget, UMenu,
+							UPushButton, USep)
 
 
 class CalendarSvgNavi(TransparentWidget):
 	clicked = pyqtSignal()
 
-	def __init__(self, svg: Path, alignment):
+	def __init__(self, svg, alignment):
 		super().__init__()
-
-		self.setSizePolicy(
-					QSizePolicy.Policy.Expanding,
-					QSizePolicy.Policy.Expanding
-				)
+		self.setSizePolicy(self.sizePolicy().horizontalPolicy(), self.sizePolicy().verticalPolicy())
 
 		h_lay = QHBoxLayout(self)
 		h_lay.setContentsMargins(0, 0, 0, 0)
@@ -52,148 +48,119 @@ class CalendarSvgNavi(TransparentWidget):
 		return super().mouseReleaseEvent(a0)
 
 
-class _CalendarDayBase(TransparentLabel):
-	clicked = pyqtSignal()
-
-	def __init__(self, text: str, date: QDate):
-		super().__init__(text)
-		self.setAlignment(Qt.AlignmentFlag.AlignCenter)
-		self.date = date
-
-	def mouseReleaseEvent(self, ev: QMouseEvent):
-		if ev.button() == Qt.MouseButton.LeftButton:
-			self.clicked.emit()
-		super().mouseReleaseEvent(ev)
-
-	def enterEvent(self, event):
-		self.setCursor(Qt.CursorShape.PointingHandCursor)
-		return super().enterEvent(event)
-
-
-class CalendarDay(_CalendarDayBase):
-	pass
-
-
-class CalendarDayInactive(TransparentLabel):
+class CalendarDay(TransparentLabel):
 	clicked = pyqtSignal(QDate)
 
-	def __init__(self, text: str, date: QDate):
+	def __init__(self, text: str, date: QDate, inactive: bool = False):
 		super().__init__(text)
-		self.setAlignment(Qt.AlignmentFlag.AlignCenter)
-		self.set_style("gray", "regular", "regular")
 		self.date = date
+		self.setAlignment(Qt.AlignmentFlag.AlignCenter)
+		self.setCursor(Qt.CursorShape.PointingHandCursor)
+		if inactive:
+			self.set_style("gray", "regular", "regular")
 
 	def mouseReleaseEvent(self, ev: QMouseEvent):
 		if ev.button() == Qt.MouseButton.LeftButton:
 			self.clicked.emit(self.date)
 		super().mouseReleaseEvent(ev)
 
-	def enterEvent(self, event):
-		self.setCursor(Qt.CursorShape.PointingHandCursor)
-		return super().enterEvent(event)
-
 
 class CalendarCircle(TransparentLabel):
 	pass
 
 
-class WinCalendar(UMainWindow):
-	date_selected = pyqtSignal(QDate)
-	reset_clicked = pyqtSignal()
+class WinCalendar(QFrame):
+	date_selected = pyqtSignal(QDate)   # невалидный QDate() означает «дата сброшена»
+
 	min_year = 2015
 	cell_size = (45, 35)
-	svg_nav_size = (15, 15)
-	svg_circle_size = (27, 27)
+	svg_circle_size = 27
+	WEEK_ROWS = 6   # всегда 6 строк: высота попапа не прыгает при смене месяца
 
-	# Теперь принимаем date, который может быть невалидным или None
-	def __init__(self, date: QDate=None):
-		super().__init__()
-		self.readable_date = ReadableDateItem()
+	def __init__(self, date: QDate | None = None, parent: QWidget | None = None):
+		super().__init__(parent, Qt.WindowType.Popup)
+		self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+		self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+
+		self.readable = ReadableDateItem()
 		self.date_now = QDate.currentDate()
 
-		# --- РАЗДЕЛЕНИЕ ЛОГИКИ ---
-		if date is None or not date.isValid():
-			self.selected_date: QDate = self.date_now
-			self.view_date = self.date_now
-			self.date_on_load = self.date_now
+		# даты нет: в фильтре пусто, календарь открывается на сегодняшнем месяце
+		if date is not None and date.isValid():
+			self.selected_date = QDate(date)
+			self.view_date = QDate(date)
 		else:
-			self.selected_date: QDate = date
-			self.view_date = date
-			self.date_on_load = date
+			self.selected_date = QDate()
+			self.view_date = QDate(self.date_now)
 
-		self.setWindowTitle(Lng.calendar)
-		self.set_close_only()
-		self.set_always_on_top()
+		root = QVBoxLayout(self)
+		root.setContentsMargins(0, 0, 0, 0)
 
-		calendar_wrapper = DarkGroupBox()
-		self.central_layout.addWidget(calendar_wrapper)
-		self.wrapper_layout = QVBoxLayout(calendar_wrapper)
-		self.wrapper_layout.setContentsMargins(5, 10, 5, 0)
-		self.wrapper_layout.setSpacing(self.central_layout.spacing())
+		self.wrapper = DarkGroupBox()
+		root.addWidget(self.wrapper)
+
+		self.wrapper_layout = QVBoxLayout(self.wrapper)
+		self.wrapper_layout.setContentsMargins(5, 10, 5, 5)
 		self.wrapper_layout.setSpacing(0)
 
-		self.init_ui()
+		self.calendar_widget: TransparentWidget | None = None
+
+		self._build_ui()
+		self._render()
 		self.adjustSize()
-		self.setFixedSize(self.width() + 15, self.height())
 
-	def init_ui(self):
-		_title_widget = TitleWidget("", title_svg=Static.COLOR_ICONS / "calendar 2.svg")
-		_title_widget.v_lay.setSpacing(10)
-		self.wrapper_layout.addWidget(_title_widget)
-		self.dynamic_label = _title_widget.title_label
+	# --- построение ---
 
-		self.nav_widget = TransparentWidget()
-		self.wrapper_layout.addWidget(self.nav_widget)
+	def _build_ui(self):
+		title = TitleWidget("", title_svg=Static.COLOR_ICONS / "calendar 2.svg")
+		title.v_lay.setSpacing(10)
+		self.wrapper_layout.addWidget(title)
+		self.dynamic_label = title.title_label
 
-		self.nav_layout = QHBoxLayout(self.nav_widget)
-		self.nav_layout.setContentsMargins(0, 7, 0, 7)
-		self.nav_layout.setSpacing(5)
-		self.nav_layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
+		nav_widget = TransparentWidget()
+		self.wrapper_layout.addWidget(nav_widget)
 
-		self.btn_prev = CalendarSvgNavi(
-			gray("arrow_left.svg"),
-			Qt.AlignmentFlag.AlignLeft
-		)
+		nav_layout = QHBoxLayout(nav_widget)
+		nav_layout.setContentsMargins(0, 7, 0, 7)
+		nav_layout.setSpacing(5)
+		nav_layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
+
+		self.btn_prev = CalendarSvgNavi(gray("arrow_left.svg"), Qt.AlignmentFlag.AlignLeft)
 		self.btn_prev.clicked.connect(self.prev_month)
-		self.nav_layout.addWidget(self.btn_prev)
-		# self.nav_layout.addStretch()
+		nav_layout.addWidget(self.btn_prev)
 
 		self.btn_month = UPushButton("")
 		self.menu_month = UMenu(parent=self)
 		self.btn_month.setMenu(self.menu_month)
-		self.populate_months()
-		self.nav_layout.addWidget(self.btn_month)
+		self._populate_months()
+		nav_layout.addWidget(self.btn_month)
 
 		self.btn_year = UPushButton("")
 		self.menu_year = UMenu(parent=self)
 		self.btn_year.setMenu(self.menu_year)
-		self.populate_years()
-		self.nav_layout.addWidget(self.btn_year)
-		# self.nav_layout.addStretch()
+		self._populate_years()
+		nav_layout.addWidget(self.btn_year)
 
-		self.btn_next = CalendarSvgNavi(
-			gray("arrow_right.svg"),
-			Qt.AlignmentFlag.AlignRight
-		)
+		self.btn_next = CalendarSvgNavi(gray("arrow_right.svg"), Qt.AlignmentFlag.AlignRight)
 		self.btn_next.clicked.connect(self.next_month)
-		self.nav_layout.addWidget(self.btn_next)
+		nav_layout.addWidget(self.btn_next)
 
 		self.wrapper_layout.addWidget(USep())
 
-		header_widget = TransparentWidget()
-		header_layout = QHBoxLayout(header_widget)
+		header = TransparentWidget()
+		header_layout = QHBoxLayout(header)
 		header_layout.setContentsMargins(0, 0, 0, 0)
 		header_layout.setSpacing(0)
 
+		locale = self.readable.q_locale
 		for col in range(7):
-			week_name = self.readable_date.q_locale.dayName(col + 1, self.readable_date.q_locale.FormatType.ShortFormat)
-			lbl_day = TransparentLabel(week_name.capitalize())
-			lbl_day.set_style("gray", "regular", "regular")
-			lbl_day.setAlignment(Qt.AlignmentFlag.AlignCenter)
-			lbl_day.setFixedSize(*self.cell_size)
-			header_layout.addWidget(lbl_day)
-
-		self.wrapper_layout.addWidget(header_widget)
+			name = locale.dayName(col + 1, locale.FormatType.ShortFormat)
+			lbl = TransparentLabel(name.capitalize())
+			lbl.set_style("gray", "regular", "regular")
+			lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
+			lbl.setFixedSize(*self.cell_size)
+			header_layout.addWidget(lbl)
+		self.wrapper_layout.addWidget(header)
 
 		self.wrapper_layout.addWidget(USep())
 
@@ -203,228 +170,195 @@ class WinCalendar(UMainWindow):
 		self.calendar_container_layout.setSpacing(0)
 		self.wrapper_layout.addWidget(self.calendar_container)
 
-		self.btn_container = TransparentWidget()
-		self.central_layout.addWidget(self.btn_container)
-		self.btn_container_layout = QHBoxLayout(self.btn_container)
-		self.btn_container_layout.setContentsMargins(0, 0, 0, 0)
-		self.btn_container_layout.setSpacing(5)
+		self.wrapper_layout.addWidget(USep())
 
-		self.btn_container_layout.addStretch(1)
+		buttons = TransparentWidget()
+		btn_layout = QHBoxLayout(buttons)
+		btn_layout.setContentsMargins(0, 0, 0, 0)
+		btn_layout.setSpacing(5)
+		btn_layout.addStretch(1)
 
-		self.reset_button = UPushButton(Lng.reset)
-		self.reset_button.clicked.connect(self.reset_button_cmd)
-		self.btn_container_layout.addWidget(self.reset_button)
+		reset_btn = UPushButton(Lng.reset)
+		reset_btn.clicked.connect(self.reset_date)
+		btn_layout.addWidget(reset_btn)
 
-		self.done_btn = ActiveButton(Lng.close_calendar)
-		self.done_btn.clicked.connect(self.deleteLater)
-		self.btn_container_layout.addWidget(self.done_btn)
+		done_btn = ActiveButton(Lng.close_calendar)
+		done_btn.clicked.connect(self.close)
+		btn_layout.addWidget(done_btn)
 
-		self.create_calendar_widget()
-		self.update_calendar()
+		self.wrapper_layout.addWidget(buttons)
 
-		self.wrapper_layout.addStretch()
+	def _populate_months(self):
+		self.menu_month.clear()
+		locale = self.readable.q_locale
+		fm = self.btn_month.fontMetrics()
+		max_width = 0
+		for month in range(1, 13):
+			name = locale.standaloneMonthName(month, locale.FormatType.LongFormat).capitalize()
+			action = QAction(name, self.menu_month)
+			action.triggered.connect(lambda _=False, m=month: self.set_month(m))
+			self.menu_month.addAction(action)
+			max_width = max(max_width, fm.horizontalAdvance(name))
+		self.btn_month.setFixedWidth(max_width + 30)
 
-	def _add_circle(self, cell, day_num: int, kind: str):
-		size = self.svg_circle_size[0]
-		circle = CalendarCircle(str(day_num), cell)
-		circle.setProperty("circle", kind)  # "selected" или "today"
-		circle.setAlignment(Qt.AlignmentFlag.AlignCenter)
-		circle.setFixedSize(size, size)
-		circle.move((self.cell_size[0] - size) // 2, (self.cell_size[1] - size) // 2)
-		circle.show()
+	def _populate_years(self):
+		self.menu_year.clear()
+		max_year = self.date_now.year()
+		for year in range(self.min_year, max_year + 1):
+			action = QAction(str(year), self.menu_year)
+			action.triggered.connect(lambda _=False, y=year: self.set_year(y))
+			self.menu_year.addAction(action)
+		width = self.btn_year.fontMetrics().horizontalAdvance(str(max_year))
+		self.btn_year.setFixedWidth(width + 35)
 
-	def reset_button_cmd(self):
-		self.reset_clicked.emit()
-		self.selected_date = self.date_now
-		self.view_date = self.date_now
-		self._update_calendar()
+	# --- изменения: каждое сразу применяется ---
 
-	def create_calendar_widget(self):
+	def _apply(self):
+		self._render()
+		self.date_selected.emit(self.selected_date)
+
+	def select_date(self, date: QDate):
+		self.selected_date = QDate(date)
+		self.view_date = QDate(date)
+		self._apply()
+
+	def set_month(self, month: int):
+		year = self.view_date.year()
+		day = min(self.view_date.day(), QDate(year, month, 1).daysInMonth())
+		self.select_date(QDate(year, month, day))
+
+	def set_year(self, year: int):
+		month = self.view_date.month()
+		day = min(self.view_date.day(), QDate(year, month, 1).daysInMonth())
+		self.select_date(QDate(year, month, day))
+
+	def prev_month(self):
+		new_date = self.view_date.addMonths(-1)
+		if new_date >= QDate(self.min_year, 1, 1):
+			self.select_date(new_date)
+
+	def next_month(self):
+		new_date = self.view_date.addMonths(1)
+		if new_date <= QDate(self.date_now.year(), 12, 31):
+			self.select_date(new_date)
+
+	def reset_date(self):
+		self.selected_date = QDate()
+		self.view_date = QDate(self.date_now)
+		self._apply()
+
+	# --- отрисовка ---
+
+	def _render(self):
+		self._update_label()
+		self._update_nav()
+		self._rebuild_grid()
+		self.adjustSize()
+
+	def _update_label(self):
+		if self.selected_date.isValid():
+			self.dynamic_label.setText(self.readable.get_readable_date(self.selected_date))
+		else:
+			self.dynamic_label.setText(Lng.not_selected)
+
+	def _update_nav(self):
+		locale = self.readable.q_locale
+		year = self.view_date.year()
+		month = self.view_date.month()
+
+		self.btn_month.setText(locale.standaloneMonthName(month, locale.FormatType.LongFormat).capitalize())
+		self.btn_year.setText(str(year))
+
+		self._set_nav(self.btn_prev, not (year == self.min_year and month == 1))
+		self._set_nav(self.btn_next, not (year == self.date_now.year() and month == 12))
+
+	@staticmethod
+	def _set_nav(btn: CalendarSvgNavi, enabled: bool):
+		if enabled:
+			btn.set_enabled()
+		else:
+			btn.set_disabled()
+
+	def _weeks(self) -> list[list[tuple[QDate, bool]]]:
+		first = QDate(self.view_date.year(), self.view_date.month(), 1)
+		start = first.addDays(-(first.dayOfWeek() - 1))
+
+		cells = []
+		for i in range(self.WEEK_ROWS * 7):
+			d = start.addDays(i)
+			in_month = d.year() == first.year() and d.month() == first.month()
+			cells.append((d, in_month))
+
+		return [cells[i:i + 7] for i in range(0, len(cells), 7)]
+
+	def _rebuild_grid(self):
+		old = self.calendar_widget
+		if old is not None:
+			self.calendar_container_layout.removeWidget(old)
+			old.hide()
+			old.deleteLater()
+
 		self.calendar_widget = TransparentWidget()
 		self.calendar_layout = QVBoxLayout(self.calendar_widget)
 		self.calendar_layout.setContentsMargins(0, 0, 0, 0)
 		self.calendar_layout.setSpacing(0)
 		self.calendar_container_layout.addWidget(self.calendar_widget)
 
-	def recreate_calendar_widget(self):
-		old_widget = self.calendar_widget
-		self.calendar_container_layout.removeWidget(old_widget)
-		old_widget.setParent(None)
-		old_widget.deleteLater()
-		self.create_calendar_widget()
-
-	def update_dynamic_label(self):
-		# Если дата выбрана — показываем ее, иначе пишем "Не выбрано"
-		if self.selected_date:
-			readable_date = self.readable_date.get_readable_date(self.selected_date)
-			self.dynamic_label.setText(readable_date)
-		else:
-			self.dynamic_label.setText(Lng.not_selected)
-
-	def populate_months(self):
-		self.menu_month.clear()
-		max_width = 0
-		font_metrics = self.btn_month.fontMetrics()
-		for month in range(1, 13):
-			month_name = self.readable_date.q_locale.standaloneMonthName(
-				month, self.readable_date.q_locale.FormatType.LongFormat
-			).capitalize()
-			action = QAction(month_name, self)
-			action.setData(month)
-			action.triggered.connect(self.month_menu_selected)
-			self.menu_month.addAction(action)
-			max_width = max(max_width, font_metrics.horizontalAdvance(month_name))
-		offset = 30
-		self.btn_month.setFixedWidth(max_width + offset)
-
-	def populate_years(self):
-		self.menu_year.clear()
-		max_year = self.date_now.year()
-		max_width = self.btn_year.fontMetrics().horizontalAdvance(str(max_year))
-		for year in range(self.min_year, max_year + 1):
-			action = QAction(str(year), self)
-			action.setData(year)
-			action.triggered.connect(self.year_menu_selected)
-			self.menu_year.addAction(action)
-		self.btn_year.setFixedWidth(max_width + 35)
-
-	def month_menu_selected(self):
-		action: QAction = self.sender()
-		selected_month = action.data()
-		year = self.view_date.year()
-		current_day = self.view_date.day()
-		days_in_new_month = QDate(year, selected_month, 1).daysInMonth()
-		target_day = min(current_day, days_in_new_month)
-		self.view_date = QDate(year, selected_month, target_day)
-		self.selected_date = self.view_date
-		self.update_calendar()
-
-	def year_menu_selected(self):
-		action: QAction = self.sender()
-		selected_year = action.data()
-		current_month = self.view_date.month()
-		current_day = self.view_date.day()
-		days_in_new_month = QDate(selected_year, current_month, 1).daysInMonth()
-		target_day = min(current_day, days_in_new_month)
-		self.view_date = QDate(selected_year, current_month, target_day)
-		self.selected_date = self.view_date
-		self.update_calendar()
-
-	def day_selected(self):
-		sender_button = self.sender()
-		self.selected_date = sender_button.date
-		self.view_date = sender_button.date
-		self.update_calendar()
-
-	def inactive_day_clicked(self, clicked_date: QDate):
-		self.selected_date = clicked_date
-		self.view_date = clicked_date
-		self.update_calendar()
-
-	def prev_month(self):
-		min_date = QDate(self.min_year, 1, 1)
-		new_date = self.view_date.addMonths(-1)
-		if new_date >= min_date:
-			self.view_date = new_date
-			self.selected_date = new_date
-			self.update_calendar()
-
-	def next_month(self):
-		max_date = QDate(self.date_now.year(), 12, 31)
-		new_date = self.view_date.addMonths(1)
-		if new_date <= max_date:
-			self.view_date = new_date
-			self.selected_date = new_date
-			self.update_calendar()
-
-	def update_calendar(self):
-		self._update_calendar()
-		emit_date = self.selected_date if self.selected_date else QDate()
-		self.date_selected.emit(emit_date)
-
-	def _update_calendar(self):
-		self.update_dynamic_label()
-
-		# Отрисовываем сетку на основе view_date
-		current_year = self.view_date.year()
-		current_month = self.view_date.month()
-
-		month = self.readable_date.q_locale.standaloneMonthName(
-			current_month,
-			self.readable_date.q_locale.FormatType.LongFormat
-		)
-		self.btn_month.setText(month.capitalize())
-		self.btn_year.setText(str(current_year))
-
-		if current_year == self.min_year and current_month == 1:
-			self.btn_prev.set_disabled()
-		else:
-			self.btn_prev.set_enabled()
-
-		if current_year == self.date_now.year() and current_month == 12:
-			self.btn_next.set_disabled()
-		else:
-			self.btn_next.set_enabled()
-
-		self.recreate_calendar_widget()
-
-		first_day = QDate(current_year, current_month, 1)
-		start_col = first_day.dayOfWeek() - 1
-		days_in_month = first_day.daysInMonth()
-
-		all_days = []
-
-		prev_month_date = first_day.addMonths(-1)
-		days_in_prev_month = prev_month_date.daysInMonth()
-		for i in range(start_col):
-			day_num = days_in_prev_month - start_col + i + 1
-			d_date = QDate(prev_month_date.year(), prev_month_date.month(), day_num)
-			all_days.append((day_num, d_date, "inactive"))
-
-		for day in range(1, days_in_month + 1):
-			d_date = QDate(current_year, current_month, day)
-			all_days.append((day, d_date, "active"))
-
-		next_month_date = first_day.addMonths(1)
-		total_cells = 42
-		extra_days = total_cells - len(all_days)
-
-		for day in range(1, extra_days + 1):
-			d_date = QDate(next_month_date.year(), next_month_date.month(), day)
-			all_days.append((day, d_date, "inactive"))
-
-		weeks = [all_days[i:i + 7] for i in range(0, len(all_days), 7)]
-
+		weeks = self._weeks()
 		for week_index, week in enumerate(weeks):
-			week_widget = TransparentWidget()
-			week_layout = QHBoxLayout(week_widget)
-			week_layout.setContentsMargins(0, 0, 0, 0)
-			week_layout.setSpacing(0)
+			row = TransparentWidget()
+			row_layout = QHBoxLayout(row)
+			row_layout.setContentsMargins(0, 0, 0, 0)
+			row_layout.setSpacing(0)
 
-			for day_num, d_date, status in week:
-				if status == "inactive":
-					btn_day = CalendarDayInactive(str(day_num), d_date)
-					btn_day.setFixedSize(*self.cell_size)
-					btn_day.clicked.connect(self.inactive_day_clicked)
-				else:
-					btn_day = CalendarDay("", d_date)
-					btn_day.setFixedSize(*self.cell_size)
-					if self.selected_date is not None and d_date == self.selected_date:
-						self._add_circle(btn_day, day_num, "selected")
+			for d_date, in_month in week:
+				cell = CalendarDay(str(d_date.day()), d_date, inactive=not in_month)
+				cell.setFixedSize(*self.cell_size)
+				cell.clicked.connect(self.select_date)
+
+				if in_month:
+					if self.selected_date.isValid() and d_date == self.selected_date:
+						self._mark_cell(cell, "selected")
 					elif d_date == self.date_now:
-						self._add_circle(btn_day, day_num, "today")
-					else:
-						btn_day.setText(str(day_num))
-					btn_day.clicked.connect(self.day_selected)
+						self._mark_cell(cell, "today")
 
-				week_layout.addWidget(btn_day)
+				row_layout.addWidget(cell)
 
-			self.calendar_layout.addWidget(week_widget)
-
+			self.calendar_layout.addWidget(row)
 			if week_index < len(weeks) - 1:
 				self.calendar_layout.addWidget(USep())
 
-	def keyPressEvent(self, a0):
-		if a0.key() == Qt.Key.Key_Escape:
-			self.deleteLater()
-		return super().keyPressEvent(a0)
+	def _mark_cell(self, cell: CalendarDay, kind: str):
+		cell.setText("")
+		size = self.svg_circle_size
+
+		circle = CalendarCircle(str(cell.date.day()), parent=cell)
+		circle.setProperty("circle", kind)   # "selected" или "today"
+		circle.setAlignment(Qt.AlignmentFlag.AlignCenter)
+		circle.setFixedSize(size, size)
+		# клик должен попадать в ячейку, а не в круг
+		circle.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
+		circle.move((self.cell_size[0] - size) // 2, (self.cell_size[1] - size) // 2)
+		circle.show()
+
+	# --- показ и закрытие ---
+
+	def show_below(self, anchor: QWidget):
+		self.adjustSize()
+		below = anchor.mapToGlobal(QPoint(0, anchor.height() + 4))
+		above = anchor.mapToGlobal(QPoint(0, -self.height() - 4))
+
+		screen = QGuiApplication.screenAt(below) or anchor.screen()
+		area = screen.availableGeometry()
+
+		x = min(max(below.x(), area.left()), area.right() - self.width() + 1)
+		y = below.y() if below.y() + self.height() <= area.bottom() else above.y()
+
+		self.move(x, y)
+		self.show()
+
+	def keyPressEvent(self, ev):
+		if ev.key() == Qt.Key.Key_Escape:
+			self.close()
+			return
+		super().keyPressEvent(ev)

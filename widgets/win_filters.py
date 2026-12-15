@@ -221,17 +221,16 @@ class DatesWidget(DarkGroupBox):
 		self.load_st_grid.emit()
 
 	def show_calendar_win(self, flag: str):
+		anchor = self.left_calendar_tag if flag == "start" else self.right_calendar_tag
 		qdate = self.current_start() if flag == "start" else self.current_end()
 		self.calendar_win = WinCalendar(qdate)
-		self.calendar_win.reset_clicked.connect(lambda: self.reset_clicked(flag))
-		self.calendar_win.center_to_parent(self.window())
 		self.calendar_win.date_selected.connect(
 			lambda date, f=flag: self._on_calendar_date(f, date)
 		)
-		self.calendar_win.show()
+		self.calendar_win.show_below(anchor)
 
 	def _on_calendar_date(self, flag: str, date: QDate):
-		# вызывается только по кнопке «Применить» в календаре
+		# любое изменение в календаре применяется сразу; невалидная дата = сброс
 		start, end = self.current_start(), self.current_end()
 		new_date = date if date.isValid() else None
 
