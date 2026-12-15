@@ -372,6 +372,7 @@ class StandartTags(TransparentWidget):
 
 class UserTags(TransparentWidget):
 	load_st_grid = pyqtSignal()
+	new_tag_clicked = pyqtSignal()
 
 	def __init__(self, parent=None):
 		super().__init__(parent)
@@ -390,6 +391,10 @@ class UserTags(TransparentWidget):
 			tag.changed.connect(self.load_st_grid.emit)
 			tag.right_svg_clicked.connect(lambda w=tag: self.show_remove_tag_win(w))
 			self.flow_layout.addWidget(tag)
+
+		self.new_tag = TagWidget(text=Lng.new_tag, l_svg=gray("crest.svg"))
+		self.new_tag.clicked.connect(self.new_tag_clicked.emit)
+		self.flow_layout.addWidget(self.new_tag)
 
 	def refresh_styles(self):
 		for tag in self.findChildren(WordTag):
@@ -445,6 +450,7 @@ class UserTags(TransparentWidget):
 
 class TagsWidget(DarkGroupBox):
 	load_st_grid = pyqtSignal()
+	new_tag_clicked = pyqtSignal()
 
 	def __init__(self):
 		super().__init__()
@@ -470,6 +476,7 @@ class TagsWidget(DarkGroupBox):
 		self.v_lay.addWidget(user_tags_title)
 
 		self.user_tags = UserTags()
+		self.user_tags.new_tag_clicked.connect(self.new_tag_clicked.emit)
 		self.user_tags.load_st_grid.connect(self.load_st_grid.emit)
 		self.v_lay.addWidget(self.user_tags)
 
@@ -508,36 +515,30 @@ class WinFilters(UPopup):
 		self.setWindowTitle(Lng.filters)
 		self.setFixedWidth(590)
 
+		title_wrapper = TransparentWidget()
+		self.central_layout.addWidget(title_wrapper)
+		title_layout = QHBoxLayout(title_wrapper)
+		title_layout.setContentsMargins(5, 0, 5, 0)
+		title_layout.setSpacing(10)
+
+		title = TransparentLabel(Lng.filters)
+		title.set_style("regular", "big", "bold")
+		title_layout.addWidget(title)
+
+		self.reset_all_button = UPushButton(Lng.reset_all)
+		self.reset_all_button.clicked.connect(self.reset_all_cmd)
+		title_layout.addWidget(self.reset_all_button)
+
+		title_layout.addStretch()
+
 		self.dates_widget = DatesWidget()
 		self.dates_widget.load_st_grid.connect(self.load_st_grid.emit)
 		self.central_layout.addWidget(self.dates_widget)
 
 		self.tags_widget = TagsWidget()
+		self.tags_widget.new_tag_clicked.connect(self.tags_widget.user_tags.show_text_win)
 		self.tags_widget.load_st_grid.connect(self.load_st_grid.emit)
 		self.central_layout.addWidget(self.tags_widget)
-
-		buttons_widget = TransparentWidget()
-		self.central_layout.addWidget(buttons_widget)
-		self.buttons_layout = QHBoxLayout(buttons_widget)
-		self.buttons_layout.setContentsMargins(0, 0, 0, 0)
-		self.buttons_layout.setSpacing(5)
-
-		self.new_tag_button = UPushButton(Lng.new_tag)
-		self.new_tag_button.clicked.connect(lambda: self.tags_widget.user_tags.show_text_win())
-		self.new_tag_button.setIcon(QIcon(gray("add.svg")))
-		# self.new_tag_button.setIconSize(QSize(10, 10))
-		self.buttons_layout.addWidget(self.new_tag_button)
-
-
-		self.buttons_layout.addStretch(1)
-
-		self.reset_all_button = UPushButton(Lng.reset_all)
-		self.reset_all_button.clicked.connect(self.reset_all_cmd)
-		self.buttons_layout.addWidget(self.reset_all_button)
-
-		close_button = ActiveButton(Lng.close_filters)
-		close_button.clicked.connect(self.deleteLater)
-		self.buttons_layout.addWidget(close_button)
 
 		self.ensurePolished()
 
