@@ -950,7 +950,7 @@ UserTags UPushButton {
     border-radius: 12px;
 }
 
-SvgButton, SvgButton:hover {
+RightTagButton, RightTagButton:hover {
     background: transparent;
     border: none;
 }

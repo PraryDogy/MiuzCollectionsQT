@@ -1224,7 +1224,7 @@ class TitleWidget(TransparentWidget):
 			self.description_widget.setText(descr)
 
 
-class SvgButton(UPushButton):
+class RightTagButton(UPushButton):
 	def __init__(self, icon: Path):
 		super().__init__("")
 		self.setIcon(QIcon(str(icon)))
@@ -1266,7 +1266,7 @@ class TagWidget(TransparentFrame):
 		self.h_lay.addWidget(self.text_widget)
 
 		if r_svg:
-			self.right_svg_widget = SvgButton(r_svg)
+			self.right_svg_widget = RightTagButton(r_svg)
 			self.right_svg_widget.clicked.connect(self.right_svg_cmd)
 			self.right_svg_widget.setFixedSize(14, 14)
 			self.h_lay.addWidget(self.right_svg_widget)
@@ -1305,9 +1305,12 @@ class TagWidget(TransparentFrame):
 	def right_svg_cmd(self, *args):
 		self.right_svg_clicked.emit()
 
-	def mouseReleaseEvent(self, a0):
+	def mouseReleaseEvent(self, ev):
+		child = self.childAt(ev.position().toPoint())
+		if isinstance(child, RightTagButton):
+			return
 		self.clicked.emit()
-		return super().mouseReleaseEvent(a0)
+		super().mouseReleaseEvent(ev)
 
 
 class ArrowActionWidget(LightHoverGroupBox):

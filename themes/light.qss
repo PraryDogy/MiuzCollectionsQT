@@ -1006,3 +1006,13 @@ CalendarTag[style="green"]:hover {
     background: #a7f3d0;
     border: 1px solid #34d399;
 }
+
+
+UserTags UPushButton {
+    border-radius: 12px;
+}
+
+RightTagButton, RightTagButton:hover {
+    background: transparent;
+    border: none;
+}
