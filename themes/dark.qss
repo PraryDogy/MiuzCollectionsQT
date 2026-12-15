@@ -920,3 +920,28 @@ NoConnectionWin UListWidget {
     border: 1px solid #26333f;
     border-radius: 11px;
 }
+
+
+CalendarTag {
+    background: #303b46;
+    border: 1px solid #36424f;
+    border-radius: 12px;
+    color: #c9d1da;
+    padding: 0px 7px;
+}
+
+CalendarTag:hover {
+    background: #3a4754;
+    border: 1px solid #434f5c;
+}
+
+CalendarTag[style="green"] {
+    background: #064e3b;
+    border: 1px solid #10b981;
+    color: #f2f5f8;
+}
+
+CalendarTag[style="green"]:hover {
+    background: #075f48;
+    border: 1px solid #34d399;
+}

@@ -96,7 +96,7 @@ class WinFiltersTitleWidget(TitleWidget):
 class CalendarTag(UPushButton):
 	def __init__(self, flag: str, popup_factory):
 		super().__init__(Lng.not_selected)
-		self.setFixedWidth(93)
+		self.setFixedWidth(90)
 		self.flag = flag
 		self._popup_factory = popup_factory
 		self._popup: WinCalendar | None = None
