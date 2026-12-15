@@ -8,7 +8,7 @@ from PyQt6.QtGui import (QAction, QColor, QContextMenuEvent, QDrag, QFont,
                          QPainter, QPixmap, QResizeEvent)
 from PyQt6.QtSvgWidgets import QSvgWidget
 from PyQt6.QtWidgets import (QApplication, QGridLayout, QHBoxLayout,
-                             QRubberBand, QVBoxLayout)
+                             QRubberBand, QVBoxLayout, QLayout)
 
 from cfg import Dynamic, JsonData, Static
 from system.icon_cache import gray, register
@@ -26,8 +26,6 @@ from .actions import (CollageAction, CopyFiles, CopyPath, GoToThumbnail,
                       Save, ScanerRestart, SetFav, UpdateThumbAction,
                       WinInfoAction)
 from .win_filters import DatesWidget
-
-CONTROLS_MARGIN = 10
 
 
 class ThumbImgWidget(TransparentLabel):
@@ -523,18 +521,21 @@ class GridFiltersWidget(TransparentWidget):
 		register(self.button, "filters.svg")
 
 
-class GridControlsWidget(TransparentWidget):
+class ControlsWrapper(TransparentWidget):
+	def __init__(self, layout: QLayout):
+		super().__init__()
+		self.content_layout: QLayout = layout(self)
+		self.content_layout.setContentsMargins(10, 0, 10, 0)
+		self.content_layout.setSpacing(10)
+
+
+class GridControlsWidget(ControlsWrapper):
 	# Общий сигнал, который будет срабатывать при изменении сортировки или фильтров
 	load_st_grid = pyqtSignal()
 	open_filters_win = pyqtSignal()
 
 	def __init__(self):
-		super().__init__()
-
-		# Горизонтальный лэйаут для кнопок управления
-		self.v_lay = QHBoxLayout(self)
-		self.v_lay.setContentsMargins(CONTROLS_MARGIN, 0, CONTROLS_MARGIN, 0)
-		self.v_lay.setSpacing(10)  # отступ между кнопками управления
+		super().__init__(QHBoxLayout)
 
 		# Инициализируем внутренние виджеты
 		self.grid_mode_widget = GridModeWidget()
@@ -542,16 +543,16 @@ class GridControlsWidget(TransparentWidget):
 		self.filters_widget = GridFiltersWidget()
 
 		# Добавляем их в лэйаут
-		self.v_lay.addWidget(self.grid_mode_widget)
-		self.v_lay.addWidget(self.sort_widget)
-		self.v_lay.addWidget(self.filters_widget)
+		self.content_layout.addWidget(self.grid_mode_widget)
+		self.content_layout.addWidget(self.sort_widget)
+		self.content_layout.addWidget(self.filters_widget)
 
 		# Перенаправляем (пробрасываем) внутренние сигналы наверх
 		self.grid_mode_widget.load_st_grid.connect(self.load_st_grid.emit)
 		self.sort_widget.load_st_grid.connect(self.load_st_grid.emit)
 		self.filters_widget.open_filters_win.connect(self.open_filters_win.emit)
 
-		self.v_lay.addStretch()
+		self.content_layout.addStretch()
 
 
 class GridTag(TagWidget):
@@ -650,7 +651,7 @@ class ResetTag(GridTag):
 		self.text_widget.setText(Lng.reset_all)
 
 
-class TagsWidget(TransparentWidget):
+class TagsWidget(ControlsWrapper):
 	load_st_grid = pyqtSignal()
 	open_filters_win = pyqtSignal()
 	clear_word_search = pyqtSignal()
@@ -660,10 +661,7 @@ class TagsWidget(TransparentWidget):
 	reset_all_filters = pyqtSignal()
 
 	def __init__(self, parent=None):
-		super().__init__(parent)
-
-		self.flow_layout = FlowLayout(self, spacing=7)
-		self.flow_layout.setContentsMargins(CONTROLS_MARGIN, 0, CONTROLS_MARGIN, 0)
+		super().__init__(FlowLayout)
 		self._create_tags()
 
 	@staticmethod
@@ -683,44 +681,44 @@ class TagsWidget(TransparentWidget):
 			tag = GridTextSearchTag()
 			tag.right_svg_clicked.connect(self.clear_word_search.emit)
 			tag.clicked.connect(self.open_word_search.emit)
-			self.flow_layout.addWidget(tag)
+			self.content_layout.addWidget(tag)
 
 		if Dynamic.img_search_thumb_paths:
 			tag = GridImgSearchTag()
 			tag.right_svg_clicked.connect(self.clear_img_search.emit)
 			tag.clicked.connect(self.open_img_search.emit)
-			self.flow_layout.addWidget(tag)
+			self.content_layout.addWidget(tag)
 
 		if Dynamic.favs_tag_enabled:
 			tag = GridFavTag()
 			tag.right_svg_clicked.connect(self.load_st_grid.emit)
 			tag.clicked.connect(self.open_filters_win.emit)
-			self.flow_layout.addWidget(tag)
+			self.content_layout.addWidget(tag)
 
 		if Dynamic.no_subfolders_tag_enabled:
 			tag = GridNoSubfoldersTag()
 			tag.right_svg_clicked.connect(self.load_st_grid.emit)
 			tag.clicked.connect(self.open_filters_win.emit)
-			self.flow_layout.addWidget(tag)
+			self.content_layout.addWidget(tag)
 
 		if Dynamic.py_date_start or Dynamic.py_date_end:
 			tag = GridDatesTag()
 			tag.right_svg_clicked.connect(self.load_st_grid.emit)
 			tag.clicked.connect(self.open_filters_win.emit)
-			self.flow_layout.addWidget(tag)
+			self.content_layout.addWidget(tag)
 
 		if Dynamic.word_tags_list:
 			for word in Dynamic.word_tags_list:
 				tag = GridWordTag(word)
 				tag.right_svg_clicked.connect(self.load_st_grid.emit)
 				tag.clicked.connect(self.open_filters_win.emit)
-				self.flow_layout.addWidget(tag)
+				self.content_layout.addWidget(tag)
 
 		if self._has_filters():
 			self.tag_reset = ResetTag()
 			self.tag_reset.set_qss_style(tag.qss_red)
 			self.tag_reset.clicked.connect(self.reset_all_filters.emit)
-			self.flow_layout.addWidget(self.tag_reset)
+			self.content_layout.addWidget(self.tag_reset)
 			register(self.tag_reset.left_svg_widget, "restore.svg")
 
 	def update_langs(self):
@@ -728,8 +726,8 @@ class TagsWidget(TransparentWidget):
 			i.update_langs()
 
 	def refresh(self):
-		while self.flow_layout.count():
-			item = self.flow_layout.takeAt(0)
+		while self.content_layout.count():
+			item = self.content_layout.takeAt(0)
 			if item.widget():
 				item.widget().deleteLater()
 		self._create_tags()
@@ -738,7 +736,7 @@ class TagsWidget(TransparentWidget):
 		return True
 
 	def heightForWidth(self, width):
-		return self.flow_layout.heightForWidth(width)
+		return self.content_layout.heightForWidth(width)
 
 	def sizeHint(self):
 		width = self.parentWidget().width() if self.parentWidget() else 500
