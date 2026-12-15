@@ -7,7 +7,7 @@ from system.icon_cache import gray
 from system.items import ReadableDateItem
 from system.lang import Lng
 
-from ._base_widgets import (ActiveButton, DarkGroupBox, SvgBg, TitleWidget,
+from ._base_widgets import (UPopup, DarkGroupBox, SvgBg, TitleWidget,
 							TransparentLabel, TransparentWidget, UMenu,
 							UPushButton, USep)
 
@@ -69,7 +69,7 @@ class CalendarCircle(TransparentLabel):
 	pass
 
 
-class WinCalendar(QFrame):
+class WinCalendar(UPopup):
 	date_selected = pyqtSignal(QDate)   # невалидный QDate() означает «дата сброшена»
 
 	min_year = 2015
@@ -78,9 +78,7 @@ class WinCalendar(QFrame):
 	WEEK_ROWS = 6   # всегда 6 строк: высота попапа не прыгает при смене месяца
 
 	def __init__(self, date: QDate | None = None, parent: QWidget | None = None):
-		super().__init__(parent, Qt.WindowType.Popup)
-		self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
-		self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+		super().__init__(parent)
 
 		self.readable = ReadableDateItem()
 		self.date_now = QDate.currentDate()
@@ -93,11 +91,12 @@ class WinCalendar(QFrame):
 			self.selected_date = QDate()
 			self.view_date = QDate(self.date_now)
 
-		root = QVBoxLayout(self)
-		root.setContentsMargins(0, 0, 0, 0)
+		# внешние отступы задаёт UPopup, поэтому здесь они не нужны
+		self.central_layout.setContentsMargins(0, 0, 0, 0)
+		self.central_layout.setSpacing(0)
 
 		self.wrapper = DarkGroupBox()
-		root.addWidget(self.wrapper)
+		self.central_layout.addWidget(self.wrapper)
 
 		self.wrapper_layout = QVBoxLayout(self.wrapper)
 		self.wrapper_layout.setContentsMargins(5, 10, 5, 5)
@@ -107,8 +106,6 @@ class WinCalendar(QFrame):
 
 		self._build_ui()
 		self._render()
-		self.adjustSize()
-
 	# --- построение ---
 
 	def _build_ui(self):
