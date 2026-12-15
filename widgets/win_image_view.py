@@ -391,7 +391,8 @@ class WinImageView(UMainWindow):
 		self._full_req = req
 		self.read_img_task = ProcessWorker(
 			target=ImageArrayItemLoader.start,
-			args=(self.current_data_item.abs_path, self.width()),
+			# args=(self.current_data_item.abs_path, self.width()),
+			args=(self.current_data_item.abs_path, None),
 		)
 		self.read_img_task.start()
 		self.read_img_timer.start(self.POLL_MS)
