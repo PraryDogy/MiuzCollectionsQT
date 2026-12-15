@@ -481,6 +481,7 @@ class UTreeWidgetItem(QTreeWidgetItem):
 
 
 class UListWidget(TransparentListWidget):
+	
 	def __init__(self):
 		super().__init__()
 		self.horizontalScrollBar().setDisabled(True)

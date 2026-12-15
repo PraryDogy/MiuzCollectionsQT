@@ -1653,7 +1653,6 @@ class WinSettings(UMainWindow):
 
 		self.current_page = r_wid
 		self.right_lay.insertWidget(0, r_wid)
-		r_wid.ensurePolished()
 
 	def on_mf_renamed(self, new_alias: str):
 		# Mf уже переименован в MfRenamer, здесь только обновляем UI
