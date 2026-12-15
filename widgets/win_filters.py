@@ -20,15 +20,15 @@ def _to_qdate(py_date):
 	return QDate(py_date.year, py_date.month, py_date.day) if py_date else None
 
 
-class InputTextWin(UMainWindow):
+class InputTextWin(UPopup):
 	ok_clicked = pyqtSignal(str)
 
 	def __init__(self, title: str, description: str):
 		super().__init__()
-		self.set_always_on_top()
-		self.set_close_only()
+		# self.set_always_on_top()
+		# self.set_close_only()
 		self.setWindowTitle(title)
-		self.show_titlebar_sep()
+		# self.show_titlebar_sep()
 		self.central_layout.setSpacing(5)
 
 		text = " " + description
@@ -65,7 +65,7 @@ class InputTextWin(UMainWindow):
 		btn_layout.addWidget(self.ok_btn)
 
 		self.setFixedWidth(300)
-		self.set_fixed_height_wraps()
+		# self.set_fixed_height_wraps()
 
 	def ok_clicked_cmd(self):
 		text = self.line_edit_widget.text()
@@ -392,8 +392,9 @@ class UserTags(TransparentWidget):
 			tag.right_svg_clicked.connect(lambda w=tag: self.show_remove_tag_win(w))
 			self.flow_layout.addWidget(tag)
 
-		self.new_tag = TagWidget(text=Lng.new_tag, l_svg=gray("crest.svg"))
-		self.new_tag.set_qss_style(TagWidget.qss_transparent)
+		self.new_tag = UPushButton(Lng.new_tag)
+		self.new_tag.setFixedHeight(tag.height())
+		self.new_tag.setIcon(QIcon(gray("crest.svg")))
 		self.new_tag.clicked.connect(self.new_tag_clicked.emit)
 		self.flow_layout.addWidget(self.new_tag)
 
@@ -415,7 +416,7 @@ class UserTags(TransparentWidget):
 			description=Lng.choose_tag_name
 		)
 		self.text_win.setWindowTitle(Lng.new_tag)
-		self.text_win.center_to_parent(self.window())
+		self.text_win.show_below(self.new_tag)
 		self.text_win.ok_clicked.connect(ok_clicked)
 		self.text_win.show()
 
