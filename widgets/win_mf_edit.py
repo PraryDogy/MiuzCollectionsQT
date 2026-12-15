@@ -8,7 +8,7 @@ from PyQt6.QtGui import QAction, QIcon
 from PyQt6.QtSvgWidgets import QSvgWidget
 from PyQt6.QtWidgets import (QApplication, QFileDialog, QHBoxLayout,
 							 QSizePolicy, QVBoxLayout)
-
+from system.database import Dbase
 from cfg import JsonData, Static
 from system.icon_cache import gray
 from system.items import Mf
@@ -330,6 +330,8 @@ class NewMfWin(UMainWindow):
 		self.preparer.sigs.progress_.connect(self._on_import_progress)
 		self.preparer.sigs.prepared.connect(self._on_prepared)
 		self.preparer.sigs.error_.connect(self._on_import_error)
+		Dbase.init()
+		UThreadPool.init()
 		UThreadPool.start(self.preparer)
 
 	def _import_text(self, pct: int) -> str:
