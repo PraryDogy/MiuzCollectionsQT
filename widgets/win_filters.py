@@ -1,6 +1,6 @@
 import time
 
-from PyQt6.QtCore import QDate, QSize, Qt, pyqtSignal
+from PyQt6.QtCore import QDate, QSize, Qt, pyqtSignal, QEvent
 from PyQt6.QtGui import QAction, QIcon
 from PyQt6.QtWidgets import QHBoxLayout, QSizePolicy, QVBoxLayout
 
@@ -93,10 +93,41 @@ class WinFiltersTitleWidget(TitleWidget):
 		self.set_margins(0, 0, 0, 0)
 
 
-class CalendarTag(TagWidget):
-	def __init__(self):
+class CalendarTag(UPushButton):
+	def __init__(self, flag: str, popup_factory):
 		super().__init__(Lng.not_selected)
 		self.setFixedWidth(93)
+		self.flag = flag
+		self._popup_factory = popup_factory
+		self._popup: WinCalendar | None = None
+		self._was_open_on_press = False
+
+		self.pressed.connect(self._remember_state)
+		self.clicked.connect(self._toggle)
+
+	def _remember_state(self):
+		self._was_open_on_press = self._is_popup_open()
+
+	def _toggle(self):
+		if self._was_open_on_press:
+			return   # попап был открыт и уже закрыт нажатием
+		self._open_popup()
+
+	def _is_popup_open(self) -> bool:
+		return self._popup is not None and self._popup.isVisible()
+
+	def _open_popup(self):
+		self._popup = self._popup_factory()
+		self._popup.closed.connect(self._on_popup_closed)
+		self._popup.show_below(self)
+
+	def _on_popup_closed(self):
+		self._popup = None
+
+	def hideEvent(self, ev):
+		if self._is_popup_open():
+			self._popup.close()
+		super().hideEvent(ev)
 
 
 class DatesWidget(DarkGroupBox):
@@ -144,8 +175,7 @@ class DatesWidget(DarkGroupBox):
 		from_label.set_style("gray", "regular", "regular")
 		self.date_btns_layout.addWidget(from_label)
 
-		self.left_calendar_tag = CalendarTag()
-		self.left_calendar_tag.clicked.connect(lambda: self.show_calendar_win("start"))
+		self.left_calendar_tag = CalendarTag("start", lambda: self._make_calendar("start"))
 		self.date_btns_layout.addWidget(self.left_calendar_tag)
 
 		self.date_btns_layout.addSpacing(10)
@@ -154,8 +184,7 @@ class DatesWidget(DarkGroupBox):
 		to_label.set_style("gray", "regular", "regular")
 		self.date_btns_layout.addWidget(to_label)
 
-		self.right_calendar_tag = CalendarTag()
-		self.right_calendar_tag.clicked.connect(lambda: self.show_calendar_win("end"))
+		self.right_calendar_tag = CalendarTag("end", lambda: self._make_calendar("end"))
 		self.date_btns_layout.addWidget(self.right_calendar_tag)
 
 		self.date_btns_layout.addStretch(1)
@@ -163,8 +192,11 @@ class DatesWidget(DarkGroupBox):
 
 		self.refresh_labels()
 
-		self.popup = None
-		self.pop_up_open = False
+	def _make_calendar(self, flag: str) -> WinCalendar:
+		qdate = self.current_start() if flag == "start" else self.current_end()
+		popup = WinCalendar(qdate)
+		popup.date_selected.connect(lambda date, f=flag: self._on_calendar_date(f, date))
+		return popup
 
 	def _rebuild_preset_menu(self):
 		self.preset_menu.clear()
@@ -225,26 +257,6 @@ class DatesWidget(DarkGroupBox):
 		self.refresh_labels()
 		self.load_st_grid.emit()
 
-	def show_calendar_win(self, flag: str):
-		# попап открыт: закрываем его и выходим
-		if self.pop_up_open:
-			self.popup.close()
-			return
-
-		anchor = self.left_calendar_tag if flag == "start" else self.right_calendar_tag
-		qdate = self.current_start() if flag == "start" else self.current_end()
-		self.popup = WinCalendar(qdate)
-		self.popup.date_selected.connect(
-			lambda date, f=flag: self._on_calendar_date(f, date)
-		)
-		self.popup.closed.connect(self._on_popup_closed)
-		self.pop_up_open = True
-		self.popup.show_below(anchor)
-
-	def _on_popup_closed(self):
-		self.pop_up_open = False
-		self.popup = None
-
 	def _on_calendar_date(self, flag: str, date: QDate):
 		# любое изменение в календаре применяется сразу; невалидная дата = сброс
 		start, end = self.current_start(), self.current_end()
@@ -273,12 +285,10 @@ class DatesWidget(DarkGroupBox):
 		start, end = self.current_start(), self.current_end()
 
 		for tag, value in ((self.left_calendar_tag, start), (self.right_calendar_tag, end)):
-			if value is None:
-				tag.text_widget.setText(Lng.not_selected)
-				tag.set_qss_style(tag.qss_gray)
-			else:
-				tag.text_widget.setText(self.date_digits(value))
-				tag.set_qss_style(tag.qss_green)
+			tag.setText(Lng.not_selected if value is None else self.date_digits(value))
+			tag.setProperty("style", "gray" if value is None else "green")
+			tag.style().unpolish(tag)
+			tag.style().polish(tag)
 
 	def update_readable_date_label(self):
 		text = self.readable.get_full_date_row(self.current_start(), self.current_end())
