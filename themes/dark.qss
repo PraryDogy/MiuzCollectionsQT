@@ -954,3 +954,8 @@ RightTagButton, RightTagButton:hover {
     background: transparent;
     border: none;
 }
+
+/* WinFilters UFrame {
+    background: #0c1319;
+    border: 1px solid #364c66;
+} */
