@@ -1140,7 +1140,7 @@ class UPopup(TransparentWidget):
 
 		# central_layout принадлежит UFrame: контент живёт внутри фона и скруглений
 		self.central_layout = QVBoxLayout(self.popup_frame)
-		self.central_layout.setContentsMargins(10, 5, 10, 10)
+		self.central_layout.setContentsMargins(10, 10, 10, 10)
 		self.central_layout.setSpacing(10)
 
 	def show_below(self, anchor: QWidget, gap: int = 4, align: str = "left"):
