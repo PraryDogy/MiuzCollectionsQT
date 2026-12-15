@@ -152,12 +152,13 @@ class PageWrapper(DarkGroupBox):
 		self.content_layout.addWidget(self.title_wrapper)
 
 		self.title_layout = QHBoxLayout(self.title_wrapper)
-		self.title_layout.setContentsMargins(0, 0, 0, 0)
-		self.title_layout.setSpacing(0)
+		self.title_layout.setContentsMargins(5, 0, 5, 0)
+		self.title_layout.setSpacing(10)
 
-		self.title_wid = TitleWidget(title=title, sep=False)
+		self.title_wid = TransparentLabel(text=title)
+		self.title_wid.set_style("regular", "big", "bold")
+		self.title_wid.set_elide(True, ignore_width=False)
 		self.title_wid.setFixedHeight(30)
-		self.title_wid.set_margins(2, 0, 2, 0)
 		self.title_layout.addWidget(self.title_wid)
 
 
@@ -943,7 +944,7 @@ class GeneralSettings(PageWrapper):
 		Lng._register_callback(self.update_langs)
 
 	def update_langs(self):
-		self.title_wid.set_text(Lng.general_settings)
+		self.title_wid.setText(Lng.general_settings)
 
 	def flush(self):
 		self.rebootable_settings.flush()
@@ -1355,6 +1356,7 @@ class MfSettings(PageWrapper):
 		self._cleaner_pid = 0
 
 		self.title_layout.addStretch()
+		self.title_layout.addSpacing(15)
 
 		renamer = UPushButton(Lng.rename)
 		renamer.setIcon(QIcon(str(gray("text_edit.svg"))))
