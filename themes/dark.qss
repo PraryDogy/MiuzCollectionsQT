@@ -925,7 +925,7 @@ NoConnectionWin UListWidget {
 CalendarTag {
     background: #303b46;
     border: 1px solid #36424f;
-    border-radius: 12px;
+    border-radius: 14px;
     color: #c9d1da;
     padding: 0px 7px;
 }
