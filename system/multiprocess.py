@@ -69,9 +69,9 @@ class ImageArrayItemLoader:
 	def start(src: str, size: int | None, queue: Queue):
 		array_item = ImageArrayItem(src)
 		array_item.load()
-		array_item.load_shared_memory()
 		if size:
 			array_item.resize(size)
+		array_item.load_shared_memory()
 		queue.put(array_item)
 		array_item.shm.close()
 
