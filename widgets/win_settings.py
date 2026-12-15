@@ -1377,7 +1377,7 @@ class MfSettings(PageWrapper):
 
 	def open_edit_mf_alias(self, e):
 		self.edit_mf_alias = EditMfAliasWin(self.mf)
-		self.edit_mf_alias.saved.connect(self.title_mf.setText)
+		self.edit_mf_alias.saved.connect(self.title_wid.setText)
 		self.edit_mf_alias.saved.connect(self.renamed.emit)
 		self.edit_mf_alias.center_to_parent(self.window())
 		self.edit_mf_alias.show()
@@ -1575,11 +1575,12 @@ class WinSettings(UMainWindow):
 		self.close_btn.clicked.connect(self.deleteLater)
 		btn_lay.addWidget(self.close_btn)
 
-		self.adjustSize()
-		# это работает только, если general settings по высоте больше
-		# остальных вкладок, так как general загружается первым
-		self.setFixedHeight(self.height())
 		Lng._register_callback(self.update_langs)
+
+		# только так левое меню адекватно работает и не меняет высоту
+		# если айтем имеет слишком длинный текст и элидится
+		self.setFixedHeight(710)
+		self.left_menu.setFixedHeight(625)
 
 	def update_langs(self):
 		self.new_catalog_btn.setText(Lng.new_catalog)
