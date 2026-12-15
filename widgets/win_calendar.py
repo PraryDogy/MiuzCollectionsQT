@@ -1,6 +1,6 @@
 from PyQt6.QtCore import QDate, QPoint, Qt, pyqtSignal
 from PyQt6.QtGui import QAction, QGuiApplication, QMouseEvent
-from PyQt6.QtWidgets import QFrame, QHBoxLayout, QVBoxLayout, QWidget
+from PyQt6.QtWidgets import QFrame, QHBoxLayout, QVBoxLayout, QSizePolicy
 
 from cfg import Static
 from system.icon_cache import gray
@@ -17,13 +17,13 @@ class CalendarSvgNavi(TransparentWidget):
 
 	def __init__(self, svg, alignment):
 		super().__init__()
-		self.setSizePolicy(self.sizePolicy().horizontalPolicy(), self.sizePolicy().verticalPolicy())
+		self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
 
 		h_lay = QHBoxLayout(self)
 		h_lay.setContentsMargins(0, 0, 0, 0)
 		h_lay.setAlignment(alignment)
 
-		svg_btn = SvgBg(svg, 25, 15)
+		svg_btn = SvgBg(svg, 25, 12)
 		svg_btn.clicked_.connect(self.svg_clicked)
 		h_lay.addWidget(svg_btn)
 
