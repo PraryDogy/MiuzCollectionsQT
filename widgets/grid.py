@@ -1043,8 +1043,11 @@ class Grid(UScrollVerticalArea):
 			return 1
 		return max(1, total_w // thumb_w)
 
-	# @Utils.timed("rearrange")
 	def rearrange(self):
+		# import traceback
+		# print("rearrange: widgets =", len(self.url_to_wid), "cols =", self._layout_cols)
+		# traceback.print_stack(limit=6)
+
 		spacing = self.get_grid_spacing()
 		self.grid_lay.setSpacing(spacing)
 		max_col = self.get_max_columns()
@@ -1053,10 +1056,11 @@ class Grid(UScrollVerticalArea):
 		# раскладку переписываем только если поменялись колонки или состав сетки
 		if max_col == self._layout_cols and count == self._layout_count:
 			self._refresh_visible()
-			QTimer.singleShot(0, self._fill_if_needed)
+			# QTimer.singleShot(0, self._fill_if_needed)
 			return
 
-		# скрывать grid_wid нельзя: сжатие содержимого сбрасывает прокрутку
+		# print("rearrange")
+
 		self.grid_wid.setUpdatesEnabled(False)
 		try:
 			self._cols = max_col
@@ -1073,7 +1077,7 @@ class Grid(UScrollVerticalArea):
 			self.grid_wid.setUpdatesEnabled(True)
 
 		self._refresh_visible()
-		QTimer.singleShot(0, self._fill_if_needed)
+		# QTimer.singleShot(0, self._fill_if_needed)
 
 	def _kick_settle(self):
 		"""Запускает таймер раскладки, если он ещё не запущен: события не сбрасывают отсчёт."""
@@ -1252,13 +1256,6 @@ class Grid(UScrollVerticalArea):
 		self._on_content_changed()
 
 	def restore_view(self, urls: list[str], scroll: int):
-		"""Восстанавливает сетку после перестройки: раскладка, выделение, прокрутка.
-
-		Вызывать из finished_, когда виджеты уже в url_to_wid.
-		Раскладка делается сразу: иначе прокрутка и ensureWidgetVisible
-		работают со старой геометрией.
-		"""
-		self.rearrange()
 		self.grid_lay.activate()
 		self.scroll_layout.activate()
 
