@@ -1,3 +1,5 @@
+import time
+
 from PyQt6.QtCore import QDate, QSize, Qt, pyqtSignal
 from PyQt6.QtGui import QAction, QIcon
 from PyQt6.QtWidgets import QHBoxLayout, QSizePolicy, QVBoxLayout
@@ -7,10 +9,10 @@ from system.icon_cache import gray
 from system.items import Filters, ReadableDateItem
 from system.lang import Lng
 
-from ._base_widgets import (ActiveButton, DarkGroupBox, ConfirmWin, FlowLayout,
+from ._base_widgets import (ActiveButton, ConfirmWin, DarkGroupBox, FlowLayout,
                             TagWidget, TitleWidget, TransparentLabel,
-                            TransparentWidget, ULineEdit,
-                            UMainWindow, UMenu, UPushButton, WrapLabel, UPopup)
+                            TransparentWidget, ULineEdit, UMainWindow, UMenu,
+                            UPopup, UPushButton, WrapLabel)
 from .win_calendar import WinCalendar
 
 
@@ -161,6 +163,9 @@ class DatesWidget(DarkGroupBox):
 
 		self.refresh_labels()
 
+		self.popup = None
+		self.pop_up_open = False
+
 	def _rebuild_preset_menu(self):
 		self.preset_menu.clear()
 		for start, end, text in self.readable.presets():
@@ -221,13 +226,24 @@ class DatesWidget(DarkGroupBox):
 		self.load_st_grid.emit()
 
 	def show_calendar_win(self, flag: str):
+		# попап открыт: закрываем его и выходим
+		if self.pop_up_open:
+			self.popup.close()
+			return
+
 		anchor = self.left_calendar_tag if flag == "start" else self.right_calendar_tag
 		qdate = self.current_start() if flag == "start" else self.current_end()
-		self.calendar_win = WinCalendar(qdate)
-		self.calendar_win.date_selected.connect(
+		self.popup = WinCalendar(qdate)
+		self.popup.date_selected.connect(
 			lambda date, f=flag: self._on_calendar_date(f, date)
 		)
-		self.calendar_win.show_below(anchor)
+		self.popup.closed.connect(self._on_popup_closed)
+		self.pop_up_open = True
+		self.popup.show_below(anchor)
+
+	def _on_popup_closed(self):
+		self.pop_up_open = False
+		self.popup = None
 
 	def _on_calendar_date(self, flag: str, date: QDate):
 		# любое изменение в календаре применяется сразу; невалидная дата = сброс

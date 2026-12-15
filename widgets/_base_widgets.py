@@ -1122,6 +1122,7 @@ class PleaseWaitWin(UMainWindow):
 
 
 class UPopup(TransparentWidget):
+	closed = pyqtSignal()
 	"""Всплывающий блок без рамки. Закрывается кликом вне себя и по Escape."""
 
 	def __init__(self):
@@ -1154,6 +1155,14 @@ class UPopup(TransparentWidget):
 			self.close()
 			return
 		super().keyPressEvent(ev)
+
+	def hideEvent(self, ev):
+		self.closed.emit()
+		super().hideEvent(ev)
+
+	def deleteLater(self):
+		self.closed.emit()
+		return super().deleteLater()
 
 
 class TitleWidget(TransparentWidget):
