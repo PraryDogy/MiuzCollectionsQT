@@ -522,11 +522,11 @@ class GridFiltersWidget(TransparentWidget):
 
 
 class ControlsWrapper(TransparentWidget):
-	def __init__(self, layout: QLayout):
+	def __init__(self, layout: QLayout, spacing: int):
 		super().__init__()
 		self.content_layout: QLayout = layout(self)
 		self.content_layout.setContentsMargins(10, 0, 10, 0)
-		self.content_layout.setSpacing(10)
+		self.content_layout.setSpacing(spacing)
 
 
 class GridControlsWidget(ControlsWrapper):
@@ -535,7 +535,7 @@ class GridControlsWidget(ControlsWrapper):
 	open_filters_win = pyqtSignal()
 
 	def __init__(self):
-		super().__init__(QHBoxLayout)
+		super().__init__(QHBoxLayout, 10)
 
 		# Инициализируем внутренние виджеты
 		self.grid_mode_widget = GridModeWidget()
@@ -662,7 +662,7 @@ class TagsWidget(ControlsWrapper):
 	reset_all_filters = pyqtSignal()
 
 	def __init__(self, parent=None):
-		super().__init__(FlowLayout)
+		super().__init__(FlowLayout, 7)
 		self._create_tags()
 
 	@staticmethod
