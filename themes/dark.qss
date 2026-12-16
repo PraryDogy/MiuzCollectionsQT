@@ -383,8 +383,8 @@ UCheckBox::indicator {
 }
 
 UCheckBox::indicator:checked {
-    background: #2f7bf6;
-    border: 1px solid #2f7bf6;
+    background: #2b5a94;
+    border: 1px solid #3d6fae;
     image: url(./icons/gray/checkmark.svg);
 }
 
@@ -392,14 +392,6 @@ UCheckBox::indicator:unchecked {
     image: none;
 }
 
-UCheckBox::indicator:hover {
-    border: 1px solid #6f8399;
-}
-
-UCheckBox::indicator:checked:hover {
-    background: #4a8cf7;
-    border: 1px solid #4a8cf7;
-}
 
 UListWidget::indicator {
     background: #1d2834;

@@ -341,18 +341,21 @@ BarTopLineEdit:focus {
    ===================================================================== */
 
 UCheckBox {
-    spacing: 5px;
+    spacing: 6px;
+    font-size: 13px;
 }
 
 UCheckBox::indicator {
+    width: 14px;
+    height: 14px;
+    border-radius: 4px;
     background: #f7f9fb;
     border: 1px solid #a9b7c7;
-    width: 12px;
-    height: 12px;
-    border-radius: 6px;
 }
 
 UCheckBox::indicator:checked {
+    background: #6a9bd6;
+    border: 1px solid #81aee0;
     image: url("./icons/gray/checkmark.svg");
 }
 
@@ -360,9 +363,6 @@ UCheckBox::indicator:unchecked {
     image: none;
 }
 
-UCheckBox::indicator:hover {
-    border: 1px solid #94a4b6;
-}
 
 UListWidget::indicator {
     background: #f7f9fb;
