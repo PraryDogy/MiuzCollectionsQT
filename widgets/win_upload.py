@@ -13,6 +13,8 @@ class UploadWin(UMainWindow):
 		super().__init__()
 		self.setWindowTitle(Lng.upload_files)
 		self.show_titlebar_sep()
+		self.set_close_only()
+		self.set_always_on_top()
 		self.central_layout.setSpacing(0)
 		self.central_layout.setContentsMargins(10, 10, 10, 10)
 

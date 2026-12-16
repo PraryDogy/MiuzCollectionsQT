@@ -9,9 +9,9 @@ from PyQt6 import sip
 from PyQt6.QtCore import QEvent, QObject, QSize, Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import QAction, QContextMenuEvent, QIcon, QImage, QPixmap
 from PyQt6.QtSvgWidgets import QSvgWidget
-from PyQt6.QtWidgets import (QAbstractItemView, QGridLayout,
-							 QHBoxLayout, QLineEdit, QSizePolicy, QSpacerItem,
-							 QSplitter, QVBoxLayout)
+from PyQt6.QtWidgets import (QAbstractItemView, QGridLayout, QHBoxLayout,
+                             QLineEdit, QSizePolicy, QSpacerItem, QSplitter,
+                             QVBoxLayout)
 
 from cfg import JsonData, Static, Themes
 from system.icon_cache import gray, refresh, register
@@ -19,18 +19,18 @@ from system.items import Mf
 from system.lang import Lng
 from system.multiprocess import ProcessWorker
 from system.runnable import (CatalogExporter, HashDirSize, HashDirSizeItem,
-							 MfCleaner, OrphanCleaner, OrphanThumbsSize,
-							 UThreadPool)
+                             MfCleaner, OrphanCleaner, OrphanThumbsSize,
+                             UThreadPool)
 from system.themes import ThemeChanger
 from system.utils import Utils
 
 from ._base_widgets import (ActiveButton, AllertWin, ArrowActionWidget,
-							ConfirmWin, DarkGroupBox, LightGroupBox,
-							LightHoverGroupBox, MfPathWidget,
-							TitleWidget, TransparentFrame,
-							TransparentLabel, TransparentWidget, UListWidget,
-							UListWidgetItem, UMainWindow, UMenu, UPushButton,
-							USep, USpinBox, PleaseWaitWin)
+                            ConfirmWin, DarkGroupBox, LightGroupBox,
+                            LightHoverGroupBox, MfPathWidget, PleaseWaitWin,
+                            TitleWidget, TransparentFrame, TransparentLabel,
+                            TransparentWidget, UCheckBox, UListWidget,
+                            UListWidgetItem, UMainWindow, UMenu, UPushButton,
+                            UScrollVerticalArea, USep, USpinBox)
 from .win_mf_edit import EditMfAliasWin, NewMfWin
 
 
@@ -1328,17 +1328,41 @@ class ExportMf(ArrowActionWidget):
 		subprocess.Popen(["open", "-R", str(zip_path)])
 
 
-class AutoUpdateMf(ArrowActionWidget):
+class AutoUpdateMf(LightHoverGroupBox):
 	def __init__(self, mf: Mf):
-		super().__init__(
-			"Обновлять автоматически",
-			'Искать и индексировать новые изображения автоматически. Чтобы вручную искать обновления, перейдите в каталог и на пустом месте нажмите "Искать новые изображения"',
-			None,
+		super().__init__()
+		self.mf = mf
+
+		self.setCursor(Qt.CursorShape.PointingHandCursor)
+		self.content_layout = QHBoxLayout(self)
+		
+		self.title_widget = TitleWidget(
+			title="Обновлять автоматически",
+			descr='Искать и индексировать новые изображения автоматически. Чтобы вручную искать обновления, перейдите в каталог и на пустом месте нажмите "Искать новые изображения"',
+			sep=False,
 		)
+		self.content_layout.addWidget(self.title_widget)
 
+		self.checkbox = UCheckBox()
+		self.content_layout.addWidget(self.checkbox)
 
+		if self.mf.auto_update:
+			self.checkbox.setChecked(True)
 
+		# "Обновлять автоматически"
 
+	def mouseReleaseEvent(self, event):
+
+		if self.mf.auto_update:
+			self.checkbox.setChecked(False)
+			self.mf.auto_update = False
+		else:
+			self.checkbox.setChecked(True)
+			self.mf.auto_update = True
+
+		Mf.write_json_data()
+
+		return super().mouseReleaseEvent(event)
 
 
 class MfSettings(PageWrapper):
@@ -1368,28 +1392,40 @@ class MfSettings(PageWrapper):
 		renamer.clicked.connect(self.open_edit_mf_alias)
 		self.title_layout.addWidget(renamer)
 
+		# --- прокручиваемая область ---
+		scroll_content = TransparentWidget()
+		scroll_layout = QVBoxLayout(scroll_content)
+		scroll_layout.setContentsMargins(0, 0, 5, 0)
+
 		self.path_widget = MfPathWidget(mf=self.mf)
 		self.path_widget.path_chosen.connect(self._auto_apply_path)
-		self.content_layout.addWidget(self.path_widget)
+		scroll_layout.addWidget(self.path_widget)
 
 		self.auto_update_widget = AutoUpdateMf(self.mf)
-		self.content_layout.addWidget(self.auto_update_widget)
+		scroll_layout.addWidget(self.auto_update_widget)
 
 		self.mf_stop_list = MfStopListWidget(self.mf)
 		self.mf_stop_list.applied.connect(self.restart_scaner.emit)
-		self.content_layout.addWidget(self.mf_stop_list)
+		scroll_layout.addWidget(self.mf_stop_list)
 
 		self.repair_widget = MfRepairWidget()
 		self.repair_widget.clicked.connect(self.open_repair_win)
-		self.content_layout.addWidget(self.repair_widget)
+		scroll_layout.addWidget(self.repair_widget)
 
 		self.export_widget = ExportMf(self.mf)
-		self.content_layout.addWidget(self.export_widget)
+		scroll_layout.addWidget(self.export_widget)
 
 		if len(Mf.items) > 1:
 			self.remove_folder = MfRemoveWidget()
 			self.remove_folder.clicked.connect(self.remove_mf)
-			self.content_layout.addWidget(self.remove_folder)
+			scroll_layout.addWidget(self.remove_folder)
+
+		scroll_layout.addStretch()
+
+		scroll = UScrollVerticalArea()
+		scroll.setWidget(scroll_content)
+
+		self.content_layout.addWidget(scroll)
 
 	def open_edit_mf_alias(self, e):
 		self.edit_mf_alias = EditMfAliasWin(self.mf)

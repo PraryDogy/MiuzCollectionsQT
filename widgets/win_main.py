@@ -589,6 +589,7 @@ class WinMain(UMainWindow):
 
 		win.ok_clicked.connect(lambda: self.paste_files(files, dest))
 		win.ok_clicked.connect(win.deleteLater)
+		win.center_to_parent(self)
 		win.show()
 
 	# @with_conn

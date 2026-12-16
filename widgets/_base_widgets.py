@@ -295,8 +295,8 @@ class WrapLabel(TextMixin, QTextEdit):
 
 
 class LightHoverGroupBox(LightGroupBox):
-	def __init__(self, title=None, parent=None):
-		super().__init__(title, parent)
+	def __init__(self, parent=None):
+		super().__init__(parent)
 		self.setAttribute(Qt.WidgetAttribute.WA_Hover, True)
 		self.setProperty("hovered", False)
 
