@@ -822,6 +822,7 @@ class Grid(UScrollVerticalArea):
 		self.cell_to_wid: dict[tuple, Thumb] = {}
 		self.url_to_wid: dict[str, Thumb] = {}
 		self.files_to_copy = set()
+		self._swallow_wheel = False   # гасим прокрутку до конца жеста и инерции
 
 		# новые файлы, пришедшие пока пользователь не наверху: показываем по запросу
 		self._pending_new: dict[str, DataItem] = {}
@@ -1469,6 +1470,20 @@ class Grid(UScrollVerticalArea):
 			vp.width() - self.up_btn.width() - 20,
 			vp.height() - self.up_btn.height() - 20
 		)
+
+	def wheelEvent(self, event) -> None:
+		# Во время подгрузки гасим колёсико и трекпад, включая инерцию macOS
+		if self._loading_more:
+			self._swallow_wheel = True
+		if self._swallow_wheel:
+			# конец жеста и инерции: NoScrollPhase / ScrollEnd
+			if not self._loading_more and event.phase() in (
+				Qt.ScrollPhase.NoScrollPhase, Qt.ScrollPhase.ScrollEnd
+			):
+				self._swallow_wheel = False
+			event.accept()
+			return
+		super().wheelEvent(event)
 
 	def resizeEvent(self, a0: QResizeEvent | None) -> None:
 		super().resizeEvent(a0)
