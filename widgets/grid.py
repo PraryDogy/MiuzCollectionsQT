@@ -2,28 +2,28 @@ import os
 
 import numpy as np
 from PyQt6.QtCore import (QMimeData, QPoint, QRect, QRectF, QSize, Qt, QTimer,
-                          QUrl, pyqtSignal)
+						  QUrl, pyqtSignal)
 from PyQt6.QtGui import (QAction, QColor, QContextMenuEvent, QDrag, QFont,
-                         QFontMetrics, QIcon, QImage, QKeyEvent, QMouseEvent,
-                         QPainter, QPixmap, QResizeEvent)
+						 QFontMetrics, QIcon, QImage, QKeyEvent, QMouseEvent,
+						 QPainter, QPixmap, QResizeEvent)
 from PyQt6.QtSvgWidgets import QSvgWidget
 from PyQt6.QtWidgets import (QApplication, QGridLayout, QHBoxLayout, QLayout,
-                             QRubberBand, QVBoxLayout)
+							 QRubberBand, QVBoxLayout)
 
 from cfg import Dynamic, JsonData, Static
 from system.icon_cache import gray, register
 from system.items import DataItem, Mf, ReadableDateItem
 from system.lang import Lng
 from system.runnable import (AppsScanner, ThumbArrayTask, ThumbLoadTask,
-                             ThumbnailsLoader, ThumbSignals, UThreadPool)
+							 ThumbnailsLoader, ThumbSignals, UThreadPool)
 from system.utils import Utils
 
 from ._base_widgets import (FlowLayout, TagWidget, TransparentFrame,
-                            TransparentLabel, TransparentWidget, UMenu,
-                            UPushButton, UScrollVerticalArea, USep)
+							TransparentLabel, TransparentWidget, UMenu,
+							UPushButton, UScrollVerticalArea, USep)
 from .actions import (CollageAction, CopyFiles, CopyPath, GoToThumbnail,
-                      OpenInView, PasteFiles, RemoveFiles, RevealInFinder,
-                      Save, SetFav, UpdateThumbAction, WinInfoAction)
+					  OpenInView, PasteFiles, RemoveFiles, RevealInFinder,
+					  Save, SetFav, UpdateThumbAction, WinInfoAction)
 from .win_filters import DatesWidget
 
 
@@ -1043,24 +1043,16 @@ class Grid(UScrollVerticalArea):
 		return max(1, total_w // thumb_w)
 
 	def rearrange(self):
-		# import traceback
-		# print("rearrange: widgets =", len(self.url_to_wid), "cols =", self._layout_cols)
-		# traceback.print_stack(limit=6)
-
 		spacing = self.get_grid_spacing()
 		self.grid_lay.setSpacing(spacing)
 		max_col = self.get_max_columns()
 		count = len(self.url_to_wid)
 
-		# раскладку переписываем только если поменялись колонки или состав сетки
 		if max_col == self._layout_cols and count == self._layout_count:
 			self._refresh_visible()
-			# QTimer.singleShot(0, self._fill_if_needed)
 			return
 
-		# print("rearrange")
-
-		self.grid_wid.setUpdatesEnabled(False)
+		self.grid_wid.setUpdatesEnabled(False)   # вместо hide/show
 		try:
 			self._cols = max_col
 			self.ordered = list(self.url_to_wid.values())
@@ -1074,9 +1066,8 @@ class Grid(UScrollVerticalArea):
 			self._layout_count = count
 		finally:
 			self.grid_wid.setUpdatesEnabled(True)
-
 		self._refresh_visible()
-		# QTimer.singleShot(0, self._fill_if_needed)
+		# QTimer.singleShot(0, self._fill_if_needed)   # оставить только здесь
 
 	def _kick_settle(self):
 		"""Запускает таймер раскладки, если он ещё не запущен: события не сбрасывают отсчёт."""
@@ -1294,13 +1285,8 @@ class Grid(UScrollVerticalArea):
 
 	# --- Дозагрузка ---
 
-	# @Utils.timed("check scroll value")
 	def checkScrollValue(self, value: int):
-		# вернулись наверх и есть новые файлы: показываем их
-		if value == 0 and self._pending_new:
-			self._show_pending()
-			return
-		self._update_up_btn(value)
+		self.up_btn.setVisible(value > 0)
 		self._refresh_visible()
 		self._kick_settle()
 		self._fill_if_needed()
@@ -1314,25 +1300,12 @@ class Grid(UScrollVerticalArea):
 		"""Нижняя граница видимой части в тех же координатах."""
 		return self.verticalScrollBar().value() + self.viewport().height()
 
-	# @Utils.timed("fill if needed")
 	def _fill_if_needed(self):
 		if self._loading_more or self._exhausted or not self.ordered:
-			self._fill_retries = 0
 			return
-
-		last = self.ordered[-1]
-
-		# геометрия ещё не готова: повторяем проверку, а не решаем по старым данным
-		if self.grid_wid.height() <= 0 or last.height() <= 0:
-			if self._fill_retries < 20:
-				self._fill_retries += 1
-				QTimer.singleShot(30, self._fill_if_needed)
-			return
-
-		self._fill_retries = 0
-		self.scroll_layout.activate()
+		self.rearrange()
 		self.grid_lay.activate()
-
+		self.scroll_layout.activate()
 		if self._content_bottom() - self._visible_bottom() <= 50:
 			self._loading_more = True
 			self.load_more_thumbnails()
@@ -1769,6 +1742,8 @@ class GridStandart(Grid):
 		self.load_db_images_task(reset=False)
 
 	def load_db_images_task(self, reset: bool = True):
+		if reset:
+			Dynamic.loaded_thumbs = 0
 		if reset and self.is_current_dir_stopped():
 			self._load_id += 1
 			self.clear_grid()
@@ -1787,7 +1762,7 @@ class GridStandart(Grid):
 		self._tasks[lid] = task
 		UThreadPool.start(task)
 
-	def _on_loaded(self, items: list[DataItem], load_id: int, reset: bool):
+	def _on_loaded(self, items, load_id, reset):
 		self._tasks.pop(load_id, None)
 		if load_id != self._load_id:
 			self._loading_more = False
@@ -1795,11 +1770,9 @@ class GridStandart(Grid):
 		if reset:
 			self.clear_grid()
 			self._exhausted = False
-
-		new_items = [i for i in items if i.rel_path not in self.url_to_wid]
-		if not items or not new_items or len(items) < Static.THUMBS_LOAD_LIMIT:
+		new_count = sum(1 for i in items if i.rel_path not in self.url_to_wid)
+		if not items or new_count == 0:
 			self._exhausted = True
-
 		self.create_thumbnails(items)
 
 	def show_empty_state(self):
@@ -1830,11 +1803,9 @@ class GridStandart(Grid):
 		# после пустого состояния сетка была скрыта: возвращаем её
 		# self.grid_wid.show()
 
-	def create_thumbnails(self, db_images: list[DataItem]):
-		# убрано: self._hide_until_loaded()  (при дозагрузке сетку не скрываем)
+	def create_thumbnails(self, db_images):
 		self.thumb_cls = SquareThumb if JsonData.square_thumbs else Thumb
 		self.thumb_cls.calculate_size()
-
 		self.grid_wid.setUpdatesEnabled(False)
 		try:
 			for data_item in db_images:
@@ -1850,10 +1821,9 @@ class GridStandart(Grid):
 			self.show_empty_state()
 		else:
 			self.hide_empty_state()
-			# раскладываем сразу, чтобы ordered был актуален для _fill_if_needed
 			self._layout_count = -1
-			self.rearrange()
-		self._loading_more = False
+			self.rearrange()          # синхронно, чтобы ordered был актуален
+		self._loading_more = False    # снимаем флаг уже после раскладки
 		self.finished_.emit()
 
 	def _on_content_changed(self):
