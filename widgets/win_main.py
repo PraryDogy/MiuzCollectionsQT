@@ -421,10 +421,7 @@ class WinMain(UMainWindow):
 	def open_filters_win(self):
 		self.filters_win = WinFilters()
 		self.filters_win.load_st_grid.connect(self.load_st_grid)
-		self.filters_win.show_below(
-			self.grid.grid_controls_widget,
-			align="left"
-			)
+		self.filters_win.show_below(self.grid.grid_controls_widget.filters_widget, align="left")
 
 	@staticmethod
 	def _is_alive(widget) -> bool:
