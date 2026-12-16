@@ -805,7 +805,7 @@ class Grid(UScrollVerticalArea):
 	clear_img_search = pyqtSignal()
 	open_img_search = pyqtSignal()
 	reset_all_filters = pyqtSignal()
-	MAX_THUMBS = 200
+	MAX_THUMBS = 80
 
 	def __init__(self):
 		super().__init__()
@@ -813,48 +813,40 @@ class Grid(UScrollVerticalArea):
 		qimage_scaled = Utils.scale_qimage_dpr(qimage, 80)
 		self.copy_files_icon = QPixmap.fromImage(qimage_scaled)
 		self._freeze_depth = 0
+
 		# --- Состояние и данные ---
 		self.wid_under_mouse: Thumb | None = None
 		self.origin_pos = QPoint()
-		self._sel: dict[Thumb, None] = {}      # выделение: ключи в порядке вставки, O(1)
+		self._sel: dict[Thumb, None] = {}      # выделение: порядок вставки, O(1)
 		self.ordered: list[Thumb] = []         # виджеты в порядке отображения, idx = позиция
-		self._cols = 1                         # текущее число колонок сетки
-		self._layout_cols = -1                 # колонки, с которыми последний раз раскладывали сетку
-		self._layout_count = -1                # число виджетов на последней раскладке
+		self._cols = 1
+		self._layout_cols = -1                 # колонки последней раскладки
+		self._layout_count = -1                # число виджетов последней раскладки
 		self.cell_to_wid: dict[tuple, Thumb] = {}
 		self.url_to_wid: dict[str, Thumb] = {}
 		self.files_to_copy = set()
-		self._swallow_wheel = False   # гасим прокрутку до конца жеста и инерции
+		self._swallow_wheel = False            # гасим прокрутку до конца жеста и инерции
 
-		# новые файлы, пришедшие пока пользователь не наверху: показываем по запросу
+		# новые файлы, пришедшие пока пользователь не наверху
 		self._pending_new: dict[str, DataItem] = {}
-		# пути файлов, помеченных как новые (бейдж): живут до выделения или пересборки сетки
+		# файлы с бейджем «новый»: живут до выделения или пересборки сетки
 		self._new_paths: set[str] = set()
 
 		# --- Дозагрузка ---
-		self._loading_more = False             # защита от параллельных запросов
-		self._exhausted = False                # БД вернула пустую порцию
+		self._loading_more = False
+		self._exhausted = False
 
 		# --- Уведомление о числе выделенных ---
-		self._sel_notify_enabled = True   # False внутри батча, чтобы не спамить сигналом
+		self._sel_notify_enabled = True
 		self._last_sel_count = 0
 
-		# --- Приложения для «Открыть в…» (ищутся в фоне через URunnable) ---
+		# --- Приложения для «Открыть в…» ---
 		self._image_apps: dict[str, str] = {}
 		self._apps_task = AppsScanner(Static.IMAGE_APPS)
 		self._apps_task.sigs.finished_.connect(self._on_apps_found)
 		UThreadPool.start(self._apps_task)
 
-		# --- Таймеры ---
-		self.resize_timer = QTimer(self)
-		self.resize_timer.setSingleShot(True)
-		self.resize_timer.timeout.connect(self.rearrange)
-
-		self.date_timer = QTimer(self)
-		self.date_timer.setSingleShot(True)
-
-		# --- Ресайз и раскладка ---
-		# settle: ресайз или прокрутка затихли, пора раскладывать сетку
+		# --- Раскладка: settle после ресайза и прокрутки ---
 		self._settle_timer = QTimer(self)
 		self._settle_timer.setSingleShot(True)
 		self._settle_timer.timeout.connect(self.rearrange)
@@ -873,7 +865,6 @@ class Grid(UScrollVerticalArea):
 		self.scroll_layout.setSpacing(0)
 		self.scroll_layout.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
 
-		# одна кнопка: возврат наверх и счётчик новых файлов
 		self.up_btn = UpBtn(self.viewport())
 		self.up_btn.scroll_to_top.connect(self._show_pending)
 		self.up_btn.hide()
@@ -884,7 +875,6 @@ class Grid(UScrollVerticalArea):
 		self.scroll_layout.addWidget(self.grid_controls_widget)
 		self.scroll_layout.addSpacing(10)
 
-		# блок тегов создаём всегда, а показываем только при наличии фильтров
 		self.tags_block = TransparentFrame()
 		tags_lay = QVBoxLayout(self.tags_block)
 		tags_lay.setContentsMargins(0, 0, 0, 0)
@@ -905,10 +895,9 @@ class Grid(UScrollVerticalArea):
 		self.scroll_layout.addWidget(self.tags_block)
 		self._update_tags_visibility()
 
+		# виджеты миниатюр лежат прямо в grid_wid, раскладка ручная (без QGridLayout)
 		self.grid_wid = TransparentFrame()
 		self.scroll_layout.addWidget(self.grid_wid)
-		self.grid_lay = QGridLayout(self.grid_wid)
-		self.grid_lay.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
 
 		self.rubberBand = QRubberBand(QRubberBand.Shape.Rectangle, self.viewport())
 
@@ -934,31 +923,27 @@ class Grid(UScrollVerticalArea):
 	# --- Кнопка «наверх» и счётчик новых ---
 
 	def _update_up_btn(self, value: int | None = None):
-		"""Видимость кнопки и счётчик зависят от прокрутки и очереди новых файлов."""
 		if value is None:
 			value = self.verticalScrollBar().value()
 		pending = len(self._pending_new)
 		self.up_btn.set_pending(pending)
 		self.up_btn.setVisible(value > 0 or pending > 0)
 
-	# --- Приложения ---
+	# --- Приложения и теги ---
 
 	def _update_tags_visibility(self):
 		self.tags_block.setVisible(TagsWidget._has_filters())
 
 	def _on_apps_found(self, apps: dict[str, str]):
-		# слот вызывается в GUI-потоке (сигнал пришёл из пула через очередь)
 		self._image_apps = apps
 
 	# --- Выделение ---
 
 	@property
 	def selected_widgets(self) -> list[Thumb]:
-		"""Список выделенных виджетов в порядке выделения (для внешнего кода)."""
 		return list(self._sel)
 
 	def _notify_selection(self):
-		"""Испускает сигнал, только если число выделенных реально изменилось."""
 		if not self._sel_notify_enabled:
 			return
 		n = len(self._sel)
@@ -967,7 +952,6 @@ class Grid(UScrollVerticalArea):
 			self.selection_count_changed.emit(n)
 
 	def _bulk_selection(self, fn):
-		"""Выполняет массовое изменение выделения и испускает сигнал один раз в конце."""
 		self._sel_notify_enabled = False
 		try:
 			fn()
@@ -991,10 +975,6 @@ class Grid(UScrollVerticalArea):
 			self._notify_selection()
 
 	def clear_selected_widgets(self):
-		"""
-		- Убирает стиль выделенных виджетов
-		- Очищает выделение
-		"""
 		for w in self._sel:
 			w.set_no_frame()
 		self._sel.clear()
@@ -1011,11 +991,9 @@ class Grid(UScrollVerticalArea):
 			self.wid_to_selected_widgets(wid)
 
 	def selected_urls(self) -> list[str]:
-		"""rel_path выделенных виджетов в порядке выделения."""
 		return [w.data_item.rel_path for w in self._sel]
 
 	def select_by_urls(self, urls: list[str]):
-		"""Выделяет указанные виджеты, предыдущее выделение сбрасывается. Один сигнал в конце."""
 		def apply():
 			self.clear_selected_widgets()
 			for url in urls:
@@ -1029,16 +1007,13 @@ class Grid(UScrollVerticalArea):
 	def get_grid_spacing(self):
 		if JsonData.square_thumbs:
 			return 5
-		else:
-			return Static.GRID_SPACINGS[Dynamic.current_pixmap_size_index]
+		return Static.GRID_SPACINGS[Dynamic.current_pixmap_size_index]
 
 	def get_max_columns(self):
-		spacing = self.get_grid_spacing()
-		first = next(iter(self.url_to_wid.values()), None)
-		if first is None:
+		if not self.url_to_wid:
 			return 1
-		self.grid_lay.activate()
-		thumb_w = first.width() + spacing
+		spacing = self.get_grid_spacing()
+		thumb_w = self.thumb_cls.frame_w + spacing
 		total_w = self.viewport().width() - spacing * 2
 		if thumb_w <= 0 or total_w <= 0:
 			return 1
@@ -1046,6 +1021,7 @@ class Grid(UScrollVerticalArea):
 
 	@contextmanager
 	def _frozen(self):
+		# вложенные батчи: обновление выключается на верхнем уровне и включается один раз
 		self._freeze_depth += 1
 		if self._freeze_depth == 1:
 			self.viewport().setUpdatesEnabled(False)
@@ -1056,14 +1032,12 @@ class Grid(UScrollVerticalArea):
 			if self._freeze_depth == 0:
 				self.viewport().setUpdatesEnabled(True)
 				self.viewport().update()
-				
+
 	def _grid_metrics(self) -> tuple[int, int, int]:
-		"""(spacing, cell_w, cell_h) для текущего режима миниатюр."""
 		sp = self.get_grid_spacing()
 		return sp, self.thumb_cls.frame_w, self.thumb_cls.frame_h
 
 	def _place_widget(self, idx: int, w: Thumb):
-		"""Ставит один виджет по индексу. Layout не участвует."""
 		sp, cw, ch = self._grid_metrics()
 		row, col = divmod(idx, self._cols)
 		w.idx, w.row, w.col = idx, row, col
@@ -1110,12 +1084,10 @@ class Grid(UScrollVerticalArea):
 		self._refresh_visible()
 
 	def _kick_settle(self):
-		"""Запускает таймер раскладки, если он ещё не запущен: события не сбрасывают отсчёт."""
 		if not self._settle_timer.isActive():
 			self._settle_timer.start(self._settle_debounce_ms)
 
 	def resize_thumbnails(self):
-		# слайдер: сразу меняем геометрию и запрашиваем картинки видимым
 		self._apply_resize_fast()
 		self._kick_settle()
 
@@ -1123,22 +1095,21 @@ class Grid(UScrollVerticalArea):
 		self.thumb_cls.calculate_size()
 		for wid in self.url_to_wid.values():
 			wid.set_text_and_size()
-		self.grid_lay.setSpacing(self.get_grid_spacing())
 		self.rearrange()
 
 	def _visible_widgets(self) -> list[Thumb]:
 		if not self.ordered or self._cols <= 0:
 			return []
-		row_h = self.ordered[0].height() + self.grid_lay.verticalSpacing()
+		sp, _, ch = self._grid_metrics()
+		row_h = ch + sp
 		if row_h <= 0:
 			return []
 
-		# видимая часть вьюпорта в координатах grid_wid
 		top = self.verticalScrollBar().value() - self.grid_wid.y()
 		bottom = top + self.viewport().height()
 		total_rows = (len(self.ordered) + self._cols - 1) // self._cols
-		row_from = max(0, top // row_h - 1)                # запас в одну строку сверху
-		row_to = min(total_rows - 1, bottom // row_h + 1)  # и снизу
+		row_from = max(0, top // row_h - 1)
+		row_to = min(total_rows - 1, bottom // row_h + 1)
 
 		result = []
 		for row in range(row_from, row_to + 1):
@@ -1151,7 +1122,6 @@ class Grid(UScrollVerticalArea):
 	# --- Загрузка миниатюр ---
 
 	def _request_pixmaps(self, widgets: list[Thumb]):
-		"""Отправляет в пул чтение миниатюр для виджетов, у которых нужного размера ещё нет."""
 		idx = Dynamic.current_pixmap_size_index
 		jobs = []
 		for w in widgets:
@@ -1167,32 +1137,16 @@ class Grid(UScrollVerticalArea):
 			UThreadPool.start(ThumbLoadTask(jobs, self._thumb_signals))
 
 	def _on_thumb_loaded(self, rel_path: str, req_id: int, idx: int, qimg: QImage):
-		# слот в GUI-потоке: виджет мог быть удалён или ответ устарел
 		wid = self.url_to_wid.get(rel_path)
 		if wid is None:
 			return
 		if wid.apply_pixmap(req_id, idx, qimg):
 			self._pixmap_pool.mark_shown(wid, set(self._visible_widgets()))
 
-		self._show_if_loaded()
-
 	def _refresh_visible(self):
-		"""Запрашивает миниатюры видимых виджетов и освобождает лишние QPixmap."""
 		visible = self._visible_widgets()
 		self._request_pixmaps(visible)
 		self._pixmap_pool.trim(set(visible))
-
-	def apply_thumb_array(self, rel_path: str, array):
-		"""Показывает миниатюру, пересозданную из исходника. None: возвращаем прежнюю картинку."""
-		wid = self.url_to_wid.get(rel_path)
-		if wid is None:
-			return
-		if array is None or array.ndim not in (2, 3) or array.dtype != np.uint8:
-			wid.img_wid.restore_image()
-			return
-		idx = Dynamic.current_pixmap_size_index
-		req_id = wid.mark_requested(idx)
-		UThreadPool.start(ThumbArrayTask(rel_path, req_id, array, idx, self._thumb_signals))
 
 	# --- Добавление и удаление ---
 
@@ -1201,7 +1155,6 @@ class Grid(UScrollVerticalArea):
 		pass
 
 	def _detach(self, rel_paths) -> bool:
-		"""Убирает виджеты из сетки без перестройки всей раскладки. True, если что-то удалено."""
 		targets = [self.url_to_wid[p] for p in set(rel_paths) if p in self.url_to_wid]
 		if not targets:
 			return False
@@ -1218,20 +1171,15 @@ class Grid(UScrollVerticalArea):
 		return True
 
 	def remove_thumbs(self, rel_paths) -> None:
-		# удалённые файлы не должны появиться из очереди новых
 		for p in rel_paths:
 			self._pending_new.pop(p, None)
 		self._update_up_btn()
 
-		self.grid_wid.setUpdatesEnabled(False)
-		try:
+		with self._frozen():
 			if not self._detach(rel_paths):
 				return
-		finally:
-			self.grid_wid.setUpdatesEnabled(True)
-
-		self._layout_count = -1
-		self.rearrange()
+			self._layout_count = -1
+			self.rearrange()
 		self._on_content_changed()
 
 	def add_thumbs(self, items: list[DataItem]) -> None:
@@ -1245,14 +1193,12 @@ class Grid(UScrollVerticalArea):
 
 	def _queue_new(self, items: list[DataItem]) -> None:
 		for item in items:
-			self._pending_new[item.rel_path] = item   # словарь убирает повторы
+			self._pending_new[item.rel_path] = item
 		self._update_up_btn()
 
 	def _show_pending(self) -> None:
-		"""Кнопка «наверх»: прокрутка в начало и вставка накопленных новых файлов."""
 		items = list(self._pending_new.values())
 		self._pending_new.clear()
-		# прокрутка наверх вызовет checkScrollValue, но очередь уже пуста
 		self.verticalScrollBar().setValue(0)
 		self._update_up_btn(0)
 		if items:
@@ -1262,12 +1208,9 @@ class Grid(UScrollVerticalArea):
 		self.thumb_cls = SquareThumb if JsonData.square_thumbs else Thumb
 		self.thumb_cls.calculate_size()
 
-		self.grid_wid.setUpdatesEnabled(False)
-		try:
-			# уже существующий файл заменяем новым виджетом
+		with self._frozen():
 			self._detach([item.rel_path for item in items])
 
-			# новые виджеты в начало словаря, порядок остальных не меняем
 			new_widgets = {}
 			for item in items:
 				wid = self.thumb_cls(item)
@@ -1276,16 +1219,13 @@ class Grid(UScrollVerticalArea):
 				self._new_paths.add(item.rel_path)
 				new_widgets[item.rel_path] = wid
 			self.url_to_wid = {**new_widgets, **self.url_to_wid}
-		finally:
-			self.grid_wid.setUpdatesEnabled(True)
 
-		self._layout_count = -1
-		self.rearrange()
+			self._layout_count = -1
+			self.rearrange()
 		self._kick_settle()
 		self._on_content_changed()
 
 	def restore_view(self, urls: list[str], scroll: int):
-		self.grid_lay.activate()
 		self.scroll_layout.activate()
 
 		present = [u for u in urls if u in self.url_to_wid]
@@ -1298,7 +1238,6 @@ class Grid(UScrollVerticalArea):
 		QTimer.singleShot(0, lambda: self.ensureWidgetVisible(first))
 
 	def clear_grid(self):
-		"""Удаляет все виджеты сетки (при полной перезагрузке)."""
 		self._pixmap_pool.clear()
 		self._pending_new.clear()
 		self._new_paths.clear()
@@ -1328,20 +1267,16 @@ class Grid(UScrollVerticalArea):
 		self._fill_if_needed()
 
 	def _content_bottom(self) -> int:
-		"""Нижняя граница сетки в координатах scroll_wid."""
 		last = self.ordered[-1]
 		return self.grid_wid.y() + last.geometry().bottom()
 
 	def _visible_bottom(self) -> int:
-		"""Нижняя граница видимой части в тех же координатах."""
 		return self.verticalScrollBar().value() + self.viewport().height()
 
 	def _fill_if_needed(self):
 		if self._loading_more or self._exhausted or not self.ordered:
 			return
 		self.rearrange()
-		self.grid_lay.activate()
-		self.scroll_layout.activate()
 		if self._content_bottom() - self._visible_bottom() <= 50:
 			self._loading_more = True
 			self.load_more_thumbnails()
@@ -1349,7 +1284,6 @@ class Grid(UScrollVerticalArea):
 	# --- Клавиатура ---
 
 	def _navigate(self, key):
-		"""Перемещает выделение по линейному индексу."""
 		if not self.ordered:
 			return
 		steps = {
@@ -1373,27 +1307,19 @@ class Grid(UScrollVerticalArea):
 
 	def keyPressEvent(self, event: QKeyEvent | None) -> None:
 		def remove_files():
-			self.remove_files.emit(
-				[i.data_item.abs_path for i in self.selected_widgets]
-			)
+			self.remove_files.emit([i.data_item.abs_path for i in self.selected_widgets])
 
 		def open_info():
-			"""Открывает окно информации для выбранных виджетов."""
 			if self._sel:
 				self.open_info_win.emit(self.wid_under_mouse.data_item)
 
 		def select_all():
-			"""Выделяет все виджеты в сетке."""
-			self._bulk_selection(
-				lambda: [self._add_sel(w) for w in self.ordered]
-			)
+			self._bulk_selection(lambda: [self._add_sel(w) for w in self.ordered])
 
 		def open_last_selected():
-			"""Открывает просмотр последнего выбранного виджета."""
 			if self._sel:
 				self.open_img_view.emit()
 
-		# --- Основная логика ---
 		CTRL = Qt.KeyboardModifier.ControlModifier
 		NAVI_KEYS = (
 			Qt.Key.Key_Left, Qt.Key.Key_Right,
@@ -1408,9 +1334,7 @@ class Grid(UScrollVerticalArea):
 		elif event.modifiers() == CTRL and event.key() == Qt.Key.Key_A:
 			select_all()
 		elif event.modifiers() == CTRL and event.key() == Qt.Key.Key_C:
-			self.set_files_to_copy.emit(
-				[i.data_item.abs_path for i in self.selected_widgets]
-			)
+			self.set_files_to_copy.emit([i.data_item.abs_path for i in self.selected_widgets])
 		elif event.key() in (Qt.Key.Key_Space, Qt.Key.Key_Return):
 			if not event.isAutoRepeat():
 				open_last_selected()
@@ -1422,7 +1346,6 @@ class Grid(UScrollVerticalArea):
 	# --- Мышь ---
 
 	def get_clicked_widget(self, a0) -> None | Thumb:
-		# позиция из события, а не из QCursor.pos(): работает и для контекстного меню
 		if isinstance(a0, QMouseEvent):
 			pos = a0.globalPosition().toPoint()
 		else:
@@ -1430,18 +1353,9 @@ class Grid(UScrollVerticalArea):
 		wid = QApplication.widgetAt(pos)
 		if isinstance(wid, (ThumbImgWidget, ThumbFilenameWid)):
 			return wid.parent()
-		else:
-			return None
-
-	def _show_if_loaded(self):
-		if self.grid_wid.isVisible():
-			return
-		visible = self._visible_widgets()
-		if all(w.has_pixmap() for w in visible):
-			self.grid_wid.setVisible(True)
+		return None
 
 	def handle_rubber_band_selection(self, rect: QRect, ctrl: bool):
-		# один раз переводим прямоугольник резинки в координаты grid_wid
 		rect_g = QRect(self.grid_wid.mapFrom(self.viewport(), rect.topLeft()), rect.size())
 		hits = [w for w in self.ordered if rect_g.intersects(w.geometry())]
 
@@ -1497,18 +1411,16 @@ class Grid(UScrollVerticalArea):
 
 	def position_up_btn(self):
 		vp = self.viewport()
-
 		self.up_btn.move(
 			vp.width() - self.up_btn.width() - 20,
 			vp.height() - self.up_btn.height() - 20
 		)
 
 	def wheelEvent(self, event) -> None:
-		# Во время подгрузки гасим колёсико и трекпад, включая инерцию macOS
+		# во время подгрузки гасим колёсико и трекпад, включая инерцию macOS
 		if self._loading_more:
 			self._swallow_wheel = True
 		if self._swallow_wheel:
-			# конец жеста и инерции: NoScrollPhase / ScrollEnd
 			if not self._loading_more and event.phase() in (
 				Qt.ScrollPhase.NoScrollPhase, Qt.ScrollPhase.ScrollEnd
 			):
@@ -1523,7 +1435,6 @@ class Grid(UScrollVerticalArea):
 		QTimer.singleShot(0, self.position_up_btn)
 
 	def contextMenuEvent(self, a0: QContextMenuEvent | None) -> None:
-		"""Создаёт контекстное меню для пустой области или выбранных виджетов."""
 		self.menu_ = UMenu(parent=self)
 		clicked_wid = self.get_clicked_widget(a0)
 
@@ -1534,28 +1445,20 @@ class Grid(UScrollVerticalArea):
 			if self.files_to_copy:
 				self.menu_.addSeparator()
 				paste = PasteFiles(self.menu_)
-				paste.triggered.connect(
-					lambda: self.paste_files.emit()
-				)
+				paste.triggered.connect(lambda: self.paste_files.emit())
 				self.menu_.addAction(paste)
 				self.menu_.addSeparator()
 
 			update_grid = QAction(Lng.update_grid, self.menu_)
-			update_grid.triggered.connect(
-				lambda: self.load_st_grid.emit()
-			)
+			update_grid.triggered.connect(lambda: self.load_st_grid.emit())
 			self.menu_.addAction(update_grid)
 
 			scan_all = QAction(Lng.scan_all_catalogs, self.menu_)
-			scan_all.triggered.connect(
-				lambda: self.scan_all_forced.emit()
-			)
+			scan_all.triggered.connect(lambda: self.scan_all_forced.emit())
 			self.menu_.addAction(scan_all)
 
 			scan_current = QAction(Lng.scan_current_catalog, self.menu_)
-			scan_current.triggered.connect(
-				lambda: self.scan_current_forced.emit()
-			)
+			scan_current.triggered.connect(lambda: self.scan_current_forced.emit())
 			self.menu_.addAction(scan_current)
 
 		def menu_widget(clicked: Thumb):
@@ -1569,27 +1472,18 @@ class Grid(UScrollVerticalArea):
 			rel_paths = [di.rel_path for di in data_items]
 			abs_paths = [di.abs_path for di in data_items]
 
-			# просмотр
 			act = OpenInView(self.menu_)
-			act.triggered.connect(
-				lambda: self.open_img_view.emit()
-			)
+			act.triggered.connect(lambda: self.open_img_view.emit())
 			self.menu_.addAction(act)
 
-			# открыть в приложении
 			if len(rel_paths) == 1:
-				open_menu = UMenu(
-					title=f"{Lng.open_in_app}",
-					parent=self.menu_
-				)
+				open_menu = UMenu(title=f"{Lng.open_in_app}", parent=self.menu_)
 				act = QAction(Lng.open_default, open_menu)
-				act.triggered.connect(
-					lambda: self.open_in_app.emit((abs_paths, None))
-				)
+				act.triggered.connect(lambda: self.open_in_app.emit((abs_paths, None)))
 				open_menu.addAction(act)
 				open_menu.addSeparator()
 
-				# список уже найден в фоне; пока сканирование не закончилось, будет только «По умолчанию»
+				# список найден в фоне; пока сканирование не закончилось, только «По умолчанию»
 				for app_path, basename in self._image_apps.items():
 					act = QAction(basename, open_menu)
 					act.triggered.connect(
@@ -1598,7 +1492,6 @@ class Grid(UScrollVerticalArea):
 					open_menu.addAction(act)
 
 				self.menu_.addMenu(open_menu)
-
 				self.menu_.addSeparator()
 
 				fav = SetFav(self.menu_, clicked.data_item.fav)
@@ -1613,7 +1506,6 @@ class Grid(UScrollVerticalArea):
 				)
 				self.menu_.addAction(go_to_thumb)
 
-				# инфо
 				act = WinInfoAction(self.menu_)
 				act.triggered.connect(
 					lambda: self.open_info_win.emit(self.wid_under_mouse.data_item)
@@ -1623,50 +1515,36 @@ class Grid(UScrollVerticalArea):
 			self.menu_.addSeparator()
 
 			act = RevealInFinder(self.menu_, len(abs_paths))
-			act.triggered.connect(
-				lambda: self.reveal_in_finder.emit(abs_paths)
-			)
+			act.triggered.connect(lambda: self.reveal_in_finder.emit(abs_paths))
 			self.menu_.addAction(act)
 
 			if len(rel_paths) > 1:
 				collage = CollageAction(self.menu_)
-				collage.triggered.connect(
-					lambda: self.collage.emit(data_items)
-				)
+				collage.triggered.connect(lambda: self.collage.emit(data_items))
 				self.menu_.addAction(collage)
 
 			update_thumb = UpdateThumbAction(self.menu_, rel_paths)
-			update_thumb.triggered.connect(
-				lambda: self.update_thumb.emit(rel_paths)
-			)
+			update_thumb.triggered.connect(lambda: self.update_thumb.emit(rel_paths))
 			self.menu_.addAction(update_thumb)
 
 			self.menu_.addSeparator()
 
 			act = CopyFiles(self.menu_, abs_paths)
-			act.triggered.connect(
-				lambda: self.set_files_to_copy.emit(abs_paths)
-			)
+			act.triggered.connect(lambda: self.set_files_to_copy.emit(abs_paths))
 			self.menu_.addAction(act)
 
 			act = CopyPath(self.menu_, len(abs_paths))
-			act.triggered.connect(
-				lambda: self.copy_path.emit(abs_paths)
-			)
+			act.triggered.connect(lambda: self.copy_path.emit(abs_paths))
 			self.menu_.addAction(act)
 
 			self.menu_.addSeparator()
 
 			act = Save(self.menu_, len(abs_paths))
-			act.triggered.connect(
-				lambda: self.save_files.emit(abs_paths)
-			)
+			act.triggered.connect(lambda: self.save_files.emit(abs_paths))
 			self.menu_.addAction(act)
 
 			act = RemoveFiles(self.menu_, len(self._sel))
-			act.triggered.connect(
-				lambda: self.remove_files.emit(abs_paths)
-			)
+			act.triggered.connect(lambda: self.remove_files.emit(abs_paths))
 			self.menu_.addAction(act)
 
 			self.menu_.addSeparator()
@@ -1679,7 +1557,6 @@ class Grid(UScrollVerticalArea):
 		self.menu_.show_menu_under_cursor(a0)
 
 	def mouseDoubleClickEvent(self, a0):
-
 		def fin(wid: Thumb):
 			self.wid_to_selected_widgets(wid)
 
@@ -1715,28 +1592,18 @@ class Grid(UScrollVerticalArea):
 			self.rubberBand.setGeometry(rect)
 
 		def start_drag():
-			# если виджет под курсором не выделен — выделяем его
 			if self.wid_under_mouse and self.wid_under_mouse not in self._sel:
 				self.clear_selected_widgets()
 				self._add_sel(self.wid_under_mouse)
 
-			# собираем пути выбранных изображений
 			paths = []
-			avaiable_mf_path = Mf.current_mf.is_root_alive()
-			if avaiable_mf_path:
-				paths = [
-					wid.data_item.abs_path
-					for wid in self.selected_widgets
-				]
+			if Mf.current_mf.is_root_alive():
+				paths = [wid.data_item.abs_path for wid in self.selected_widgets]
 
-			# создаём объект перетаскивания
 			drag = QDrag(self)
 			mime_data = QMimeData()
 			drag.setMimeData(mime_data)
-
 			drag.setPixmap(self.copy_files_icon)
-
-			# назначаем urls
 			mime_data.setUrls([QUrl.fromLocalFile(p) for p in paths])
 
 			if not paths:
@@ -1744,7 +1611,6 @@ class Grid(UScrollVerticalArea):
 			else:
 				drag.exec(Qt.DropAction.CopyAction)
 
-		# --- Основная логика ---
 		if self.wid_under_mouse is None and not self.rubberBand.isVisible():
 			start_rubber_band()
 		elif self.rubberBand.isVisible():
@@ -1764,7 +1630,7 @@ class GridStandart(Grid):
 		self._load_id = 0
 		self._tasks: dict[int, ThumbnailsLoader] = {}
 
-		# заглушка живёт поверх вьюпорта и центрируется вручную, без участия layout
+		# заглушка живёт поверх вьюпорта и центрируется вручную
 		self._empty_container = TransparentWidget(self.viewport())
 		empty_layout = QHBoxLayout(self._empty_container)
 		empty_layout.setContentsMargins(0, 0, 0, 0)
@@ -1791,6 +1657,7 @@ class GridStandart(Grid):
 	def load_db_images_task(self, reset: bool = True):
 		if reset:
 			Dynamic.loaded_thumbs = 0
+
 		if reset and self.is_current_dir_stopped():
 			self._load_id += 1
 			self.clear_grid()
@@ -1823,7 +1690,6 @@ class GridStandart(Grid):
 		self.create_thumbnails(items)
 
 	def show_empty_state(self):
-		"""Показывает заглушку по центру вьюпорта: папка в стоп-листе или нет фото."""
 		self.grid_wid.hide()
 		if self.is_current_dir_stopped():
 			self.icon_wid.load(str(Static.COLOR_ICONS / "stop 2.svg"))
@@ -1836,7 +1702,6 @@ class GridStandart(Grid):
 		self._empty_container.show()
 
 	def _place_empty_state(self):
-		"""Центрирует заглушку во вьюпорте. Вызывается при показе и при ресайзе."""
 		vp = self.viewport()
 		w = self._empty_container
 		w.move((vp.width() - w.width()) // 2, (vp.height() - w.height()) // 2)
@@ -1847,28 +1712,29 @@ class GridStandart(Grid):
 
 	def hide_empty_state(self):
 		self._empty_container.hide()
+		self.grid_wid.show()
 
 	def create_thumbnails(self, db_images):
 		self.thumb_cls = SquareThumb if JsonData.square_thumbs else Thumb
 		self.thumb_cls.calculate_size()
-		self.grid_wid.setUpdatesEnabled(False)
-		try:
+
+		with self._frozen():
 			for data_item in db_images:
 				if data_item.rel_path in self.url_to_wid:
 					continue
 				thumbnail = self.thumb_cls(data_item)
 				thumbnail.set_no_frame()
 				self.url_to_wid[thumbnail.data_item.rel_path] = thumbnail
-		finally:
-			self.grid_wid.setUpdatesEnabled(True)
 
-		if not self.url_to_wid:
-			self.show_empty_state()
-		else:
-			self.hide_empty_state()
-			self._layout_count = -1
-			self.rearrange()          # синхронно, чтобы ordered был актуален
-		self._loading_more = False    # снимаем флаг уже после раскладки
+			if not self.url_to_wid:
+				self.show_empty_state()
+			else:
+				self.hide_empty_state()
+				# _layout_count не сбрасываем: дозагрузка дописывает в конец,
+				# полная раскладка будет только после clear_grid() (reset=True)
+				self.rearrange()
+
+		self._loading_more = False
 		self.finished_.emit()
 
 	def _on_content_changed(self):
