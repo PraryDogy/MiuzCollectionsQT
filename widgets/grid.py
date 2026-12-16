@@ -804,6 +804,7 @@ class Grid(UScrollVerticalArea):
 	clear_img_search = pyqtSignal()
 	open_img_search = pyqtSignal()
 	reset_all_filters = pyqtSignal()
+	MAX_THUMBS = 200
 
 	def __init__(self):
 		super().__init__()
@@ -832,7 +833,6 @@ class Grid(UScrollVerticalArea):
 		# --- Дозагрузка ---
 		self._loading_more = False             # защита от параллельных запросов
 		self._exhausted = False                # БД вернула пустую порцию
-		self._fill_retries = 0                 # счётчик повторов проверки, пока геометрия не готова
 
 		# --- Уведомление о числе выделенных ---
 		self._sel_notify_enabled = True   # False внутри батча, чтобы не спамить сигналом
@@ -862,7 +862,7 @@ class Grid(UScrollVerticalArea):
 		# --- Загрузка миниатюр ---
 		self._thumb_signals = ThumbSignals()
 		self._thumb_signals.done.connect(self._on_thumb_loaded)
-		self._pixmap_pool = PixmapPool(capacity=80)
+		self._pixmap_pool = PixmapPool(capacity=self.MAX_THUMBS)
 
 		# --- Вкладка прокрутки ---
 		self.scroll_wid = TransparentFrame()
@@ -1068,7 +1068,6 @@ class Grid(UScrollVerticalArea):
 		finally:
 			self.grid_wid.setUpdatesEnabled(True)
 		self._refresh_visible()
-		# QTimer.singleShot(0, self._fill_if_needed)   # оставить только здесь
 
 	def _kick_settle(self):
 		"""Запускает таймер раскладки, если он ещё не запущен: события не сбрасывают отсчёт."""
@@ -1263,8 +1262,6 @@ class Grid(UScrollVerticalArea):
 		"""Удаляет все виджеты сетки (при полной перезагрузке)."""
 		self._pixmap_pool.clear()
 		self._pending_new.clear()
-		self._pixmap_pool.clear()
-		self._pending_new.clear()
 		self._new_paths.clear()
 		self._update_up_btn(0)
 		for w in self.url_to_wid.values():
@@ -1397,9 +1394,6 @@ class Grid(UScrollVerticalArea):
 			return wid.parent()
 		else:
 			return None
-
-	def _hide_until_loaded(self):
-		self.grid_wid.setVisible(False)
 
 	def _show_if_loaded(self):
 		if self.grid_wid.isVisible():
@@ -1815,8 +1809,6 @@ class GridStandart(Grid):
 
 	def hide_empty_state(self):
 		self._empty_container.hide()
-		# после пустого состояния сетка была скрыта: возвращаем её
-		# self.grid_wid.show()
 
 	def create_thumbnails(self, db_images):
 		self.thumb_cls = SquareThumb if JsonData.square_thumbs else Thumb
