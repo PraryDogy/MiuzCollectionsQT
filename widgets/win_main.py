@@ -602,6 +602,12 @@ class WinMain(UMainWindow):
 	# Каталоги и настройки
 	# -------------------------------------------------------------------------
 
+	def _apply_unavailable(self, data: ScanUnavailable):
+		"""Частичный проход обновляет только свои каталоги, остальные состояния не трогает."""
+		checked = set(data.checked)
+		self._unavailable_aliases = (self._unavailable_aliases - checked) | set(data.mf_aliases)
+		self._render_connection_state()
+
 	def open_new_mf_win(self):
 		self.new_mf_win = NewMfWin()
 		self.new_mf_win.created.connect(
@@ -740,9 +746,8 @@ class WinMain(UMainWindow):
 		self.grid.deleteLater()
 		self.grid = GridStandart()
 		self.grid.files_to_copy = self.files_to_copy
-		self.grid.restart_scaner.connect(
-			lambda: self.restart_scaner_task()
-		)
+		self.grid.scan_all_forced.connect(self.scan_all_forced)
+		self.grid.scan_current_forced.connect(self.scan_current_forced)
 		self.grid.remove_files.connect(
 			lambda abs_paths: self.remove_files(abs_paths)
 		)
@@ -910,7 +915,7 @@ class WinMain(UMainWindow):
 			elif isinstance(data, ScanProgress):
 				progress.show_status(data)
 			elif isinstance(data, ScanUnavailable):
-				self._replace_unavailable(data.mf_aliases)
+				self._apply_unavailable(data)
 			elif isinstance(data, ThumbsAdded):
 				self.on_thumbs_added(data)
 			elif isinstance(data, ThumbsRemoved):
@@ -979,8 +984,13 @@ class WinMain(UMainWindow):
 		self.confirm.center_to_parent(self)
 		self.confirm.show()
 
-	def start_scaner_task(self, ms: int = 3000, force_full: bool = False):
-
+	def start_scaner_task(
+		self,
+		ms: int = 3000,
+		force_full: bool = False,
+		ignore_auto_update: bool = False,
+		mf_list: list[Mf] | None = None,
+	):
 		if not hasattr(self, "scaner_task"):
 			self.scaner_task = None
 
@@ -1013,7 +1023,11 @@ class WinMain(UMainWindow):
 			else:
 				self.scaner_task = ScanerWorker(
 					target=BaseScaner.start,
-					args=(Mf.items, force_full),
+					args=(
+						mf_list if mf_list is not None else Mf.items,
+						force_full,
+						ignore_auto_update,
+					),
 				)
 			self.bar_bottom.progress_widget.show_loading()
 			self.scaner_task.start()
@@ -1025,12 +1039,24 @@ class WinMain(UMainWindow):
 			self.scaner_check_timer.stop()
 			self.scaner_check_timer.start(5000)
 
-	def restart_scaner_task(self):
+	def restart_scaner_task(
+		self,
+		ignore_auto_update: bool = False,
+		mf_list: list[Mf] | None = None,
+	):
 		try:
 			self.scaner_task.terminate_join()
 		except AttributeError as e:
 			print("Win main restart scaner task", e)
-		self.start_scaner_task()
+		self.start_scaner_task(ignore_auto_update=ignore_auto_update, mf_list=mf_list)
+
+	def scan_all_forced(self):
+		"""Контекстное меню: все каталоги, игнорируя auto_update."""
+		self.restart_scaner_task(ignore_auto_update=True)
+
+	def scan_current_forced(self):
+		"""Контекстное меню: только текущий каталог, игнорируя auto_update."""
+		self.restart_scaner_task(ignore_auto_update=True, mf_list=[Mf.current_mf])
 
 	# -------------------------------------------------------------------------
 

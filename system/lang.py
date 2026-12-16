@@ -1074,5 +1074,13 @@ class Lng(metaclass=LngMeta):
 		'New images are searched for and indexed automatically. '
 		'To check for new images manually, open the folder and click '
 		'"Search for new images" in an empty area.'
+	)
+	scan_all_catalogs = (
+		"Сканировать все каталоги",
+		"Scan all catalogs",
+	)
 
+	scan_current_catalog = (
+		"Сканировать текущий каталог",
+		"Scan current catalog",
 	)

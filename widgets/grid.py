@@ -780,7 +780,8 @@ class PixmapPool:
 
 class Grid(UScrollVerticalArea):
 	load_st_grid = pyqtSignal()
-	restart_scaner = pyqtSignal()
+	scan_all_forced = pyqtSignal()
+	scan_current_forced = pyqtSignal()
 	remove_files = pyqtSignal(list)
 	save_files = pyqtSignal(list)
 	path_bar_update = pyqtSignal(str)
@@ -1526,11 +1527,17 @@ class Grid(UScrollVerticalArea):
 			)
 			self.menu_.addAction(update_grid)
 
-			reload = ScanerRestart(parent=self.menu_)
-			reload.triggered.connect(
-				lambda: self.restart_scaner.emit()
+			scan_all = QAction(Lng.scan_all_catalogs, self.menu_)
+			scan_all.triggered.connect(
+				lambda: self.scan_all_forced.emit()
 			)
-			self.menu_.addAction(reload)
+			self.menu_.addAction(scan_all)
+
+			scan_current = QAction(Lng.scan_current_catalog, self.menu_)
+			scan_current.triggered.connect(
+				lambda: self.scan_current_forced.emit()
+			)
+			self.menu_.addAction(scan_current)
 
 		def menu_widget(clicked: Thumb):
 			if not self._sel:

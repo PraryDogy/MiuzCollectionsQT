@@ -110,6 +110,7 @@ class ThumbsRemoved:
 class ScanUnavailable:
     """Корни недоступны. Отправляется один раз за проход."""
     mf_aliases: tuple[str, ...]
+    checked: tuple[str, ...] = ()
 
 
 class ScanIncomplete(Exception):
@@ -1076,22 +1077,24 @@ def _run_mf(
 
 class BaseScaner:
     @staticmethod
-    def start(mf_list: list[Mf], force_full: bool, queue: Queue) -> None:
+    def start(mf_list: list[Mf], force_full: bool, ignore_auto_update: bool, queue: Queue) -> None:
         unavailable: list[str] = []
+        checked: list[str] = []
         with _engine() as engine:
             for mf in mf_list:
+                checked.append(mf.mf_alias)
                 if not mf.is_root_alive():
                     unavailable.append(mf.mf_alias)
                     continue
-                if not mf.auto_update:
-                    print("сканер авто обновления выключены", mf.mf_alias)
+                if not mf.auto_update and not ignore_auto_update:
+                    print("сканер авто обновления выключен", mf.mf_alias)
                     continue
                 print("scaner started", mf.mf_alias, "force full:", force_full)
                 changed = _run_mf(mf, engine, queue, lambda scan: scan.run(force_full))
                 if changed:
                     queue.put(MfScanned(mf.mf_alias))
                 print("scaner finished", mf.mf_alias)
-        queue.put(ScanUnavailable(tuple(unavailable)))
+        queue.put(ScanUnavailable(tuple(unavailable), tuple(checked)))
 
 
 class ForcedScaner:
