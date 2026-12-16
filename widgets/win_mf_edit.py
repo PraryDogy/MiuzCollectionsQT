@@ -19,7 +19,7 @@ from system.runnable import (CatalogImporter, CatalogPreparer, ImportSession,
 from ._base_widgets import (AllertWin, ConfirmWin, DarkGroupBox, LightGroupBox,
 							MfPathWidget, PleaseWaitWin, SaveChangesWidget,
 							TitleWidget, TransparentLabel, TransparentWidget,
-							ULineEdit, UMainWindow, UMenu, UPushButton)
+							ULineEdit, UMainWindow, UMenu, UPushButton, AutoUpdateMf)
 
 
 def restart_app():
@@ -268,6 +268,9 @@ class NewMfWin(UMainWindow):
 		self.mf_path_widget.changed.connect(self._on_path_changed)
 		self.group_lay.addWidget(self.mf_path_widget)
 
+		self.auto_update_widget = AutoUpdateMf(mf=None, initial=False)
+		self.group_lay.addWidget(self.auto_update_widget)
+
 		self.save_changes_wid = SaveChangesWidget()
 		self.save_changes_wid.save_clicked.connect(self.save_changes)
 		self.save_changes_wid.cancel_clicked.connect(self._try_close)
@@ -463,12 +466,14 @@ class NewMfWin(UMainWindow):
 			return
 
 		alias = mf_alias.replace("\n", " ").strip()
+		auto_update = self.auto_update_widget.value()
 
 		def fin():
 			mf = Mf(
 				mf_alias=alias,
 				mf_paths=[mf_path],
-				mf_stop_list=[]
+				mf_stop_list=[],
+				auto_update=auto_update,
 			)
 			Mf.items.append(mf)
 			Mf.write_json_data()

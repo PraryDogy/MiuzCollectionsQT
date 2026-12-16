@@ -1700,3 +1700,60 @@ class SaveChangesWidget(TransparentWidget):
 
 	def add_left_button(self, widget: UPushButton):
 		self.h_lay.insertWidget(0, widget)
+
+
+class AutoUpdateMf(LightHoverGroupBox):
+	def __init__(self, mf: Mf | None = None, initial: bool = False):
+		super().__init__()
+		self.mf = mf   # None при создании: значение только хранится в виджете
+		self._value = mf.auto_update if mf is not None else initial
+
+		self.setCursor(Qt.CursorShape.PointingHandCursor)
+		self.content_layout = QHBoxLayout(self)
+
+		self.title_widget = TitleWidget(
+			title=self._title_text(),
+			descr=Lng.auto_updates_descr,
+			title_svg=self._icon_path(),
+			sep=False,
+		)
+		self.content_layout.addWidget(self.title_widget)
+
+		self.checkbox = UCheckBox()
+		self.checkbox.setChecked(self._value)
+		# чекбокс только показывает состояние, клики обрабатывает виджет целиком
+		self.checkbox.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
+		self.content_layout.addWidget(self.checkbox)
+
+	def _title_text(self) -> str:
+		return Lng.auto_updates_on if self._value else Lng.auto_updates_off
+
+	def _icon_path(self):
+		name = "updates_on.svg" if self._value else "updates_off.svg"
+		return Static.COLOR_ICONS / name
+
+	def value(self) -> bool:
+		"""Текущее значение, которое сохранит окно при подтверждении."""
+		return self._value
+
+	def set_value(self, value: bool):
+		"""Обновляет состояние и вид без записи в Mf и JSON."""
+		self._value = bool(value)
+		self.checkbox.setChecked(self._value)
+		self.title_widget.set_text(self._title_text())
+		self.title_widget.svg_widget.load(str(self._icon_path()))
+
+	def cmd(self):
+		self.set_value(not self._value)
+		if self.mf is not None:
+			self.mf.auto_update = self._value
+			Mf.write_json_data()
+
+	def set_mf(self, mf: Mf):
+		self.mf = mf
+		self.set_value(mf.auto_update)
+
+	def mouseReleaseEvent(self, event):
+		if event.button() == Qt.MouseButton.LeftButton:
+			self.cmd()
+		return super().mouseReleaseEvent(event)

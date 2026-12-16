@@ -25,12 +25,12 @@ from system.themes import ThemeChanger
 from system.utils import Utils
 
 from ._base_widgets import (ActiveButton, AllertWin, ArrowActionWidget,
-                            ConfirmWin, DarkGroupBox, LightGroupBox,
-                            LightHoverGroupBox, MfPathWidget, PleaseWaitWin,
-                            TitleWidget, TransparentFrame, TransparentLabel,
-                            TransparentWidget, UCheckBox, UListWidget,
-                            UListWidgetItem, UMainWindow, UMenu, UPushButton,
-                            UScrollVerticalArea, USep, USpinBox)
+                            AutoUpdateMf, ConfirmWin, DarkGroupBox,
+                            LightGroupBox, LightHoverGroupBox, MfPathWidget,
+                            PleaseWaitWin, TitleWidget, TransparentFrame,
+                            TransparentLabel, TransparentWidget, UCheckBox,
+                            UListWidget, UListWidgetItem, UMainWindow, UMenu,
+                            UPushButton, UScrollVerticalArea, USep, USpinBox)
 from .win_mf_edit import EditMfAliasWin, NewMfWin
 
 
@@ -1255,7 +1255,7 @@ class ExportMf(ArrowActionWidget):
 	def export_cmd(self):
 		self._start_progress()
 
-		self.worker = CatalogExporter(self.mf)
+		self.worker = CatalogExporter(self.mf, self.mf.auto_update)
 		self.worker.sigs.progress_.connect(self._on_progress)
 		self.worker.sigs.finished_.connect(self._on_worker_finished)
 		self.worker.sigs.error_.connect(self._on_worker_error)
@@ -1326,47 +1326,6 @@ class ExportMf(ArrowActionWidget):
 
 	def reveal_zip(self, zip_path: Path):
 		subprocess.Popen(["open", "-R", str(zip_path)])
-
-
-class AutoUpdateMf(LightHoverGroupBox):
-	def __init__(self, mf: Mf):
-		super().__init__()
-		self.mf = mf
-
-		self.setCursor(Qt.CursorShape.PointingHandCursor)
-		self.content_layout = QHBoxLayout(self)
-		
-		self.title_widget = TitleWidget(
-			title=Lng.auto_updates_on if mf.auto_update else Lng.auto_updates_off,
-			descr=Lng.auto_updates_descr,
-			title_svg=Static.COLOR_ICONS / "updates_on.svg" if mf.auto_update else Static.COLOR_ICONS / "updates_off.svg",
-			sep=False,
-		)
-		self.content_layout.addWidget(self.title_widget)
-
-		self.checkbox = UCheckBox()
-		self.checkbox.setChecked(True if mf.auto_update else False)
-		self.checkbox.clicked.connect(self.cmd)
-		self.content_layout.addWidget(self.checkbox)
-
-	def cmd(self):
-		if self.mf.auto_update:
-			self.checkbox.setChecked(False)
-			self.mf.auto_update = False
-			self.title_widget.set_text(Lng.auto_updates_off)
-			self.title_widget.svg_widget.load(str(Static.COLOR_ICONS / "updates_off.svg"))
-		else:
-			self.checkbox.setChecked(True)
-			self.mf.auto_update = True
-			self.title_widget.set_text(Lng.auto_updates_on)
-			self.title_widget.svg_widget.load(str(Static.COLOR_ICONS / "updates_on.svg"))
-
-		Mf.write_json_data()
-
-	def mouseReleaseEvent(self, event):
-		if event.button() == Qt.MouseButton.LeftButton:
-			self.cmd()
-		return super().mouseReleaseEvent(event)
 
 
 class MfSettings(PageWrapper):

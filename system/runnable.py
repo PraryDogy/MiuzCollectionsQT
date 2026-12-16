@@ -1182,7 +1182,7 @@ class CatalogImporter(URunnable):
 		self.temp_folder = session.temp_folder
 		self.remote_data = session.remote_data
 		self.mf: Mf | None = None
-		self.created_files: list[Path] = []   # файлы, которые скопировал этот импорт
+		self.created_files: list[Path] = []
 
 	def _progress(self, local_pct: int):
 		"""local_pct: прогресс внутри слияния, 0..100."""
@@ -1219,12 +1219,15 @@ class CatalogImporter(URunnable):
 			raise CatalogImportError(f"alias already taken: {self.alias}")
 
 		paths = list(self.remote_data[Strings.mf_paths])
+		if not paths:
+			raise CatalogImportError("catalog has no paths")
 
 		self.mf = Mf(
 			mf_alias=self.alias,
 			mf_paths=paths,
 			mf_stop_list=[s for s in self.remote_data[Strings.mf_stop_list] if s],
 			mf_current_path=None,
+			auto_update=bool(self.remote_data.get(Strings.mf_auto_update, False)),
 		)
 
 	def merge_db(self):
@@ -1516,10 +1519,11 @@ class CatalogExporter(URunnable):
 		finished_ = pyqtSignal(Path)
 		error_ = pyqtSignal()
 
-	def __init__(self, mf: Mf):
+	def __init__(self, mf: Mf, auto_update: bool):
 		super().__init__()
 		self.sigs = CatalogExporter.Sigs()
 		self.mf = mf
+		self.auto_update = auto_update   # выбор пользователя при экспорте
 		self.temp_folder = Static.APP_DATA_DIR / "_EXPORT_TEMP"
 		self.thumbnails: list[tuple[Path, str]] = []
 
@@ -1600,8 +1604,11 @@ class CatalogExporter(URunnable):
 
 	def export_mf_json(self):
 		mf_file = self.temp_folder / Static.MF_JSON.name
+		data = self.mf.get_data()
+		data[Strings.mf_paths] = [self.mf.mf_path]   # без old_mf_path
+		data[Strings.mf_auto_update] = self.auto_update   # флаг из галочки экспорта
 		with open(mf_file, "w", encoding="utf-8") as file:
-			json.dump(self.mf.get_data(), file, ensure_ascii=False, indent=4)
+			json.dump(data, file, ensure_ascii=False, indent=4)
 
 	def crate_thumbnails(self):
 		db_path = self.temp_folder / Static.DB_FILE.name
