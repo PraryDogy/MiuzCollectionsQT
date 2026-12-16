@@ -7,8 +7,8 @@ from PyQt6.QtGui import (QAction, QColor, QContextMenuEvent, QDrag, QFont,
                          QFontMetrics, QIcon, QImage, QKeyEvent, QMouseEvent,
                          QPainter, QPixmap, QResizeEvent)
 from PyQt6.QtSvgWidgets import QSvgWidget
-from PyQt6.QtWidgets import (QApplication, QGridLayout, QHBoxLayout,
-                             QRubberBand, QVBoxLayout, QLayout)
+from PyQt6.QtWidgets import (QApplication, QGridLayout, QHBoxLayout, QLayout,
+                             QRubberBand, QVBoxLayout)
 
 from cfg import Dynamic, JsonData, Static
 from system.icon_cache import gray, register
@@ -23,8 +23,7 @@ from ._base_widgets import (FlowLayout, TagWidget, TransparentFrame,
                             UPushButton, UScrollVerticalArea, USep)
 from .actions import (CollageAction, CopyFiles, CopyPath, GoToThumbnail,
                       OpenInView, PasteFiles, RemoveFiles, RevealInFinder,
-                      Save, ScanerRestart, SetFav, UpdateThumbAction,
-                      WinInfoAction)
+                      Save, SetFav, UpdateThumbAction, WinInfoAction)
 from .win_filters import DatesWidget
 
 

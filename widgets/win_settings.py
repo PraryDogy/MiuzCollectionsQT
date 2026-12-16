@@ -1350,7 +1350,6 @@ class AutoUpdateMf(LightHoverGroupBox):
 		self.content_layout.addWidget(self.checkbox)
 
 	def cmd(self):
-		print("cmd")
 		if self.mf.auto_update:
 			self.checkbox.setChecked(False)
 			self.mf.auto_update = False

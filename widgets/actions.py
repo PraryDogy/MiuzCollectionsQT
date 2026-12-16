@@ -13,11 +13,6 @@ class OpenInView(QAction):
 		super().__init__(parent=parent_, text=Lng.open)
 
 
-class ScanerRestart(QAction):
-	def __init__(self, parent: QMenu):
-		super().__init__(parent=parent, text=Lng.scan_folder)
-
-
 class WinInfoAction(QAction):
 	def __init__(self, parent: QMenu):
 		super().__init__(text=Lng.info, parent=parent)

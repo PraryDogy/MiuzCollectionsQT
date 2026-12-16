@@ -76,10 +76,6 @@ class Lng(metaclass=LngMeta):
 		"Вставить (⌘ + V)",
 		"Paste (⌘ + V)",
 	)
-	scan_folder = (
-		"Искать изображения в каталоге",
-		"Scan catalog for images",
-	)
 	update_grid = (
 		"Обновить",
 		"Update",
@@ -269,8 +265,8 @@ class Lng(metaclass=LngMeta):
 		"Export the catalog with all settings and indexed images.",
 	)
 	export_confirm = (
-		"Каталог будет экспортирован в \"Загрузки\" в формате zip.",
-		"The catalog will be exported to Downloads as a zip file.",
+		'Каталог будет экспортирован в "Загрузки" в формате zip.',
+		'The catalog will be exported to "Downloads" as a zip file.',
 	)
 	import_catalog = (
 		"Импортировать каталог",
@@ -381,12 +377,12 @@ class Lng(metaclass=LngMeta):
 		"Search in catalog",
 	)
 	search_in_mf_alias = (
-		"Поиск в \"{mf_alias}\"",
-		"Search in \"{mf_alias}\"",
+		'Поиск в "{mf_alias}"',
+		'Search in "{mf_alias}"',
 	)
 	indexing_files = (
-		"Индексация файлов {current} из {total}",
-		"Indexing files {current} of {total}",
+		'Индексация файлов {current} из {total}',
+		'Indexing files {current} of {total}',
 	)
 	changed = (
 		"Изменен",
@@ -847,8 +843,8 @@ class Lng(metaclass=LngMeta):
 		"Ignore list updated. Please wait while the images are indexed.",
 	)
 	mf_created = (
-		"Каталог \"{mf_alias}\" создан. Пожалуйста, подождите, пока изображения будут проиндексированы.",
-		"Catalog \"{mf_alias}\" created. Please wait while the images are indexed.",
+		'Каталог "{mf_alias}" создан. Пожалуйста, подождите, пока изображения будут проиндексированы.',
+		'Catalog "{mf_alias}" created. Please wait while the images are indexed.',
 	)
 	catalog_was_moved = (
 		"Каталог с изображениями был перемещен, переименован или диск с каталогом был отключен.",
@@ -919,8 +915,8 @@ class Lng(metaclass=LngMeta):
 		"Select an item from the list to remove",
 	)
 	catalog_removed = (
-		"Каталог \"{mf_alias}\" удалён.",
-		"Catalog \"{mf_alias}\" removed.",
+		'Каталог "{mf_alias}" удалён.',
+		'Catalog "{mf_alias}" removed.',
 	)
 	data_storage_title = (
 		"Данные и память",
