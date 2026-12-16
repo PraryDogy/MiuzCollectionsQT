@@ -1337,31 +1337,34 @@ class AutoUpdateMf(LightHoverGroupBox):
 		self.content_layout = QHBoxLayout(self)
 		
 		self.title_widget = TitleWidget(
-			title="Обновлять автоматически",
-			descr='Искать и индексировать новые изображения автоматически. Чтобы вручную искать обновления, перейдите в каталог и на пустом месте нажмите "Искать новые изображения"',
+			title=Lng.auto_updates_on if mf.auto_update else Lng.auto_updates_off,
+			descr=Lng.auto_updates_descr,
+			title_svg=Static.COLOR_ICONS / "updates_on.svg" if mf.auto_update else Static.COLOR_ICONS / "updates_off.svg",
 			sep=False,
 		)
 		self.content_layout.addWidget(self.title_widget)
 
 		self.checkbox = UCheckBox()
+		self.checkbox.setChecked(True if mf.auto_update else False)
 		self.content_layout.addWidget(self.checkbox)
 
-		if self.mf.auto_update:
-			self.checkbox.setChecked(True)
-
-		# "Обновлять автоматически"
-
-	def mouseReleaseEvent(self, event):
-
+	def cmd(self):
 		if self.mf.auto_update:
 			self.checkbox.setChecked(False)
 			self.mf.auto_update = False
+			self.title_widget.set_text(Lng.auto_updates_off)
+			self.title_widget.svg_widget.load(str(Static.COLOR_ICONS / "updates_off.svg"))
 		else:
 			self.checkbox.setChecked(True)
 			self.mf.auto_update = True
+			self.title_widget.set_text(Lng.auto_updates_on)
+			self.title_widget.svg_widget.load(str(Static.COLOR_ICONS / "updates_on.svg"))
 
 		Mf.write_json_data()
 
+	def mouseReleaseEvent(self, event):
+		if event.button() == Qt.MouseButton.LeftButton:
+			self.cmd()
 		return super().mouseReleaseEvent(event)
 
 

@@ -1058,3 +1058,21 @@ class Lng(metaclass=LngMeta):
 		"Выйти из приложения?",
 		"Exit the application?",
 	)
+	auto_updates_on = (
+		"Обновления вкл.",
+		"Updates on"
+	)
+	auto_updates_off = (
+		"Обновления выкл.",
+		"Updates off"
+	)
+	auto_updates_descr = (
+		'Новые изображения ищутся и индексируются автоматически. '
+		'Чтобы проверить наличие новых изображений вручную, откройте '
+		'каталог и нажмите "Искать новые изображения" на свободном '
+		'месте.',
+		'New images are searched for and indexed automatically. '
+		'To check for new images manually, open the folder and click '
+		'"Search for new images" in an empty area.'
+
+	)
