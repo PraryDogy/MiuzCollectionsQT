@@ -119,6 +119,8 @@ class CatalogWidget(TransparentWidget):
 		self.button.setIcon(QIcon(gray("folder.svg")))
 		self.h_lay.addWidget(self.button, alignment=Qt.AlignmentFlag.AlignLeft)
 
+		self.h_lay.addStretch()
+
 		self.button_menu = UMenu(parent=self)
 		self.button_menu.setMaximumWidth(290)
 		self.button.setMenu(self.button_menu)
