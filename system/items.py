@@ -102,6 +102,7 @@ class Strings:
 	mf_paths = "mf_paths"
 	mf_stop_list = "mf_stop_list"
 	mf_current_path = "mf_current_path"
+	mf_auto_update = "auto_update"
 
 
 class Mf:
@@ -112,16 +113,18 @@ class Mf:
 		Strings.mf_paths,
 		Strings.mf_stop_list,
 		Strings.mf_current_path,
+		Strings.mf_auto_update,
 	]
 
 	REQUIRED_KEYS = (Strings.mf_alias, Strings.mf_paths, Strings.mf_stop_list)
 
-	def __init__(self, mf_alias, mf_paths, mf_stop_list, mf_current_path=None):
+	def __init__(self, mf_alias, mf_paths, mf_stop_list, mf_current_path=None, auto_update=False):
 		super().__init__()
 		self.mf_alias: str = mf_alias
 		self.mf_paths: list[str] = mf_paths
 		self.mf_stop_list: list[str] = mf_stop_list
 		self.mf_current_path: str | None = mf_current_path
+		self.auto_update: bool = auto_update
 
 	@property
 	def mf_path(self):
@@ -225,6 +228,7 @@ class Mf:
 		paths = raw[Strings.mf_paths]
 		stops = raw[Strings.mf_stop_list]
 		current = raw.get(Strings.mf_current_path)
+		auto_update = raw.get(Strings.mf_auto_update, False)
 
 		if not isinstance(alias, str) or not alias.strip():
 			return None, "mf_alias должен быть непустой строкой"
@@ -242,11 +246,15 @@ class Mf:
 		if current is not None and not isinstance(current, str):
 			return None, "mf_current_path должен быть строкой или null"
 
+		if not isinstance(auto_update, bool):
+			return None, "mf_auto_update должен быть true или false"
+
 		cleaned = {
 			Strings.mf_alias: alias,
 			Strings.mf_paths: paths,
 			Strings.mf_stop_list: stops,
 			Strings.mf_current_path: current,
+			Strings.mf_auto_update: auto_update,
 		}
 		return cleaned, None
 

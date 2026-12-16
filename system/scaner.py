@@ -1083,6 +1083,9 @@ class BaseScaner:
                 if not mf.is_root_alive():
                     unavailable.append(mf.mf_alias)
                     continue
+                if not mf.auto_update:
+                    print("сканер авто обновления выключены", mf.mf_alias)
+                    continue
                 print("scaner started", mf.mf_alias, "force full:", force_full)
                 changed = _run_mf(mf, engine, queue, lambda scan: scan.run(force_full))
                 if changed:
