@@ -1795,8 +1795,11 @@ class GridStandart(Grid):
 		if reset:
 			self.clear_grid()
 			self._exhausted = False
-		if not items:
+
+		new_items = [i for i in items if i.rel_path not in self.url_to_wid]
+		if not items or not new_items or len(items) < Static.THUMBS_LOAD_LIMIT:
 			self._exhausted = True
+
 		self.create_thumbnails(items)
 
 	def show_empty_state(self):
@@ -1828,7 +1831,7 @@ class GridStandart(Grid):
 		# self.grid_wid.show()
 
 	def create_thumbnails(self, db_images: list[DataItem]):
-		self._hide_until_loaded()
+		# убрано: self._hide_until_loaded()  (при дозагрузке сетку не скрываем)
 		self.thumb_cls = SquareThumb if JsonData.square_thumbs else Thumb
 		self.thumb_cls.calculate_size()
 
@@ -1843,13 +1846,14 @@ class GridStandart(Grid):
 		finally:
 			self.grid_wid.setUpdatesEnabled(True)
 
-		self._loading_more = False
-
 		if not self.url_to_wid:
 			self.show_empty_state()
 		else:
 			self.hide_empty_state()
-			self._kick_settle()
+			# раскладываем сразу, чтобы ordered был актуален для _fill_if_needed
+			self._layout_count = -1
+			self.rearrange()
+		self._loading_more = False
 		self.finished_.emit()
 
 	def _on_content_changed(self):
