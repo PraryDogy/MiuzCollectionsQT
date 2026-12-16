@@ -1328,6 +1328,19 @@ class ExportMf(ArrowActionWidget):
 		subprocess.Popen(["open", "-R", str(zip_path)])
 
 
+class AutoUpdateMf(ArrowActionWidget):
+	def __init__(self, mf: Mf):
+		super().__init__(
+			"Обновлять автоматически",
+			'Искать и индексировать новые изображения автоматически. Чтобы вручную искать обновления, перейдите в каталог и на пустом месте нажмите "Искать новые изображения"',
+			None,
+		)
+
+
+
+
+
+
 class MfSettings(PageWrapper):
 	mf_removed = pyqtSignal()
 	repair_done = pyqtSignal(str)   # clean_type: "simple_repair" или "full_repair"
@@ -1358,6 +1371,9 @@ class MfSettings(PageWrapper):
 		self.path_widget = MfPathWidget(mf=self.mf)
 		self.path_widget.path_chosen.connect(self._auto_apply_path)
 		self.content_layout.addWidget(self.path_widget)
+
+		self.auto_update_widget = AutoUpdateMf(self.mf)
+		self.content_layout.addWidget(self.auto_update_widget)
 
 		self.mf_stop_list = MfStopListWidget(self.mf)
 		self.mf_stop_list.applied.connect(self.restart_scaner.emit)
