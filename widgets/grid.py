@@ -1,29 +1,30 @@
 import os
+from contextlib import contextmanager
 
 import numpy as np
 from PyQt6.QtCore import (QMimeData, QPoint, QRect, QRectF, QSize, Qt, QTimer,
-						  QUrl, pyqtSignal)
+                          QUrl, pyqtSignal)
 from PyQt6.QtGui import (QAction, QColor, QContextMenuEvent, QDrag, QFont,
-						 QFontMetrics, QIcon, QImage, QKeyEvent, QMouseEvent,
-						 QPainter, QPixmap, QResizeEvent)
+                         QFontMetrics, QIcon, QImage, QKeyEvent, QMouseEvent,
+                         QPainter, QPixmap, QResizeEvent)
 from PyQt6.QtSvgWidgets import QSvgWidget
 from PyQt6.QtWidgets import (QApplication, QGridLayout, QHBoxLayout, QLayout,
-							 QRubberBand, QVBoxLayout)
+                             QRubberBand, QVBoxLayout)
 
 from cfg import Dynamic, JsonData, Static
 from system.icon_cache import gray, register
 from system.items import DataItem, Mf, ReadableDateItem
 from system.lang import Lng
 from system.runnable import (AppsScanner, ThumbArrayTask, ThumbLoadTask,
-							 ThumbnailsLoader, ThumbSignals, UThreadPool)
+                             ThumbnailsLoader, ThumbSignals, UThreadPool)
 from system.utils import Utils
 
 from ._base_widgets import (FlowLayout, TagWidget, TransparentFrame,
-							TransparentLabel, TransparentWidget, UMenu,
-							UPushButton, UScrollVerticalArea, USep)
+                            TransparentLabel, TransparentWidget, UMenu,
+                            UPushButton, UScrollVerticalArea, USep)
 from .actions import (CollageAction, CopyFiles, CopyPath, GoToThumbnail,
-					  OpenInView, PasteFiles, RemoveFiles, RevealInFinder,
-					  Save, SetFav, UpdateThumbAction, WinInfoAction)
+                      OpenInView, PasteFiles, RemoveFiles, RevealInFinder,
+                      Save, SetFav, UpdateThumbAction, WinInfoAction)
 from .win_filters import DatesWidget
 
 
@@ -811,7 +812,7 @@ class Grid(UScrollVerticalArea):
 		qimage = QImage(str(Static.COLOR_ICONS / "copy_files.svg"))
 		qimage_scaled = Utils.scale_qimage_dpr(qimage, 80)
 		self.copy_files_icon = QPixmap.fromImage(qimage_scaled)
-
+		self._freeze_depth = 0
 		# --- Состояние и данные ---
 		self.wid_under_mouse: Thumb | None = None
 		self.origin_pos = QPoint()
@@ -1043,9 +1044,38 @@ class Grid(UScrollVerticalArea):
 			return 1
 		return max(1, total_w // thumb_w)
 
+	@contextmanager
+	def _frozen(self):
+		self._freeze_depth += 1
+		if self._freeze_depth == 1:
+			self.viewport().setUpdatesEnabled(False)
+		try:
+			yield
+		finally:
+			self._freeze_depth -= 1
+			if self._freeze_depth == 0:
+				self.viewport().setUpdatesEnabled(True)
+				self.viewport().update()
+				
+	def _grid_metrics(self) -> tuple[int, int, int]:
+		"""(spacing, cell_w, cell_h) для текущего режима миниатюр."""
+		sp = self.get_grid_spacing()
+		return sp, self.thumb_cls.frame_w, self.thumb_cls.frame_h
+
+	def _place_widget(self, idx: int, w: Thumb):
+		"""Ставит один виджет по индексу. Layout не участвует."""
+		sp, cw, ch = self._grid_metrics()
+		row, col = divmod(idx, self._cols)
+		w.idx, w.row, w.col = idx, row, col
+		self.cell_to_wid[row, col] = w
+		w.setGeometry(sp + col * (cw + sp), sp + row * (ch + sp), cw, ch)
+
+	def _update_grid_height(self):
+		sp, _, ch = self._grid_metrics()
+		rows = (len(self.ordered) + self._cols - 1) // self._cols if self.ordered else 0
+		self.grid_wid.setFixedHeight(rows * (ch + sp) + sp if rows else 0)
+
 	def rearrange(self):
-		spacing = self.get_grid_spacing()
-		self.grid_lay.setSpacing(spacing)
 		max_col = self.get_max_columns()
 		count = len(self.url_to_wid)
 
@@ -1053,20 +1083,30 @@ class Grid(UScrollVerticalArea):
 			self._refresh_visible()
 			return
 
-		self.grid_wid.setUpdatesEnabled(False)   # вместо hide/show
-		try:
-			self._cols = max_col
-			self.ordered = list(self.url_to_wid.values())
-			self.cell_to_wid.clear()
-			for x, thumb in enumerate(self.ordered):
-				row, col = divmod(x, max_col)
-				self.cell_to_wid[row, col] = thumb
-				thumb.idx, thumb.row, thumb.col = x, row, col
-				self.grid_lay.addWidget(thumb, row, col)
+		with self._frozen():
+			if max_col == self._layout_cols and 0 <= self._layout_count < count:
+				# дозагрузка: ставим только новые виджеты, старые не трогаем
+				all_w = list(self.url_to_wid.values())
+				for x in range(self._layout_count, count):
+					w = all_w[x]
+					if w.parent() is not self.grid_wid:
+						w.setParent(self.grid_wid)
+						w.show()
+					self._place_widget(x, w)
+				self.ordered = all_w
+			else:
+				# смена колонок, ресайз, полная перезагрузка: переставляем всё
+				self._cols = max_col
+				self.ordered = list(self.url_to_wid.values())
+				self.cell_to_wid.clear()
+				for x, w in enumerate(self.ordered):
+					if w.parent() is not self.grid_wid:
+						w.setParent(self.grid_wid)
+						w.show()
+					self._place_widget(x, w)
 			self._layout_cols = max_col
 			self._layout_count = count
-		finally:
-			self.grid_wid.setUpdatesEnabled(True)
+			self._update_grid_height()
 		self._refresh_visible()
 
 	def _kick_settle(self):
@@ -1173,7 +1213,6 @@ class Grid(UScrollVerticalArea):
 			del self.url_to_wid[w.data_item.rel_path]
 			self._new_paths.discard(w.data_item.rel_path)
 			self._pixmap_pool.forget(w)
-			self.grid_lay.removeWidget(w)
 			w.hide()
 			w.deleteLater()
 		return True
@@ -1265,7 +1304,6 @@ class Grid(UScrollVerticalArea):
 		self._new_paths.clear()
 		self._update_up_btn(0)
 		for w in self.url_to_wid.values():
-			self.grid_lay.removeWidget(w)
 			w.deleteLater()
 		self.url_to_wid.clear()
 		self.cell_to_wid.clear()
