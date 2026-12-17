@@ -159,6 +159,7 @@ class WinMain(UMainWindow):
 		self._pending_scroll = 0
 
 		self._unavailable_aliases: set[str] = set()
+		self.is_upload = False
 
 		self.bar_top = BarTop()
 		# отступ справа в заголовке окна
@@ -312,7 +313,6 @@ class WinMain(UMainWindow):
 			self._thumbs_flush_timer.start()
 
 	def _flush_new_thumbs(self):
-		"""Отправляет накопленные пути одним таском и одной вставкой в сетку."""
 		self._thumbs_flush_timer.stop()
 		paths, alias = self._pending_paths, self._pending_alias
 		self._pending_paths = set()
@@ -321,10 +321,13 @@ class WinMain(UMainWindow):
 		if not paths or not self._is_current_mf(alias):
 			return
 
+		immediate = self.is_upload
+		self.is_upload = False
+
 		task = NewThumbnailsLoader(Mf.current_mf, sorted(paths))
 		self._thumb_tasks.add(task)
 		task.sigs.finished.connect(
-			lambda items, alias=alias, t=task: self._on_new_thumbs(alias, items, t)
+			lambda items, alias=alias, t=task, im=immediate: self._on_new_thumbs(alias, items, t, im)
 		)
 		UThreadPool.start(task)
 
@@ -335,7 +338,7 @@ class WinMain(UMainWindow):
 		self._pending_paths.difference_update(data.rel_paths)
 		self.grid.remove_thumbs(data.rel_paths)
 
-	def _on_new_thumbs(self, mf_alias: str, items: list[DataItem], task):
+	def _on_new_thumbs(self, mf_alias: str, items: list[DataItem], task, immediate: bool):
 		self._thumb_tasks.discard(task)
 		if not items or not self._is_current_mf(mf_alias):
 			return
@@ -347,7 +350,7 @@ class WinMain(UMainWindow):
 			if is_in_view(current, frozenset({os.path.dirname(item.rel_path)}), show_sub)
 		]
 		if visible:
-			self.grid.add_thumbs(visible)
+			self.grid.add_thumbs(visible, immediate=immediate)
 
 	def _restore_view(self, urls: list[str], scroll: int):
 		"""Возвращает выделение. Если выделения нет, возвращает прокрутку."""
@@ -515,9 +518,16 @@ class WinMain(UMainWindow):
 
 	@with_conn
 	def paste_files(self, files_to_copy: list[str], dest: str):
+
+		def set_flag():
+			self.is_upload = True
+
 		self.win_copy_files = WinCopyFiles(dest, files_to_copy)
 		self.win_copy_files.copy_files_finished.connect(
 			lambda *_: self.start_scaner_task()
+		)
+		self.win_copy_files.copy_files_finished.connect(
+			set_flag
 		)
 		self.win_copy_files.copy_files_finished.connect(
 			lambda *_: self.win_copy_files.deleteLater()

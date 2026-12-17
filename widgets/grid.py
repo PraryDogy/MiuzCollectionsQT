@@ -1180,8 +1180,11 @@ class Grid(UScrollVerticalArea):
 			self.rearrange()
 		self._on_content_changed()
 
-	def add_thumbs(self, items: list[DataItem]) -> None:
+	def add_thumbs(self, items: list[DataItem], immediate: bool = False) -> None:
 		if not items:
+			return
+		if immediate:
+			self._insert_thumbs(items)
 			return
 		self._queue_new(items)
 
