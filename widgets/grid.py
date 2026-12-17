@@ -1183,7 +1183,7 @@ class Grid(UScrollVerticalArea):
 	def add_thumbs(self, items: list[DataItem], immediate: bool = False) -> None:
 		if not items:
 			return
-		if immediate:
+		if immediate or not self.url_to_wid:
 			self._insert_thumbs(items)
 			return
 		self._queue_new(items)
