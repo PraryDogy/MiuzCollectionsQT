@@ -1183,11 +1183,7 @@ class Grid(UScrollVerticalArea):
 	def add_thumbs(self, items: list[DataItem]) -> None:
 		if not items:
 			return
-		# пользователь ниже верха: сетку не трогаем, новые копим за кнопкой
-		if self.verticalScrollBar().value() > 0:
-			self._queue_new(items)
-			return
-		self._insert_thumbs(items)
+		self._queue_new(items)
 
 	def _queue_new(self, items: list[DataItem]) -> None:
 		for item in items:
