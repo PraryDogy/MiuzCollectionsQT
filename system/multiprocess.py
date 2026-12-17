@@ -71,7 +71,7 @@ class ImageArrayItemLoader:
 	def start(src: str, size: int | None, queue: Queue):
 		array_item = ImageArrayItem(src)
 		array_item.load()
-		if array_item.image_array is not None:          # имя поля может отличаться
+		if array_item.image_array is not None:
 			array_item.image_array = display_color.srgb_to_display(array_item.image_array)
 		if size:
 			array_item.resize(size)

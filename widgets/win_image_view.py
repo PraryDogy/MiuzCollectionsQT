@@ -18,7 +18,7 @@ from cfg import Static
 from system.items import DataItem, ImageArrayItem, Mf, RootProbe
 from system.lang import Lng
 from system.multiprocess import ImageArrayItemLoader, ProcessWorker
-from system.runnable import URunnable, UThreadPool
+from system.runnable import FullToQImageTask, ThumbShowTask, UThreadPool
 from system.utils import Utils
 
 from ._base_widgets import TransparentWidget, UMainWindow, UMenu
@@ -34,45 +34,6 @@ class ImgViewItem:
 	data_items: list[DataItem]
 	is_selection: bool
 	image_apps: dict[str, str]
-
-
-class ImageSignals(QObject):
-	# без родителя: задачи из пула могут сработать после удаления окна, соединение сниметься само
-	thumb_ready = pyqtSignal(int, str, object)   # req_id, rel_path, QImage
-	full_ready = pyqtSignal(int, str, object)    # req_id, rel_path, QImage
-
-
-class ThumbShowTask(URunnable):
-	"""Миниатюра лежит в локальном HASHDIR, сетевой диск не трогаем: читаем в пуле потоков."""
-
-	def __init__(self, req_id: int, rel_path: str, abs_thumb: str, signals: ImageSignals):
-		super().__init__()
-		self.req_id = req_id
-		self.rel_path = rel_path
-		self.abs_thumb = abs_thumb
-		self.sigs = signals
-
-	def task(self):
-		nd_array = Utils.load_thumbnail(self.abs_thumb)
-		if nd_array is None:
-			return
-		qimg = Utils.qimage_from_array(nd_array)
-		self.sigs.thumb_ready.emit(self.req_id, self.rel_path, qimg)
-
-
-class FullToQImageTask(URunnable):
-	"""Полный массив, пришедший из процесса, превращаем в QImage в пуле потоков."""
-
-	def __init__(self, req_id: int, rel_path: str, array: np.ndarray, signals: ImageSignals):
-		super().__init__()
-		self.req_id = req_id
-		self.rel_path = rel_path
-		self.array = array
-		self.sigs = signals
-
-	def task(self):
-		qimg = Utils.qimage_from_array(self.array)
-		self.sigs.full_ready.emit(self.req_id, self.rel_path, qimg)
 
 
 class WinImgViewGraphics(QGraphicsView):
@@ -296,10 +257,6 @@ class WinImageView(UMainWindow):
 		self._full_req: int | None = None
 		self.read_img_task: ProcessWorker | None = None
 
-		self._signals = ImageSignals()
-		self._signals.thumb_ready.connect(self._on_thumb_ready)
-		self._signals.full_ready.connect(self._on_full_ready)
-
 		self.read_img_timer = QTimer(self)
 		self.read_img_timer.setSingleShot(True)
 		self.read_img_timer.timeout.connect(self._poll_full)
@@ -374,7 +331,9 @@ class WinImageView(UMainWindow):
 			return
 
 		abs_thumb = str(Mf.get_abs_thumb_path(self.current_data_item.rel_thumb_path))
-		UThreadPool.start(ThumbShowTask(req, rel, abs_thumb, self._signals))
+		task = ThumbShowTask(req, rel, abs_thumb)
+		task.sigs.ready.connect(self._on_thumb_ready)
+		UThreadPool.start(task)
 
 		if not RootProbe.is_available(Mf.current_mf.mf_path):
 			return  # миниатюра остаётся, полный файл не грузим
@@ -446,7 +405,9 @@ class WinImageView(UMainWindow):
 			shm.close()
 			shm.unlink()
 
-		UThreadPool.start(FullToQImageTask(req, rel, arr, self._signals))
+		task = FullToQImageTask(req, rel, arr)
+		task.sigs.ready.connect(self._on_full_ready)
+		UThreadPool.start(task)
 
 	def _on_full_ready(self, req: int, rel: str, qimg: QImage):
 		if req != self._req_id:

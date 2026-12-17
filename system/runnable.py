@@ -1629,3 +1629,46 @@ class CatalogExporter(URunnable):
 				continue
 			rel_clean = rel.strip(os.sep)
 			self.thumbnails.append((Static.APP_DATA_DIR / rel_clean, rel_clean))
+
+
+class ThumbShowSignals(QObject):
+	ready = pyqtSignal(int, str, object)   # req_id, rel_path, QImage
+
+
+class ThumbShowTask(URunnable):
+	"""Миниатюра из локального HASHDIR: читаем в пуле потоков, результат через свои сигналы."""
+
+	def __init__(self, req_id: int, rel_path: str, abs_thumb: str):
+		super().__init__()
+		self.req_id = req_id
+		self.rel_path = rel_path
+		self.abs_thumb = abs_thumb
+		self.sigs = ThumbShowSignals()
+
+	def task(self):
+		nd_array = Utils.load_thumbnail(self.abs_thumb)
+		if nd_array is None:
+			return
+		nd_array = display_color.srgb_to_display(nd_array)
+		qimg = Utils.qimage_from_array(nd_array)
+		self.sigs.ready.emit(self.req_id, self.rel_path, qimg)
+
+
+class FullSignals(QObject):
+	ready = pyqtSignal(int, str, object)   # req_id, rel_path, QImage
+
+
+class FullToQImageTask(URunnable):
+	"""Полный массив из процесса превращаем в QImage в пуле потоков.
+	Конвертация в профиль экрана уже выполнена в ImageArrayItemLoader, здесь её нет."""
+
+	def __init__(self, req_id: int, rel_path: str, array: np.ndarray):
+		super().__init__()
+		self.req_id = req_id
+		self.rel_path = rel_path
+		self.array = array
+		self.sigs = FullSignals()
+
+	def task(self):
+		qimg = Utils.qimage_from_array(self.array)
+		self.sigs.ready.emit(self.req_id, self.rel_path, qimg)

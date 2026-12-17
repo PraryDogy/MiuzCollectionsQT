@@ -80,7 +80,7 @@ class DisplayColor:
 
 		self._icc = icc
 		self._dst = ImageCms.ImageCmsProfile(io.BytesIO(icc)) if icc else None
-		print(f"display profile source: {self.source}", flush=True)
+		# print(f"display profile source: {self.source}", flush=True)
 
 	@property
 	def icc(self) -> bytes | None:
