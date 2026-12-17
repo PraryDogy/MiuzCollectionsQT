@@ -1,11 +1,10 @@
-import time
 
-from PyQt6.QtCore import QDate, QEvent, QSize, Qt, pyqtSignal
+from PyQt6.QtCore import QDate, QSize, Qt, pyqtSignal
 from PyQt6.QtGui import QAction, QIcon
 from PyQt6.QtSvgWidgets import QSvgWidget
 from PyQt6.QtWidgets import QHBoxLayout, QSizePolicy, QVBoxLayout
 
-from cfg import Dynamic, JsonData, Static
+from cfg import Dynamic, Static
 from system.icon_cache import gray
 from system.items import Filters, ReadableDateItem
 from system.lang import Lng
@@ -13,7 +12,7 @@ from system.lang import Lng
 from ._base_widgets import (ActiveButton, DarkGroupBox, FlowLayout, RedButton,
                             TagWidget, TitleWidget, TransparentLabel,
                             TransparentWidget, ULineEdit, UMenu, UPopup,
-                            UPushButton, WrapLabel)
+                            UPushButton)
 from .win_calendar import WinCalendar
 
 

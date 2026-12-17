@@ -28,8 +28,7 @@ from ._base_widgets import (ActiveButton, AllertWin, ArrowActionWidget,
                             AutoUpdateMf, ConfirmWin, DarkGroupBox,
                             LightGroupBox, LightHoverGroupBox, MfPathWidget,
                             PleaseWaitWin, TitleWidget, TransparentFrame,
-                            TransparentLabel, TransparentWidget, UCheckBox,
-                            UListWidget, UListWidgetItem, UMainWindow, UMenu,
+                            TransparentLabel, TransparentWidget, UListWidget, UListWidgetItem, UMainWindow, UMenu,
                             UPushButton, UScrollVerticalArea, USep, USpinBox)
 from .win_mf_edit import EditMfAliasWin, NewMfWin
 

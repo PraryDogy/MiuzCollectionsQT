@@ -106,3 +106,8 @@ class ThemeChanger:
         for w in app.allWidgets():
             if isinstance(w, QTreeWidget):
                 w.viewport().update()
+
+    @classmethod
+    def current_theme(cls) -> str:
+        """'light' или 'dark' для текущей темы."""
+        return "light" if cls.tree_theme is LightTreeTheme else "dark"

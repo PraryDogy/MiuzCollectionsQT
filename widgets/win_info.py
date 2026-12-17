@@ -8,7 +8,7 @@ from PyQt6.QtGui import QAction, QIcon, QKeyEvent, QPixmap
 from PyQt6.QtWidgets import (QApplication, QGridLayout, QHBoxLayout,
                              QSpacerItem, QVBoxLayout)
 
-from cfg import JsonData, Static
+from cfg import Static
 from system.icon_cache import gray
 from system.items import DataItem, Mf, ReadableDateItem
 from system.lang import Lng

@@ -6,7 +6,7 @@ from typing import Literal
 from PyQt6.QtCore import (QEvent, QPoint, QRect, QRectF, QSize, Qt, QTimer,
                           pyqtSignal)
 from PyQt6.QtGui import (QAction, QCloseEvent, QColor, QContextMenuEvent,
-                         QFontMetrics, QGuiApplication, QIcon, QPainter,
+                         QFontMetrics, QIcon, QPainter,
                          QPainterPath, QPalette)
 from PyQt6.QtSvgWidgets import QSvgWidget
 from PyQt6.QtWidgets import (QCheckBox, QFileDialog, QFrame, QGroupBox,
@@ -1123,6 +1123,7 @@ class PleaseWaitWin(UMainWindow):
 
 from system.icon_cache import gray, register
 
+
 class UPopup(TransparentWidget):
 	closed = pyqtSignal()
 	ARROW_H = 11
@@ -1146,7 +1147,7 @@ class UPopup(TransparentWidget):
 		self.central_layout.setSpacing(10)
 
 		# хвостик: отдельный QSvgWidget поверх верхней кромки, позиция задаётся в show_below
-		self.arrow = QSvgWidget(str(gray("callout_up.svg")), self)
+		self.arrow = QSvgWidget(self._callout_path(), self)
 		self.arrow.setFixedSize(self.ARROW_W, self.ARROW_H)
 		self.arrow.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
 		register(self.arrow, "callout_up.svg")
@@ -1165,6 +1166,13 @@ class UPopup(TransparentWidget):
 		self.arrow.move(tip_x - self.ARROW_W // 2, 0)
 
 		self.show()
+
+	def _callout_path(self) -> str:
+		name = f"callout_up_{ThemeChanger.current_theme()}.svg"
+		return str(Static.COLOR_ICONS / name)
+
+	def _load_arrow(self):
+		self.arrow.load(self._callout_path())
 
 	def keyPressEvent(self, ev):
 		if ev.key() == Qt.Key.Key_Escape:

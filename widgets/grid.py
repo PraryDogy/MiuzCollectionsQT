@@ -1,21 +1,20 @@
 import os
 from contextlib import contextmanager
 
-import numpy as np
 from PyQt6.QtCore import (QMimeData, QPoint, QRect, QRectF, QSize, Qt, QTimer,
                           QUrl, pyqtSignal)
 from PyQt6.QtGui import (QAction, QColor, QContextMenuEvent, QDrag, QFont,
                          QFontMetrics, QIcon, QImage, QKeyEvent, QMouseEvent,
                          QPainter, QPixmap, QResizeEvent)
 from PyQt6.QtSvgWidgets import QSvgWidget
-from PyQt6.QtWidgets import (QApplication, QGridLayout, QHBoxLayout, QLayout,
+from PyQt6.QtWidgets import (QApplication, QHBoxLayout, QLayout,
                              QRubberBand, QVBoxLayout)
 
 from cfg import Dynamic, JsonData, Static
 from system.icon_cache import gray, register
 from system.items import DataItem, Mf, ReadableDateItem
 from system.lang import Lng
-from system.runnable import (AppsScanner, ThumbArrayTask, ThumbLoadTask,
+from system.runnable import (AppsScanner, ThumbLoadTask,
                              ThumbnailsLoader, ThumbSignals, UThreadPool)
 from system.utils import Utils
 
@@ -25,7 +24,6 @@ from ._base_widgets import (FlowLayout, TagWidget, TransparentFrame,
 from .actions import (CollageAction, CopyFiles, CopyPath, GoToThumbnail,
                       OpenInView, PasteFiles, RemoveFiles, RevealInFinder,
                       Save, SetFav, UpdateThumbAction, WinInfoAction)
-from .win_filters import DatesWidget
 
 
 class ThumbImgWidget(TransparentLabel):

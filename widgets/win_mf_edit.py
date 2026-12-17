@@ -6,7 +6,7 @@ from pathlib import Path
 from PyQt6.QtCore import QSize, Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import QAction, QIcon
 from PyQt6.QtSvgWidgets import QSvgWidget
-from PyQt6.QtWidgets import (QApplication, QFileDialog, QHBoxLayout,
+from PyQt6.QtWidgets import (QFileDialog, QHBoxLayout,
 							 QSizePolicy, QVBoxLayout)
 from system.database import Dbase
 from cfg import JsonData, Static

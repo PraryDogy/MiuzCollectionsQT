@@ -1,6 +1,6 @@
-from PyQt6.QtCore import QDate, QPoint, Qt, pyqtSignal
-from PyQt6.QtGui import QAction, QGuiApplication, QMouseEvent
-from PyQt6.QtWidgets import QFrame, QHBoxLayout, QVBoxLayout, QSizePolicy
+from PyQt6.QtCore import QDate, Qt, pyqtSignal
+from PyQt6.QtGui import QAction, QMouseEvent
+from PyQt6.QtWidgets import QHBoxLayout, QVBoxLayout, QSizePolicy
 
 from cfg import Static
 from system.icon_cache import gray
@@ -9,7 +9,7 @@ from system.lang import Lng
 
 from ._base_widgets import (UPopup, DarkGroupBox, SvgBg, TitleWidget,
 							TransparentLabel, TransparentWidget, UMenu,
-							UPushButton, USep, UFrame)
+							UPushButton, USep)
 
 
 class CalendarSvgNavi(TransparentWidget):
