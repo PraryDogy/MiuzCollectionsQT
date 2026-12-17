@@ -157,7 +157,11 @@ class CalendarTag(UPushButton):
 		self._open_popup()
 
 	def _is_popup_open(self) -> bool:
-		return self._popup is not None and self._popup.isVisible()
+		try:
+			return self._popup is not None and self._popup.isVisible()
+		except RuntimeError:
+			pass
+			# иногда возникает
 
 	def _open_popup(self):
 		self._popup = self._popup_factory()
