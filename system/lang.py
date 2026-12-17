@@ -1080,3 +1080,7 @@ class Lng(metaclass=LngMeta):
 		"Сканировать текущий каталог",
 		"Scan current catalog",
 	)
+	new_images_count = (
+		"Новые изображения ({count})",
+		"New images ({count})",
+	)

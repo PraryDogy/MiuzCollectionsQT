@@ -8,7 +8,7 @@ from PyQt6.QtGui import (QAction, QColor, QContextMenuEvent, QDrag, QFont,
                          QPainter, QPixmap, QResizeEvent)
 from PyQt6.QtSvgWidgets import QSvgWidget
 from PyQt6.QtWidgets import (QApplication, QHBoxLayout, QLayout,
-                             QRubberBand, QVBoxLayout)
+                             QRubberBand, QVBoxLayout, QSizePolicy)
 
 from cfg import Dynamic, JsonData, Static
 from system.icon_cache import gray, register
@@ -20,7 +20,7 @@ from system.utils import Utils
 
 from ._base_widgets import (FlowLayout, TagWidget, TransparentFrame,
                             TransparentLabel, TransparentWidget, UMenu,
-                            UPushButton, UScrollVerticalArea, USep)
+                            UPushButton, UScrollVerticalArea, USep, DarkGroupBox, LightGroupBox, UFrame)
 from .actions import (CollageAction, CopyFiles, CopyPath, GoToThumbnail,
                       OpenInView, PasteFiles, RemoveFiles, RevealInFinder,
                       Save, SetFav, UpdateThumbAction, WinInfoAction)
@@ -722,6 +722,9 @@ class TagsWidget(ControlsWrapper):
 			self.content_layout.addWidget(self.tag_reset)
 			register(self.tag_reset.left_svg_widget, "restore.svg")
 
+			m = self.content_layout.contentsMargins()
+			self.content_layout.setContentsMargins(m.left(), m.top(), m.right(), 10)
+
 	def update_langs(self):
 		for i in self.findChildren(TagWidget):
 			i.update_langs()
@@ -774,6 +777,31 @@ class PixmapPool:
 
 	def clear(self):
 		self._shown.clear()
+
+
+class NewBanner(TransparentLabel):
+	clicked = pyqtSignal()
+
+	def __init__(self):
+		super().__init__("")
+		self.setCursor(Qt.CursorShape.PointingHandCursor)
+		self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
+		self.setContentsMargins(0, 5, 0, 5)
+		self.set_style("regular", "regular", "bold")
+		self.hide()
+		# QTimer.singleShot(100, lambda: self.set_count(3))
+
+	def set_count(self, count: int):
+		if count <= 0:
+			self.hide()
+			return
+		self.setText(Lng.new_images_count.format(count=count))
+		self.show()
+
+	def mouseReleaseEvent(self, event):
+		if event.button() == Qt.MouseButton.LeftButton:
+			self.clicked.emit()
+		super().mouseReleaseEvent(event)
 
 
 class Grid(UScrollVerticalArea):
@@ -873,6 +901,7 @@ class Grid(UScrollVerticalArea):
 		self.scroll_layout.addWidget(self.grid_controls_widget)
 		self.scroll_layout.addSpacing(10)
 
+
 		self.tags_block = TransparentFrame()
 		tags_lay = QVBoxLayout(self.tags_block)
 		tags_lay.setContentsMargins(0, 0, 0, 0)
@@ -892,6 +921,10 @@ class Grid(UScrollVerticalArea):
 
 		self.scroll_layout.addWidget(self.tags_block)
 		self._update_tags_visibility()
+
+		self.new_banner = NewBanner()
+		self.new_banner.clicked.connect(self._show_pending)
+		self.scroll_layout.addWidget(self.new_banner, alignment=Qt.AlignmentFlag.AlignCenter)
 
 		# виджеты миниатюр лежат прямо в grid_wid, раскладка ручная (без QGridLayout)
 		self.grid_wid = TransparentFrame()
@@ -924,8 +957,11 @@ class Grid(UScrollVerticalArea):
 		if value is None:
 			value = self.verticalScrollBar().value()
 		pending = len(self._pending_new)
+		at_top = value == 0
+
+		self.new_banner.set_count(pending)
 		self.up_btn.set_pending(pending)
-		self.up_btn.setVisible(value > 0 or pending > 0)
+		self.up_btn.setVisible(not at_top and pending > 0)
 
 	# --- Приложения и теги ---
 
@@ -1258,7 +1294,7 @@ class Grid(UScrollVerticalArea):
 	# --- Дозагрузка ---
 
 	def checkScrollValue(self, value: int):
-		self.up_btn.setVisible(value > 0)
+		self._update_up_btn(value)
 		self._refresh_visible()
 		self._kick_settle()
 		self._fill_if_needed()
