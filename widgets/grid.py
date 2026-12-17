@@ -18,9 +18,9 @@ from system.runnable import (AppsScanner, ThumbArrayTask, ThumbLoadTask,
                              ThumbnailsLoader, ThumbSignals, UThreadPool)
 from system.utils import Utils
 
-from ._base_widgets import (DarkGroupBox, FlowLayout, LightGroupBox, TagWidget,
+from ._base_widgets import (FlowLayout, TagWidget,
                             TransparentFrame, TransparentLabel,
-                            TransparentWidget, UFrame, UMenu, UPushButton,
+                            TransparentWidget, UMenu, UPushButton,
                             UScrollVerticalArea, USep)
 from .actions import (CollageAction, CopyFiles, CopyPath, GoToThumbnail,
                       OpenInView, PasteFiles, RemoveFiles, RevealInFinder,

@@ -9,7 +9,6 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from pathlib import Path
 from typing import Literal
-from system.display_profile import display_color
 
 import cv2
 import numpy as np

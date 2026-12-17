@@ -3,7 +3,7 @@ from dataclasses import dataclass
 from multiprocessing import shared_memory
 
 import numpy as np
-from PyQt6.QtCore import (QEvent, QObject, QPointF, QSize, Qt, QTimer,
+from PyQt6.QtCore import (QEvent, QPointF, QSize, Qt, QTimer,
                           pyqtSignal)
 from PyQt6.QtGui import (QAction, QContextMenuEvent, QCursor, QImage,
                          QKeyEvent, QMouseEvent, QPixmap, QResizeEvent,
@@ -19,7 +19,6 @@ from system.items import DataItem, ImageArrayItem, Mf, RootProbe
 from system.lang import Lng
 from system.multiprocess import ImageArrayItemLoader, ProcessWorker
 from system.runnable import FullToQImageTask, ThumbShowTask, UThreadPool
-from system.utils import Utils
 
 from ._base_widgets import TransparentWidget, UMainWindow, UMenu
 from .actions import CopyPath, RevealInFinder, Save, SetFav, WinInfoAction

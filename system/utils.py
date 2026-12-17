@@ -9,7 +9,7 @@ import cv2
 import numpy as np
 from PIL import Image
 from PyQt6.QtCore import QByteArray, Qt
-from PyQt6.QtGui import QColorSpace, QImage
+from PyQt6.QtGui import QImage
 from PyQt6.QtWidgets import QApplication
 
 from cfg import Static
