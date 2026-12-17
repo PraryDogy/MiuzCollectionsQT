@@ -1498,13 +1498,15 @@ class Grid(UScrollVerticalArea):
 			update_grid.triggered.connect(lambda: self.load_st_grid.emit())
 			self.menu_.addAction(update_grid)
 
-			scan_all = QAction(Lng.scan_all_catalogs, self.menu_)
-			scan_all.triggered.connect(lambda: self.scan_all_forced.emit())
-			self.menu_.addAction(scan_all)
-
 			scan_current = QAction(Lng.scan_current_catalog, self.menu_)
 			scan_current.triggered.connect(lambda: self.scan_current_forced.emit())
 			self.menu_.addAction(scan_current)
+
+			self.menu_.addSeparator()
+
+			scan_all = QAction(Lng.scan_all_catalogs, self.menu_)
+			scan_all.triggered.connect(lambda: self.scan_all_forced.emit())
+			self.menu_.addAction(scan_all)
 
 		def menu_widget(clicked: Thumb):
 			if not self._sel:

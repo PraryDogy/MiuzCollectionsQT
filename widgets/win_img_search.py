@@ -463,7 +463,7 @@ class WinImgSearch(UMainWindow):
 		self.set_close_button_text()
 		self.start_read_img_task(path)
 
-	def reset_img_search(self):
+	def reset_img_search(self, load_st_grid: bool = True):
 		self.stop_timers_and_tasks()
 		self.cleanup_shm()
 		self.img_array = None
@@ -471,8 +471,10 @@ class WinImgSearch(UMainWindow):
 		self.image_stack.setCurrentIndex(0)
 		self.drop_widget.show_default()
 		Dynamic.img_search_thumb_paths.clear()
-		self.reload_thumbnails.emit()
 		self.set_close_button_text()
+
+		if load_st_grid:
+			self.reload_thumbnails.emit()
 
 	def start_img_search(self):
 		if self.img_array is None:
