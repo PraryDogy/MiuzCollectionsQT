@@ -1055,12 +1055,12 @@ class Lng(metaclass=LngMeta):
 		"Exit the application?",
 	)
 	auto_updates_on = (
-		"Обновления вкл.",
-		"Updates on"
+		"Автообновление включено",
+		"Auto-update enabled"
 	)
 	auto_updates_off = (
-		"Обновления выкл.",
-		"Updates off"
+		"Автообновление выключено",
+		"Auto-update disabled"
 	)
 	auto_updates_descr = (
 		'Новые изображения ищутся и индексируются автоматически. '
