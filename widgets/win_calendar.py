@@ -9,7 +9,7 @@ from system.lang import Lng
 
 from ._base_widgets import (UPopup, DarkGroupBox, SvgBg, TitleWidget,
 							TransparentLabel, TransparentWidget, UMenu,
-							UPushButton, USep)
+							UPushButton, USep, UFrame)
 
 
 class CalendarSvgNavi(TransparentWidget):
@@ -91,15 +91,18 @@ class WinCalendar(UPopup):
 			self.selected_date = QDate()
 			self.view_date = QDate(self.date_now)
 
-		# внешние отступы задаёт UPopup, поэтому здесь они не нужны
-		self.central_layout.setContentsMargins(0, 0, 0, 0)
+		# self.central_layout.setContentsMargins(5, 10, 5, 5)
 		self.central_layout.setSpacing(0)
+
+		# шапка живёт в central_layout, вне рамки
+		self.header = TransparentWidget()
+		self.central_layout.addWidget(self.header)
 
 		self.wrapper = DarkGroupBox()
 		self.central_layout.addWidget(self.wrapper)
 
 		self.wrapper_layout = QVBoxLayout(self.wrapper)
-		self.wrapper_layout.setContentsMargins(5, 10, 5, 5)
+		self.wrapper_layout.setContentsMargins(2, 0, 0, 0)
 		self.wrapper_layout.setSpacing(0)
 
 		self.calendar_widget: TransparentWidget | None = None
@@ -109,8 +112,7 @@ class WinCalendar(UPopup):
 	# --- построение ---
 
 	def _build_ui(self):
-		header = TransparentWidget()
-		header_layout = QHBoxLayout(header)
+		header_layout = QHBoxLayout(self.header)
 		header_layout.setContentsMargins(5, 0, 5, 10)
 		header_layout.setSpacing(5)
 
@@ -128,9 +130,6 @@ class WinCalendar(UPopup):
 		reset_btn = UPushButton(Lng.reset)
 		reset_btn.clicked.connect(self.reset_date)
 		header_layout.addWidget(reset_btn)
-
-		self.wrapper_layout.addWidget(header)
-		self.wrapper_layout.addWidget(USep())
 
 		nav_widget = TransparentWidget()
 		self.wrapper_layout.addWidget(nav_widget)

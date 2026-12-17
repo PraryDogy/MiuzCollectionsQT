@@ -1121,9 +1121,12 @@ class PleaseWaitWin(UMainWindow):
 
 
 
+from system.icon_cache import gray, register
+
 class UPopup(TransparentWidget):
 	closed = pyqtSignal()
-	"""Всплывающий блок без рамки. Закрывается кликом вне себя и по Escape."""
+	ARROW_H = 11
+	ARROW_W = 18
 
 	def __init__(self):
 		super().__init__()
@@ -1131,23 +1134,36 @@ class UPopup(TransparentWidget):
 		self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
 		self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
 
-		# внешний лейаут только держит UFrame, отступов у него нет
 		outer = QVBoxLayout(self)
-		outer.setContentsMargins(0, 0, 0, 0)
+		outer.setContentsMargins(0, self.ARROW_H - 1, 0, 0)   # -1: основание хвостика заходит на рамку
 		outer.setSpacing(0)
 
 		self.popup_frame = UFrame()
 		outer.addWidget(self.popup_frame)
 
-		# central_layout принадлежит UFrame: контент живёт внутри фона и скруглений
 		self.central_layout = QVBoxLayout(self.popup_frame)
 		self.central_layout.setContentsMargins(10, 10, 10, 10)
 		self.central_layout.setSpacing(10)
 
+		# хвостик: отдельный QSvgWidget поверх верхней кромки, позиция задаётся в show_below
+		self.arrow = QSvgWidget(str(gray("callout_up.svg")), self)
+		self.arrow.setFixedSize(self.ARROW_W, self.ARROW_H)
+		self.arrow.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
+		register(self.arrow, "callout_up.svg")
+		self.arrow.raise_()
+
 	def show_below(self, anchor: QWidget, align: str = "left"):
-		origin = anchor.mapToGlobal(QPoint(0, anchor.height() + 4))
+		origin = anchor.mapToGlobal(QPoint(0, anchor.height() + 2))
 		x = origin.x() if align == "left" else origin.x() + anchor.width() - self.width()
 		self.move(x, origin.y())
+		self.adjustSize()
+
+		# острие хвостика по центру кнопки, но не дальше краёв попапа
+		btn_center_x = anchor.mapToGlobal(QPoint(anchor.width() // 2, 0)).x()
+		half = self.ARROW_W // 2 + 8   # 8 = радиус скругления UFrame
+		tip_x = max(half, min(self.width() - half, btn_center_x - x))
+		self.arrow.move(tip_x - self.ARROW_W // 2, 0)
+
 		self.show()
 
 	def keyPressEvent(self, ev):
