@@ -21,6 +21,7 @@ class WinCollage(UMainWindow):
 		self.setWindowTitle(Lng.show_together)
 		self.show_titlebar_sep()
 
+
 		# миниатюры читаем с диска один раз при открытии окна
 		self.pixmaps: list[QPixmap] = []
 		for item in data_items:
@@ -28,7 +29,7 @@ class WinCollage(UMainWindow):
 			nd_array = Utils.load_thumbnail(abs_path)
 			if nd_array is None:
 				continue
-			qimg = Utils.qimage_from_array(nd_array)
+			qimg = Utils.display_qimage(nd_array)
 			self.pixmaps.append(QPixmap.fromImage(qimg))
 
 		self.image_labels: list[TransparentLabel] = []

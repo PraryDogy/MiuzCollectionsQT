@@ -671,21 +671,6 @@ class OrphanCleaner(URunnable):
 		return removed
 
 
-class ImgArrayQImage(URunnable):
-
-	class Sigs(QObject):
-		finished_ = pyqtSignal(QImage)
-
-	def __init__(self, img_array: np.ndarray):
-		super().__init__()
-		self.sigs = ImgArrayQImage.Sigs()
-		self.img_array = img_array
-
-	def task(self):
-		qimage = Utils.qimage_from_array(self.img_array)
-		self.sigs.finished_.emit(qimage)
-
-
 class BlurImgBgTask(URunnable):
 
 	class Sigs(QObject):
@@ -931,8 +916,7 @@ class ThumbLoadTask(URunnable):
 			nd_array = Utils.load_thumbnail(abs_thumb)
 			if nd_array is None:
 				continue
-			nd_array = display_color.srgb_to_display(nd_array)
-			base = Utils.qimage_from_array(nd_array)
+			base = Utils.display_qimage(nd_array)
 			qimg = Utils.scale_qimage_dpr(base, Static.THUMB_WIDTHS[idx])
 			self.sigs.done.emit(rel_path, req_id, idx, qimg)
 
@@ -950,9 +934,7 @@ class ThumbArrayTask(URunnable):
 		self.sigs = signals
 
 	def task(self):
-		arr = np.ascontiguousarray(self.array)
-		h, w = arr.shape[:2]
-		base = QImage(arr.data, w, h, 3 * w, QImage.Format.Format_RGB888).copy()
+		base = Utils.display_qimage(self.array)
 		qimg = Utils.scale_qimage_dpr(base, Static.THUMB_WIDTHS[self.idx])
 		self.sigs.done.emit(self.rel_path, self.req_id, self.idx, qimg)
 
@@ -1649,8 +1631,7 @@ class ThumbShowTask(URunnable):
 		nd_array = Utils.load_thumbnail(self.abs_thumb)
 		if nd_array is None:
 			return
-		nd_array = display_color.srgb_to_display(nd_array)
-		qimg = Utils.qimage_from_array(nd_array)
+		qimg = Utils.display_qimage(nd_array)
 		self.sigs.ready.emit(self.req_id, self.rel_path, qimg)
 
 

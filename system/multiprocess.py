@@ -11,9 +11,9 @@ from time import sleep
 from typing import Literal
 
 from cfg import Static
-from system.display_profile import display_color
 
 from .items import ImageArrayItem, Mf
+from system.display_profile import get_display_color
 
 
 class BaseProcessWorker:
@@ -72,7 +72,7 @@ class ImageArrayItemLoader:
 		array_item = ImageArrayItem(src)
 		array_item.load()
 		if array_item.image_array is not None:
-			array_item.image_array = display_color.srgb_to_display(array_item.image_array)
+			array_item.image_array = get_display_color().srgb_to_display(array_item.image_array)
 		if size:
 			array_item.resize(size)
 		array_item.load_shared_memory()

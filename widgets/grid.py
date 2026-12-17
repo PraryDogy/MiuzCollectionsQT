@@ -7,20 +7,21 @@ from PyQt6.QtGui import (QAction, QColor, QContextMenuEvent, QDrag, QFont,
                          QFontMetrics, QIcon, QImage, QKeyEvent, QMouseEvent,
                          QPainter, QPixmap, QResizeEvent)
 from PyQt6.QtSvgWidgets import QSvgWidget
-from PyQt6.QtWidgets import (QApplication, QHBoxLayout, QLayout,
-                             QRubberBand, QVBoxLayout, QSizePolicy)
+from PyQt6.QtWidgets import (QApplication, QHBoxLayout, QLayout, QRubberBand,
+                             QSizePolicy, QVBoxLayout)
 
 from cfg import Dynamic, JsonData, Static
 from system.icon_cache import gray, register
 from system.items import DataItem, Mf, ReadableDateItem
 from system.lang import Lng
-from system.runnable import (AppsScanner, ThumbLoadTask,
+from system.runnable import (AppsScanner, ThumbArrayTask, ThumbLoadTask,
                              ThumbnailsLoader, ThumbSignals, UThreadPool)
 from system.utils import Utils
 
-from ._base_widgets import (FlowLayout, TagWidget, TransparentFrame,
-                            TransparentLabel, TransparentWidget, UMenu,
-                            UPushButton, UScrollVerticalArea, USep, DarkGroupBox, LightGroupBox, UFrame)
+from ._base_widgets import (DarkGroupBox, FlowLayout, LightGroupBox, TagWidget,
+                            TransparentFrame, TransparentLabel,
+                            TransparentWidget, UFrame, UMenu, UPushButton,
+                            UScrollVerticalArea, USep)
 from .actions import (CollageAction, CopyFiles, CopyPath, GoToThumbnail,
                       OpenInView, PasteFiles, RemoveFiles, RevealInFinder,
                       Save, SetFav, UpdateThumbAction, WinInfoAction)
@@ -1154,6 +1155,17 @@ class Grid(UScrollVerticalArea):
 		return result
 
 	# --- Загрузка миниатюр ---
+
+	def apply_thumb_array(self, rel_path: str, array):
+		wid = self.url_to_wid.get(rel_path)
+		if wid is None:
+			return
+		if array is None:
+			wid.img_wid.restore_image()
+			return
+		idx = Dynamic.current_pixmap_size_index
+		req_id = wid.mark_requested(idx)
+		UThreadPool.start(ThumbArrayTask(rel_path, req_id, array, idx, self._thumb_signals))
 
 	def _request_pixmaps(self, widgets: list[Thumb]):
 		idx = Dynamic.current_pixmap_size_index

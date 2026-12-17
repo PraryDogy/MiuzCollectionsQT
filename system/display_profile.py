@@ -3,6 +3,7 @@ import ctypes
 import ctypes.util
 import io
 import os
+import threading
 
 import numpy as np
 from PIL import Image, ImageCms
@@ -29,7 +30,6 @@ def _load_frameworks():
 
 
 def _read_main_display_icc() -> bytes | None:
-	"""ICC-профиль главного дисплея через CoreGraphics. None, если не удалось."""
 	try:
 		cg, cf = _load_frameworks()
 	except (OSError, TypeError):
@@ -60,17 +60,16 @@ def _read_fallback_icc() -> bytes | None:
 
 
 class DisplayColor:
-	"""Хранит профиль экрана и кэшированные объекты ImageCms."""
+	"""sRGB -> профиль экрана. Трансформация строится один раз и применяется к каждому кадру."""
 
 	def __init__(self):
-		self._srgb = ImageCms.createProfile("sRGB")
-		self._icc: bytes | None = None
-		self._dst = None
-		self.source: str = "none"   # откуда взят профиль: coregraphics / fallback / none
+		self._srgb = ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB"))
+		self._transform: ImageCms.ImageCmsTransform | None = None
+		self.source = "none"
 		self.refresh()
 
 	def refresh(self):
-		"""Перечитать профиль (старт приложения, смена монитора)."""
+		"""Вызывать при смене монитора. Старая трансформация живёт, пока её кто-то держит."""
 		icc = _read_main_display_icc()
 		if icc:
 			self.source = "coregraphics"
@@ -78,22 +77,38 @@ class DisplayColor:
 			icc = _read_fallback_icc()
 			self.source = "fallback" if icc else "none"
 
-		self._icc = icc
-		self._dst = ImageCms.ImageCmsProfile(io.BytesIO(icc)) if icc else None
-		# print(f"display profile source: {self.source}", flush=True)
-
-	@property
-	def icc(self) -> bytes | None:
-		return self._icc
+		transform = None
+		if icc:
+			dst = ImageCms.ImageCmsProfile(io.BytesIO(icc))
+			transform = ImageCms.buildTransform(self._srgb, dst, "RGB", "RGB")
+		# одно присваивание ссылки: читатели видят либо старую трансформацию, либо новую
+		self._transform = transform
 
 	def srgb_to_display(self, arr: np.ndarray) -> np.ndarray:
 		"""uint8 RGB в sRGB -> uint8 RGB в профиле экрана. Без профиля массив не меняется."""
-		if self._dst is None:
+		t = self._transform
+		if t is None or arr.ndim != 3 or arr.shape[2] != 3:
 			return arr
-		out = ImageCms.profileToProfile(
-			Image.fromarray(arr), self._srgb, self._dst, outputMode="RGB"
-		)
+		out = ImageCms.applyTransform(Image.fromarray(arr), t)
 		return np.asarray(out, dtype=np.uint8)
 
 
-display_color = DisplayColor()
+_display: DisplayColor | None = None
+_display_lock = threading.Lock()
+
+
+def get_display_color() -> DisplayColor:
+	"""Ленивый синглтон. Профиль читается при первом использовании, а не при импорте,
+	поэтому дочерние процессы, которым это не нужно, CoreGraphics не трогают."""
+	global _display
+	if _display is None:
+		with _display_lock:
+			if _display is None:
+				_display = DisplayColor()
+	return _display
+
+
+def display_refresh():
+	"""Вызывать при смене экрана (подписка в WinMain на изменение экранов)."""
+	if _display is not None:
+		_display.refresh()
