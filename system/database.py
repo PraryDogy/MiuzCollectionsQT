@@ -7,7 +7,7 @@ METADATA = sqlalchemy.MetaData()
 
 HIST_BINS = (50, 60)
 HIST_BYTES = HIST_BINS[0] * HIST_BINS[1]   # 3000 байт в uint8
-DB_SCHEMA_VERSION = 3.1                       # 3 = name_key у thumbs, гистограммы uint8
+DB_SCHEMA_VERSION = 3 
 
 
 _table_thumbs = sqlalchemy.Table(
@@ -138,7 +138,6 @@ class Dbase:
 
 	@classmethod
 	def migrate_to_v3(cls, engine: sqlalchemy.Engine) -> None:
-
 		"""При версии ниже DB_SCHEMA_VERSION очищает properties и заполняет name_key для всех thumbs."""
 		with engine.begin() as conn:
 			version = conn.execute(sqlalchemy.text("PRAGMA user_version")).scalar()
@@ -163,8 +162,9 @@ class Dbase:
 					],
 				)
 
-			conn.execute(sqlalchemy.text(f"PRAGMA user_version = {DB_SCHEMA_VERSION}"))
-		# VACUUM вне транзакции: Dbase.vacuum использует AUTOCOMMIT
+			conn.execute(sqlalchemy.text(f"PRAGMA user_version = {int(DB_SCHEMA_VERSION)}"))
+
+		# VACUUM вне транзакции: vacuum использует AUTOCOMMIT
 		cls.vacuum()
 
 	@classmethod
