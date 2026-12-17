@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from pathlib import Path
 from typing import Literal
+from system.display_profile import display_color
 
 import cv2
 import numpy as np
@@ -38,20 +39,20 @@ class CatalogImportError(Exception):
 
 
 def build_data_items(res: list[tuple], readable_date: ReadableDateItem) -> list[DataItem]:
-    items = []
-    for rel_img_path, rel_thumb_path, mod, fav in res:
-        q_date = readable_date.qdate_from_timestamp(mod)
-        items.append(DataItem(
-            rel_thumb_path=rel_thumb_path,
-            rel_path=rel_img_path,
-            abs_path=Mf.current_mf.create_abs_path(rel_img_path),
-            fav=fav,
-            day_month_year=readable_date.get_readable_date(q_date),
-            hour_min_sec=str(datetime.fromtimestamp(mod).time()),
-            filename=os.path.basename(rel_img_path),
-            ext=os.path.splitext(rel_img_path)[1].lstrip(".").upper(),
-        ))
-    return items
+	items = []
+	for rel_img_path, rel_thumb_path, mod, fav in res:
+		q_date = readable_date.qdate_from_timestamp(mod)
+		items.append(DataItem(
+			rel_thumb_path=rel_thumb_path,
+			rel_path=rel_img_path,
+			abs_path=Mf.current_mf.create_abs_path(rel_img_path),
+			fav=fav,
+			day_month_year=readable_date.get_readable_date(q_date),
+			hour_min_sec=str(datetime.fromtimestamp(mod).time()),
+			filename=os.path.basename(rel_img_path),
+			ext=os.path.splitext(rel_img_path)[1].lstrip(".").upper(),
+		))
+	return items
 
 
 class URunnable(QRunnable):
@@ -913,46 +914,47 @@ class ImageSearcher(URunnable):
 # ==========================================
 
 class ThumbSignals(QObject):
-    """Живёт в GUI-потоке. done приходит из пула через очередь сигналов."""
-    done = pyqtSignal(str, int, int, object)   # rel_path, req_id, idx, QImage
+	"""Живёт в GUI-потоке. done приходит из пула через очередь сигналов."""
+	done = pyqtSignal(str, int, int, object)   # rel_path, req_id, idx, QImage
 
 
 class ThumbLoadTask(URunnable):
-    """Читает миниатюру с диска через Utils и масштабирует. QPixmap здесь не создаётся."""
+	"""Читает миниатюру с диска через Utils и масштабирует. QPixmap здесь не создаётся."""
 
-    def __init__(self, jobs: list[tuple[str, int, str, int]], signals: ThumbSignals):
-        super().__init__()
-        self.jobs = jobs          # [(rel_path, req_id, abs_thumb_path, idx), ...]
-        self.sigs = signals
+	def __init__(self, jobs: list[tuple[str, int, str, int]], signals: ThumbSignals):
+		super().__init__()
+		self.jobs = jobs          # [(rel_path, req_id, abs_thumb_path, idx), ...]
+		self.sigs = signals
 
-    def task(self):
-        for rel_path, req_id, abs_thumb, idx in self.jobs:
-            nd_array = Utils.load_thumbnail(abs_thumb)
-            if nd_array is None:
-                continue
-            base = Utils.qimage_from_array(nd_array)
-            qimg = Utils.scale_qimage_dpr(base, Static.THUMB_WIDTHS[idx])
-            self.sigs.done.emit(rel_path, req_id, idx, qimg)
+	def task(self):
+		for rel_path, req_id, abs_thumb, idx in self.jobs:
+			nd_array = Utils.load_thumbnail(abs_thumb)
+			if nd_array is None:
+				continue
+			nd_array = display_color.srgb_to_display(nd_array)
+			base = Utils.qimage_from_array(nd_array)
+			qimg = Utils.scale_qimage_dpr(base, Static.THUMB_WIDTHS[idx])
+			self.sigs.done.emit(rel_path, req_id, idx, qimg)
 
 
 class ThumbArrayTask(URunnable):
-    """Масштабирует массив из UpdateThumb до размера сетки. Массив RGB, как отдаёт ImageReader."""
+	"""Масштабирует массив из UpdateThumb до размера сетки. Массив RGB, как отдаёт ImageReader."""
 
-    def __init__(self, rel_path: str, req_id: int, array: np.ndarray, idx: int,
-                 signals: ThumbSignals):
-        super().__init__()
-        self.rel_path = rel_path
-        self.req_id = req_id
-        self.array = array
-        self.idx = idx
-        self.sigs = signals
+	def __init__(self, rel_path: str, req_id: int, array: np.ndarray, idx: int,
+				 signals: ThumbSignals):
+		super().__init__()
+		self.rel_path = rel_path
+		self.req_id = req_id
+		self.array = array
+		self.idx = idx
+		self.sigs = signals
 
-    def task(self):
-        arr = np.ascontiguousarray(self.array)
-        h, w = arr.shape[:2]
-        base = QImage(arr.data, w, h, 3 * w, QImage.Format.Format_RGB888).copy()
-        qimg = Utils.scale_qimage_dpr(base, Static.THUMB_WIDTHS[self.idx])
-        self.sigs.done.emit(self.rel_path, self.req_id, self.idx, qimg)
+	def task(self):
+		arr = np.ascontiguousarray(self.array)
+		h, w = arr.shape[:2]
+		base = QImage(arr.data, w, h, 3 * w, QImage.Format.Format_RGB888).copy()
+		qimg = Utils.scale_qimage_dpr(base, Static.THUMB_WIDTHS[self.idx])
+		self.sigs.done.emit(self.rel_path, self.req_id, self.idx, qimg)
 
 
 class NewThumbnailsWorker(QObject):

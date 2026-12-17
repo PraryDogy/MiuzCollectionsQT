@@ -11,6 +11,7 @@ from time import sleep
 from typing import Literal
 
 from cfg import Static
+from system.display_profile import display_color
 
 from .items import ImageArrayItem, Mf
 
@@ -64,11 +65,14 @@ class ProcessWorker(BaseProcessWorker):
 		super().__init__(target, (*args, self.process_queue))
 
 
+
 class ImageArrayItemLoader:
 	@staticmethod
 	def start(src: str, size: int | None, queue: Queue):
 		array_item = ImageArrayItem(src)
 		array_item.load()
+		if array_item.image_array is not None:          # имя поля может отличаться
+			array_item.image_array = display_color.srgb_to_display(array_item.image_array)
 		if size:
 			array_item.resize(size)
 		array_item.load_shared_memory()
@@ -392,8 +396,9 @@ class UpdateThumb:
 	def start(mf: Mf, rel_img_paths: list[str], queue: Queue):
 
 		import sqlalchemy
-		from .utils import Utils
+
 		from .database import Dbase, Properties, Thumbs
+		from .utils import Utils
 		
 		def _write_thumb(abs_img_path: str, abs_thumb_path: str):
 			image_item = ImageArrayItem(abs_img_path)

@@ -27,6 +27,12 @@ _TIFF_ORIENT = {
 _heif_ready = False
 
 
+def _log(msg: str, path: str = "", err: Exception | None = None) -> None:
+	"""Единая точка для диагностики: всегда с именем файла."""
+	tail = f" | {err}" if err is not None else ""
+	print(f"[image_reader] {msg} | {path}{tail}", flush=True)
+
+
 def _ensure_heif() -> None:
 	"""Регистрирует декодер HEIF один раз, перед первым чтением HEIC/HEIF."""
 	global _heif_ready
@@ -121,6 +127,8 @@ class ImageReader:
 		*ext_svg,
 	)
 
+	# --- Определение формата ---
+
 	@staticmethod
 	def _sniff(path: str) -> str | None:
 		"""Определяет формат по сигнатуре файла, а не по расширению."""
@@ -135,6 +143,8 @@ class ImageReader:
 			return "tiff"
 		return None
 
+	# --- Общий путь: любое растровое изображение -> sRGB uint8 RGB ---
+
 	@staticmethod
 	def _flatten(img: Image.Image) -> Image.Image:
 		"""Прозрачность кладём на белый фон, остальные режимы не трогаем."""
@@ -147,26 +157,47 @@ class ImageReader:
 		return img
 
 	@classmethod
-	def _to_srgb_array(cls, img: Image.Image, icc: bytes | None) -> np.ndarray:
-		"""Приводит изображение к sRGB uint8 RGB по встроенному ICC-профилю."""
+	def _to_srgb_array(cls, img: Image.Image, icc: bytes | None, path: str = "") -> np.ndarray:
+		"""
+		Единственное место, где цвет приводится к sRGB.
+		icc=None означает «профиля нет»: изображение считается sRGB и просто конвертируется в RGB.
+		"""
 		img = cls._flatten(img)
-		if icc and img.mode in ("RGB", "CMYK"):
+
+		if icc and img.mode in ("RGB", "CMYK", "L"):
 			try:
 				src = ImageCms.ImageCmsProfile(io.BytesIO(icc))
 				dst = ImageCms.createProfile("sRGB")
 				img = ImageCms.profileToProfile(img, src, dst, outputMode="RGB")
 			except Exception as e:
-				print("icc transform error", e)
+				_log("icc transform failed, fallback to plain RGB", path, e)
 				img = img.convert("RGB")
 		else:
 			img = img.convert("RGB")
+
 		return np.asarray(img, dtype=np.uint8)
 
 	@classmethod
-	def _read_gif(cls, src):
-		with Image.open(src) as img:
-			img.seek(0)
-			return cls._to_srgb_array(img, img.info.get("icc_profile"))
+	def _pil_to_srgb(cls, img: Image.Image, path: str = "") -> np.ndarray:
+		"""
+		Общий путь для объектов Pillow: профиль читается ДО exif_transpose,
+		потому что поворот может создать новый объект без info.
+		"""
+		icc = img.info.get("icc_profile")
+		img = ImageOps.exif_transpose(img)
+		return cls._to_srgb_array(img, icc, path)
+
+	# --- Чтение по формату ---
+
+	@classmethod
+	def _read_gif(cls, path: str):
+		try:
+			with Image.open(path) as img:
+				img.seek(0)
+				return cls._pil_to_srgb(img, path)
+		except Exception as e:
+			_log("read gif error", path, e)
+			return None
 
 	@classmethod
 	def _read_pil(cls, path: str):
@@ -175,11 +206,9 @@ class ImageReader:
 			if os.path.splitext(path)[1].lower() in (".heic", ".heif"):
 				_ensure_heif()
 			with Image.open(path) as img:
-				icc = img.info.get("icc_profile")  # читаем до exif_transpose
-				img = ImageOps.exif_transpose(img)
-				return cls._to_srgb_array(img, icc)
+				return cls._pil_to_srgb(img, path)
 		except Exception as e:
-			print("read pil error", e)
+			_log("read pil error", path, e)
 			return None
 
 	@classmethod
@@ -205,13 +234,14 @@ class ImageReader:
 				                        tifffile.PHOTOMETRIC.PALETTE):
 					return cls._read_pil(path)
 
+				# профиль и ориентацию берём до чтения пикселей
 				icc_tag = page.tags.get(ICC_TIFF_TAG)
 				icc = icc_tag.value if icc_tag else None
 				orient_tag = page.tags.get(TIFF_ORIENTATION_TAG)
 				orientation = orient_tag.value if orient_tag else 1
 				arr = page.asarray()
 		except Exception as e:
-			print("read tiff, tifffile error", path, e)
+			_log("read tiff, tifffile error", path, e)
 			return cls._read_pil(path)
 
 		# Планарная раскладка (C, H, W) -> (H, W, C)
@@ -244,11 +274,10 @@ class ImageReader:
 		if orientation in _TIFF_ORIENT:
 			img = img.transpose(_TIFF_ORIENT[orientation])
 
-		return cls._to_srgb_array(img, icc)
+		return cls._to_srgb_array(img, icc, path)
 
 	@classmethod
 	def _read_quicklook(cls, path: str, size: int = 5000, timeout: int = 120):
-		# Создаем уникальную временную папку для конкретного вызова
 		with tempfile.TemporaryDirectory() as tmp_dir_name:
 			tmp_dir = Path(tmp_dir_name)
 			try:
@@ -259,19 +288,18 @@ class ImageReader:
 					stderr=subprocess.DEVNULL,
 					timeout=timeout,
 				)
-			except (subprocess.TimeoutExpired, subprocess.CalledProcessError):
+			except (subprocess.TimeoutExpired, subprocess.CalledProcessError) as e:
+				_log("quicklook failed", path, e)
 				return None
 
-			# Ищем файл только в нашей изолированной папке
 			generated_files = list(tmp_dir.glob("*.png"))
 			if not generated_files:
+				_log("quicklook produced no file", path)
 				return None
 
+			# QuickLook отдаёт уже отрисованный PNG: профиль применён системой
 			with Image.open(generated_files[0]) as img:
-				arr = np.array(img.convert("RGB"))
-
-			# Файл удалится вместе с временной папкой при выходе из блока
-			return arr
+				return cls._to_srgb_array(img, None, path)
 
 	@classmethod
 	def _read_svg(cls, path: str):
@@ -286,17 +314,19 @@ class ImageReader:
 				thumb = raw.extract_thumb()
 
 			if thumb.format == rawpy.ThumbFormat.JPEG:
+				# эскиз камеры: профиль берём из него, если он есть; иначе это sRGB
 				img = Image.open(io.BytesIO(thumb.data))
-			elif thumb.format == rawpy.ThumbFormat.BITMAP:
-				img = Image.fromarray(thumb.data)
-			else:
-				return None
+				return cls._pil_to_srgb(img, path)
 
-			icc = img.info.get("icc_profile")
-			img = ImageOps.exif_transpose(img)  # поворот по EXIF эскиза
-			return cls._to_srgb_array(img, icc)
+			if thumb.format == rawpy.ThumbFormat.BITMAP:
+				# сырой битмап эскиза без профиля: считаем sRGB
+				img = Image.fromarray(thumb.data)
+				return cls._to_srgb_array(img, None, path)
+
+			_log("raw thumb format unsupported", path)
+			return None
 		except Exception as e:
-			print("read raw error", e)
+			_log("read raw error", path, e)
 			return None
 
 	@classmethod
@@ -311,7 +341,7 @@ class ImageReader:
 				return cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
 			return None
 		except Exception as e:
-			print("read movie error", e)
+			_log("read movie error", path, e)
 			return None
 
 	@classmethod
@@ -328,7 +358,7 @@ class ImageReader:
 		if ext in cls.ext_svg:
 			return cls._read_svg(path)
 
-		# PSD и PSB через QuickLook, как и раньше
+		# PSD и PSB через QuickLook
 		if ext in cls.ext_psd or cls._sniff(path) == "psd":
 			return cls._read_quicklook(path)
 
