@@ -158,29 +158,32 @@ class CatalogWidget(TransparentWidget):
 		self._fit_button()
 
 	def _fit_button(self):
-		"""Подгоняет ширину кнопки под текст. Если текст не помещается в максимум, элидит его по середине."""
 		btn = self.button
 
-		btn.setText(self._full_text)
-		natural = btn.sizeHint().width()
+		self.setUpdatesEnabled(False)
+		try:
+			btn.setText(self._full_text)
+			natural = btn.sizeHint().width()
 
-		if natural <= self.MAX_BTN_WIDTH:
-			width = max(natural, self.MIN_BTN_WIDTH)
-			shown = self._full_text
-		else:
-			# ширина «обвязки» без текста: иконка, отступы, стрелка
-			btn.setText("")
-			chrome = btn.sizeHint().width()
+			if natural <= self.MAX_BTN_WIDTH:
+				width = max(natural, self.MIN_BTN_WIDTH)
+				shown = self._full_text
+			else:
+				btn.setText("")
+				chrome = btn.sizeHint().width()
+				width = self.MAX_BTN_WIDTH
+				text_area = max(width - chrome, 20)
+				shown = btn.fontMetrics().elidedText(
+					self._full_text, Qt.TextElideMode.ElideMiddle, text_area
+				)
 
-			width = self.MAX_BTN_WIDTH
-			text_area = max(width - chrome, 20)
-			shown = btn.fontMetrics().elidedText(
-				self._full_text, Qt.TextElideMode.ElideMiddle, text_area
-			)
+			btn.setText(shown)
+			btn.setFixedWidth(width)
+			btn.setToolTip(self._full_text)
+		finally:
+			self.setUpdatesEnabled(True)
 
-		btn.setText(shown)
-		btn.setFixedWidth(width)
-		btn.setToolTip(self._full_text)
+		self.updateGeometry()
 
 
 class NoConnectionWin(UMainWindow):
