@@ -186,7 +186,7 @@ class WinMain(UMainWindow):
 			lambda: self._replace_unavailable(())
 		)
 		self.bar_top.open_smb_win.connect(
-			lambda mf: self.open_win_smb(mf, dialog=True)
+			lambda args: self.open_win_smb(mf=args[0], dialog=True, callback=args[1])
 		)
 		self._render_connection_state()
 
@@ -437,7 +437,7 @@ class WinMain(UMainWindow):
 		except RuntimeError:
 			return False
 
-	def open_win_smb(self, mf: Mf, dialog: bool = False):
+	def open_win_smb(self, mf: Mf, dialog: bool = False, callback = None):
 		if self._is_alive(self.win_smb) and self.win_smb.isVisible():
 			self.win_smb.activateWindow()
 			self.win_smb.raise_()
@@ -447,8 +447,11 @@ class WinMain(UMainWindow):
 
 		self.win_smb = WinSmb(mf)
 		self.win_smb.destroyed.connect(lambda: setattr(self, "win_smb", None))
-		self.win_smb.restart_scaner.connect(self.load_st_grid)
-		self.win_smb.restart_scaner.connect(self.restart_scaner_task)
+		self.win_smb.applied.connect(self.restart_scaner_task)
+
+		if callback:
+			self.win_smb.applied.connect(callback)
+
 		self.win_smb.center_to_parent(self)
 		self.win_smb.show()
 

@@ -13,7 +13,7 @@ from .win_servers import ServersWin
 
 
 class WinSmb(UMainWindow):
-	restart_scaner = pyqtSignal()
+	applied = pyqtSignal()
 	CHECK_MS = 1500
 	AUTOCLOSE = True
 	CLOSE_DELAY_MS = 1000   # пауза, чтобы пользователь увидел смену статуса перед закрытием
@@ -119,7 +119,7 @@ class WinSmb(UMainWindow):
 		self._finished = True
 		self._timer.stop()
 		if restart:
-			self.restart_scaner.emit()
+			self.applied.emit()
 		self.deleteLater()
 
 	def closeEvent(self, a0):

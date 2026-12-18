@@ -270,6 +270,8 @@ class NoConnectionWin(UMainWindow):
 	def update_list(self):
 		self.clear_layout()
 		self.fill_unavailable()
+		if len(self.findChildren(NoConnItem)) == 0:
+			self.deleteLater()
 
 	def clear_layout(self):
 		for i in self.findChildren(NoConnItem):
@@ -301,7 +303,7 @@ class BarTop(TransparentFrame):
 	start_text_search = pyqtSignal()
 	mf_open = pyqtSignal(Mf)
 	mf_new = pyqtSignal()
-	open_smb_win = pyqtSignal(Mf)
+	open_smb_win = pyqtSignal(tuple)
 
 	def __init__(self):
 		super().__init__()
@@ -401,7 +403,9 @@ class BarTop(TransparentFrame):
 			return
 		self.no_connection_win = NoConnectionWin()
 		self.no_connection_win.center_to_parent(self.window())
-		self.no_connection_win.open_smb_win.connect(self.open_smb_win.emit)
+		self.no_connection_win.open_smb_win.connect(
+			lambda mf: self.open_smb_win.emit((mf, self.update_no_conn_list))
+		)
 		self.no_connection_win.show()
 
 	def mouseReleaseEvent(self, a0):
