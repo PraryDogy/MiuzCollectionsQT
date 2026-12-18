@@ -8,11 +8,11 @@ from system.icon_cache import gray, register
 from system.items import Mf, RootProbe
 from system.lang import Lng
 
-from ._base_widgets import (ActiveButton, DarkGroupBox, LightGroupBox,
+from ._base_widgets import (ActiveButton, DarkGroupBox, UPopup,
                             LightHoverGroupBox, SvgBg, TitleWidget,
                             TransparentFrame, TransparentLabel,
                             TransparentWidget, ULineEdit, UMainWindow, UMenu,
-                            UPushButton, UScrollVerticalArea, WrapLabel)
+                            UPushButton, UScrollVerticalArea, WrapLabel, USep)
 from .win_servers import ServersWin
 from .win_text_search import WinTextSearch
 
@@ -95,9 +95,78 @@ class SearchWidLineEdit(ULineEdit):
 		super().keyPressEvent(event)
 
 
+class CatalogItem(LightHoverGroupBox):
+	mf_open = pyqtSignal(Mf)
+	mf_edit = pyqtSignal(Mf)
+
+	def __init__(self, mf: Mf):
+		super().__init__()
+		self.setCursor(Qt.CursorShape.PointingHandCursor)
+		self.mf = mf
+		self.content_layout = QHBoxLayout(self)
+		self.content_layout.setContentsMargins(5, 2, 2, 2)
+
+		self.text_widget = TransparentLabel(mf.mf_alias)
+		self.content_layout.addWidget(self.text_widget)
+
+		self.content_layout.addSpacing(30)
+		self.content_layout.addStretch()
+
+		self.edit_btn = UPushButton(Lng.edit)
+		self.edit_btn.clicked.connect(lambda: self.mf_edit.emit(self.mf))
+		self.content_layout.addWidget(self.edit_btn)
+
+	def mouseReleaseEvent(self, event):
+		if event.button() == Qt.MouseButton.LeftButton:
+			self.mf_open.emit(self.mf)
+		return super().mouseReleaseEvent(event)
+
+
+class NewCatalogItem(LightHoverGroupBox):
+	clicked = pyqtSignal()
+
+	def __init__(self):
+		super().__init__()
+		self.setCursor(Qt.CursorShape.PointingHandCursor)
+		self.content_layout = QHBoxLayout(self)
+		self.content_layout.setContentsMargins(5, 2, 2, 2)
+
+		self.text_widget = TransparentLabel(Lng.new_catalog)
+		self.content_layout.addWidget(self.text_widget)
+
+	def mouseReleaseEvent(self, event):
+		if event.button() == Qt.MouseButton.LeftButton:
+			self.clicked.emit()
+		return super().mouseReleaseEvent(event)
+
+
+
+class CatalogPopUp(UPopup):
+	mf_open = pyqtSignal(Mf)
+	mf_edit = pyqtSignal(Mf)
+	mf_new = pyqtSignal()
+
+	def __init__(self):
+		super().__init__()
+		self.central_layout.setSpacing(5)
+
+		for i in Mf.items:
+			item = CatalogItem(i)
+			item.mf_open.connect(self.mf_open.emit)
+			item.mf_edit.connect(self.mf_edit.emit)
+			self.central_layout.addWidget(item)
+
+		self.central_layout.addWidget(USep())
+
+		self.new_catalog = NewCatalogItem()
+		self.new_catalog.clicked.connect(self.mf_new.emit)
+		self.central_layout.addWidget(self.new_catalog)
+
+
 class CatalogWidget(TransparentWidget):
 	mf_open = pyqtSignal(Mf)
 	mf_new = pyqtSignal()
+	mf_edit = pyqtSignal(Mf)
 
 	MAX_BTN_WIDTH = 200  # максимальная ширина кнопки
 	MIN_BTN_WIDTH = 80   # минимальная ширина, чтобы кнопка не схлопывалась в точку
@@ -117,41 +186,51 @@ class CatalogWidget(TransparentWidget):
 
 		self.button = UPushButton("")
 		self.button.setIcon(QIcon(gray("folder.svg")))
+		self.button.clicked.connect(self.show_popup)
 		self.h_lay.addWidget(self.button, alignment=Qt.AlignmentFlag.AlignLeft)
 
 		self.h_lay.addStretch()
 
-		self.button_menu = UMenu(parent=self)
-		self.button_menu.setMaximumWidth(290)
-		self.button.setMenu(self.button_menu)
-
-		self.rebuild_menu()
-
-	def rebuild_menu(self):
-		"""Пересобирает меню из Mf.items: каталоги могли добавиться или удалиться."""
-		self.button_menu.clear()
-
-		for i in Mf.items:
-			action = QAction(i.mf_alias, self.button_menu)
-			action.triggered.connect(lambda checked=False, mf=i: self.mf_open_cmd(mf))
-			self.button_menu.addAction(action)
-
-		self.button_menu.addSeparator()
-
-		new_folder_action = QAction(Lng.new_catalog, self.button_menu)
-		new_folder_action.triggered.connect(self.mf_new_cmd)
-		self.button_menu.addAction(new_folder_action)
-
-		# кнопка показывает текущий каталог
 		self.catalog_btn_text(Mf.current_mf.mf_alias)
 
-	def mf_new_cmd(self):
-		self.mf_new.emit()
+	def show_popup(self):
+		self.popup = CatalogPopUp()
+		self.popup.mf_open.connect(self.mf_open_cmd)
+		self.popup.mf_open.connect(self.popup.deleteLater)
+		self.popup.mf_edit.connect(self.mf_edit.emit)
+		self.popup.mf_new.connect(self.mf_new.emit)
+		self.popup.show_below(self.button)
+
+		# self.button_menu = UMenu(parent=self)
+		# self.button_menu.setMaximumWidth(290)
+		# self.button.setMenu(self.button_menu)
+
+		# self.rebuild_menu()
+
+	# def rebuild_menu(self):
+	# 	"""Пересобирает меню из Mf.items: каталоги могли добавиться или удалиться."""
+	# 	self.button_menu.clear()
+
+	# 	for i in Mf.items:
+	# 		action = QAction(i.mf_alias, self.button_menu)
+	# 		action.triggered.connect(lambda checked=False, mf=i: self.mf_open_cmd(mf))
+	# 		self.button_menu.addAction(action)
+
+	# 	self.button_menu.addSeparator()
+
+	# 	new_folder_action = QAction(Lng.new_catalog, self.button_menu)
+	# 	new_folder_action.triggered.connect(self.mf_new_cmd)
+	# 	self.button_menu.addAction(new_folder_action)
+
+	# 	# кнопка показывает текущий каталог
+	# 	self.catalog_btn_text(Mf.current_mf.mf_alias)
+
+	# def mf_new_cmd(self):
+	# 	self.mf_new.emit()
 
 	def mf_open_cmd(self, mf: Mf):
 		self.catalog_btn_text(mf.mf_alias)
 		self.mf_open.emit(mf)
-		self.rebuild_menu()
 
 	def catalog_btn_text(self, text: str):
 		self._full_text = text
@@ -303,6 +382,7 @@ class BarTop(TransparentFrame):
 	start_text_search = pyqtSignal()
 	mf_open = pyqtSignal(Mf)
 	mf_new = pyqtSignal()
+	mf_edit = pyqtSignal(Mf)
 	open_smb_win = pyqtSignal(tuple)
 
 	def __init__(self):
@@ -322,6 +402,7 @@ class BarTop(TransparentFrame):
 		self.catalog_widget = CatalogWidget()
 		self.catalog_widget.mf_open.connect(self.mf_open.emit)
 		self.catalog_widget.mf_new.connect(self.mf_new.emit)
+		self.catalog_widget.mf_edit.connect(self.mf_edit.emit)
 		left_lay.addWidget(self.catalog_widget, alignment=Qt.AlignmentFlag.AlignLeft)
 		left_lay.addStretch()
 
@@ -393,7 +474,6 @@ class BarTop(TransparentFrame):
 
 	def update_langs(self):
 		self.catalog_widget.text_widget.setText(Lng.catalog)
-		self.catalog_widget.rebuild_menu()
 		self.search_wid.update_placeholder()
 
 	def open_no_connection_window(self):
@@ -416,9 +496,6 @@ class BarTop(TransparentFrame):
 		self.server_win = ServersWin()
 		self.server_win.center_to_parent(self.window())
 		self.server_win.show()
-
-	def reload_catalog_menu(self):
-		self.catalog_widget.rebuild_menu()
 
 	def update_no_conn_list(self):
 		try:

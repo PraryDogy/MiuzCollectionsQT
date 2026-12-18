@@ -1524,12 +1524,12 @@ class WinSettings(UMainWindow):
 	catalogs_reordered = pyqtSignal()
 	mf_renamed = pyqtSignal(str)
 	update_root_thumbnails = pyqtSignal(bool)   # наружу, главному окну
-	scan_interval_changed = pyqtSignal()   # наружу, главному окну
+	scan_interval_changed = pyqtSignal()        # наружу, главному окну
 	exit_clicked = pyqtSignal()
 
 	WIDTH = 700
 
-	def __init__(self):
+	def __init__(self, mf: Mf = None):
 		super().__init__()
 
 		self.set_always_on_top()
@@ -1537,9 +1537,7 @@ class WinSettings(UMainWindow):
 		self.setWindowTitle(Lng.settings)
 		self.setFixedWidth(self.WIDTH)
 		self.central_layout.setSpacing(0)
-
-		self.current_page = None
-		self.current_idx = 0
+		self.mf = mf
 
 		self.splitter = QSplitter()
 		self.splitter.setHandleWidth(15)
@@ -1549,7 +1547,6 @@ class WinSettings(UMainWindow):
 		self.left_menu = UListWidget()
 		self.left_menu.clicked.connect(self.left_menu_click)
 		self.splitter.addWidget(self.left_menu)
-		self._build_left_menu()
 
 		self.right_wid = TransparentWidget()
 		self.right_lay = QVBoxLayout(self.right_wid)
@@ -1561,7 +1558,14 @@ class WinSettings(UMainWindow):
 		self.splitter.setStretchFactor(1, 1)
 		self.splitter.setSizes([200, 600])
 
-		self.left_menu.setCurrentRow(0)
+		self.current_page = None
+		self.current_idx = 0
+
+		self._build_left_menu()
+		self.current_idx = self._row_for_mf(mf)
+		self.left_menu.blockSignals(True)
+		self.left_menu.setCurrentRow(self.current_idx)
+		self.left_menu.blockSignals(False)
 		self.init_right_side()
 
 		# кнопки внизу правой части: растяжка прижимает блок к низу
@@ -1591,21 +1595,20 @@ class WinSettings(UMainWindow):
 
 		Lng._register_callback(self.update_langs)
 
-		self.resized = False
-
 		self.left_menu.setFixedHeight(605)
 		self.adjustSize()
 		self.setFixedHeight(self.height())
 
-	def update_langs(self):
-		self.new_catalog_btn.setText(Lng.new_catalog)
-		self.close_btn.setText(Lng.close_settings)
-		self.left_menu.item(0).setText(Lng.general_settings)
-		self.setWindowTitle(Lng.settings)
+	# --- Строки меню и выбор страницы ---
 
-	def import_finished(self, mf: Mf):
-		self._build_left_menu()
-		self._on_new_mf_created(mf)
+	def _row_for_mf(self, mf: Mf | None) -> int:
+		"""Строка в меню: 0 — «Общие», 1..N — каталоги. Без mf выбирается «Общие»."""
+		if mf is None:
+			return 0
+		for i, item in enumerate(Mf.items):
+			if item == mf:
+				return i + 1
+		return 0
 
 	def _build_left_menu(self):
 		self.left_menu.clear()
@@ -1620,6 +1623,16 @@ class WinSettings(UMainWindow):
 			item.setIcon(QIcon(str(Static.COLOR_ICONS / "folder_pictogram.svg")))
 			item.setData(Qt.ItemDataRole.UserRole, mf)
 			self.left_menu.addItem(item)
+
+	def update_langs(self):
+		self.new_catalog_btn.setText(Lng.new_catalog)
+		self.close_btn.setText(Lng.close_settings)
+		self.left_menu.item(0).setText(Lng.general_settings)
+		self.setWindowTitle(Lng.settings)
+
+	def import_finished(self, mf: Mf):
+		self._build_left_menu()
+		self._on_new_mf_created(mf)
 
 	def open_new_catalog_win(self):
 		self.new_catalog_win = NewMfWin()
@@ -1651,7 +1664,11 @@ class WinSettings(UMainWindow):
 
 		self.mf_removed.emit()
 
+	# --- Страницы ---
+
 	def init_right_side(self):
+		self.clear_right_side()
+
 		item = self.left_menu.currentItem()
 		data = item.data(Qt.ItemDataRole.UserRole)
 
@@ -1671,6 +1688,30 @@ class WinSettings(UMainWindow):
 		self.current_page = r_wid
 		self.right_lay.insertWidget(0, r_wid)
 
+	def clear_right_side(self):
+		page = self.current_page
+		if page is not None:
+			# отложенные значения общих настроек записываем до удаления страницы
+			if isinstance(page, GeneralSettings):
+				page.flush()
+			self.right_lay.removeWidget(page)
+			page.deleteLater()
+		self.current_page = None
+
+	def left_menu_click(self, *args):
+		new_idx = self.left_menu.currentRow()
+		if new_idx == self.current_idx:
+			return
+		self._switch_page(new_idx)
+
+	def _switch_page(self, idx: int):
+		self.left_menu.blockSignals(True)
+		self.left_menu.setCurrentRow(idx)
+		self.left_menu.blockSignals(False)
+
+		self.current_idx = idx
+		self.init_right_side()
+
 	def on_mf_renamed(self, new_alias: str):
 		# Mf уже переименован в MfRenamer, здесь только обновляем UI
 		self.left_menu.blockSignals(True)
@@ -1687,33 +1728,6 @@ class WinSettings(UMainWindow):
 	def _on_repair_done(self, clean_type: str):
 		self.repair_done.emit(clean_type)
 
-	def clear_right_side(self):
-		page = self.current_page
-		if page is not None:
-			# отложенные значения общих настроек записываем до удаления страницы
-			if isinstance(page, GeneralSettings):
-				page.flush()
-			self.right_lay.removeWidget(page)
-			page.deleteLater()
-		self.current_page = None
-
-	def left_menu_click(self, *args):
-		new_idx = self.left_menu.currentRow()
-		if new_idx == self.current_idx:
-			return
-
-		self._switch_page(new_idx)
-
-	def _switch_page(self, idx: int):
-		self.clear_right_side()
-
-		self.left_menu.blockSignals(True)
-		self.left_menu.setCurrentRow(idx)
-		self.left_menu.blockSignals(False)
-
-		self.current_idx = idx
-		self.init_right_side()
-
 	def _on_catalogs_reordered(self):
 		# порядок Mf.items уже записан: перестраиваем меню каталогов, сохраняя выбранную строку
 		self.left_menu.blockSignals(True)
@@ -1722,6 +1736,8 @@ class WinSettings(UMainWindow):
 		self.left_menu.blockSignals(False)
 
 		self.catalogs_reordered.emit()
+
+	# --- Закрытие ---
 
 	def closeEvent(self, event):
 		if isinstance(self.current_page, GeneralSettings):

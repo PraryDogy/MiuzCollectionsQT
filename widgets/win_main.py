@@ -182,6 +182,9 @@ class WinMain(UMainWindow):
 		self.bar_top.mf_open.connect(
 			lambda mf: self.on_mf_clicked(mf)
 		)
+		self.bar_top.mf_edit.connect(
+			lambda mf: self.on_mf_edit(mf)
+		)
 		self.bar_top.connection_restored.connect(
 			lambda: self._replace_unavailable(())
 		)
@@ -296,6 +299,10 @@ class WinMain(UMainWindow):
 			Dynamic.search_words_list,
 			Dynamic.img_search_thumb_paths,
 		))
+
+	def on_mf_edit(self, mf: Mf):
+		print(123123, mf.mf_alias)
+		self.open_settings_win(mf)
 
 	def on_thumbs_added(self, data: ThumbsAdded):
 		if not self._is_current_mf(data.mf_alias):
@@ -636,14 +643,13 @@ class WinMain(UMainWindow):
 		# QTimer.start перезапускает таймер, отдельный stop не нужен
 		self.scaner_check_timer.start(JsonData.scaner_minutes * 60 * 1000)
 
-	def open_settings_win(self):
-		self.settings_win = WinSettings()
+	def open_settings_win(self, mf=None):
+		self.settings_win = WinSettings(mf)
 		self.settings_win.mf_removed.connect(self.on_mf_removed)
 		self.settings_win.repair_done.connect(self.on_repair_done)
 		self.settings_win.restart_scaner.connect(self.restart_scaner_task)
 		self.settings_win.mf_created.connect(lambda mf: self.on_mf_created(mf, show_alert=False))
 		self.settings_win.mf_renamed.connect(self.on_mf_renamed)
-		self.settings_win.catalogs_reordered.connect(self.on_catalogs_reordered)
 		self.settings_win.update_root_thumbnails.connect(self.on_root_thumbnails_changed)
 		self.settings_win.scan_interval_changed.connect(self.apply_scan_interval)
 		self.settings_win.exit_clicked.connect(self.on_exit_clicked)
@@ -661,13 +667,8 @@ class WinMain(UMainWindow):
 		# выделение и прокрутка сохраняются
 		self._load_grid(keep_view=True)
 
-	def on_catalogs_reordered(self):
-		"""Порядок каталогов изменён в настройках: обновляем меню каталогов в шапке."""
-		self.bar_top.reload_catalog_menu()
-
 	def on_mf_renamed(self, text: str):
 		self._replace_unavailable(())  # следующий проход сканера пришлёт актуальное состояние
-		self.bar_top.reload_catalog_menu()
 		self.bar_top.catalog_widget.button.setText(text)
 		self.bar_top.search_wid.setPlaceholderText(f"{Lng.search_in_mf_alias.format(mf_alias=text)}")
 
@@ -675,13 +676,11 @@ class WinMain(UMainWindow):
 		"""Каталог удалён: выбираем первый, обновляем меню и перезапускаем сканер."""
 		self._replace_unavailable(())
 		Mf.current_mf = Mf.items[0]
-		self.bar_top.reload_catalog_menu()
 		self.on_mf_clicked(Mf.current_mf)
 		self.restart_scaner_task()
 
 	def on_mf_created(self, mf: Mf, show_alert: bool = True):
 		"""Каталог создан: переключаемся на него, обновляем меню и запускаем сканер."""
-		self.bar_top.reload_catalog_menu()
 		self.on_mf_clicked(mf)
 		self.restart_scaner_task()
 		self.bar_top.catalog_widget.catalog_btn_text(mf.mf_alias)
