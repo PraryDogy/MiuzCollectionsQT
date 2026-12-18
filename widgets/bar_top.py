@@ -8,10 +8,10 @@ from system.icon_cache import gray, register
 from system.items import Mf, RootProbe
 from system.lang import Lng
 
-from ._base_widgets import (ActiveButton, DarkGroupBox, LightHoverGroupBox,
-                            SvgBg, TitleWidget, TransparentFrame,
-                            TransparentLabel, TransparentWidget, ULineEdit,
-                            UListWidget, UListWidgetItem, UMainWindow, UMenu,
+from ._base_widgets import (ActiveButton, DarkGroupBox, LightGroupBox,
+                            LightHoverGroupBox, SvgBg, TitleWidget,
+                            TransparentFrame, TransparentLabel,
+                            TransparentWidget, ULineEdit, UMainWindow, UMenu,
                             UPushButton, UScrollVerticalArea, WrapLabel)
 from .win_servers import ServersWin
 from .win_text_search import WinTextSearch
@@ -193,12 +193,17 @@ class NoConnItem(LightHoverGroupBox):
 		super().__init__()
 		self.mf = mf
 
-		self.content_layout = QVBoxLayout(self)
-		self.content_layout.setContentsMargins(0, 0, 0, 0)
-		self.content_layout.setSpacing(0)
+		self.setCursor(Qt.CursorShape.PointingHandCursor)
 
-		self.title_widget = TransparentLabel(mf.mf_alias)
-		self.title_widget.set_elide(True)
+		self.content_layout = QVBoxLayout(self)
+		self.content_layout.setContentsMargins(10, 5, 10, 5)
+		self.content_layout.setSpacing(5)
+
+		self.title_widget = TitleWidget(
+			title=mf.mf_alias,
+			title_svg=Static.COLOR_ICONS / "folder_pictogram.svg",
+			sep=False
+			)
 		self.content_layout.addWidget(self.title_widget)
 
 		self.mf_path_widget = WrapLabel(self, mf.mf_path)
@@ -210,11 +215,9 @@ class NoConnItem(LightHoverGroupBox):
 		return super().mouseReleaseEvent(event)
 
 
-
 class NoConnectionWin(UMainWindow):
-	open_conn_win = pyqtSignal()
 	open_smb_win = pyqtSignal(Mf)
-	WIDTH = 450
+	WIDTH = 380
 
 	def __init__(self, parent=None):
 		super().__init__(parent)
@@ -247,7 +250,7 @@ class NoConnectionWin(UMainWindow):
 		self.scroll_area.setWidget(self.scroll_widget)
 
 		self.scroll_layout = QVBoxLayout(self.scroll_widget)
-		self.scroll_layout.setContentsMargins(5, 5, 5, 5)
+		self.scroll_layout.setContentsMargins(0, 5, 5, 5)
 		self.scroll_layout.setSpacing(5)
 
 		self._fill_unavailable()
@@ -258,44 +261,31 @@ class NoConnectionWin(UMainWindow):
 		btn_lay.setContentsMargins(0, 0, 0, 0)
 		btn_lay.setSpacing(5)
 
-		connections_btn = UPushButton(Lng.connections)
-		connections_btn.setIcon(QIcon(gray("connections.svg")))
-		connections_btn.clicked.connect(self.open_conn_win.emit)
-		btn_lay.addWidget(connections_btn)
-
 		btn_lay.addStretch()
 
-		close_btn = UPushButton(Lng.close)
-		close_btn.clicked.connect(self.close)
-		btn_lay.addWidget(close_btn)
-
-		smb_btn = ActiveButton(Lng.choose)
-		smb_btn.clicked.connect(self.open_smb_click)
+		smb_btn = ActiveButton(Lng.close)
+		smb_btn.clicked.connect(self.deleteLater)
 		btn_lay.addWidget(smb_btn)
 
 		self.set_fixed_height_wraps()
 
 	def _fill_unavailable(self):
 		"""Обход Mf.items при открытии окна: список недоступных каталогов."""
-		for mf in Mf.items:
+		for mf in Mf.items * 3:
 			if RootProbe.is_available(mf.mf_path):
 				continue
 			item = NoConnItem(mf)
 			item.clicked.connect(self.on_item_click)
 			self.scroll_layout.addWidget(item)
 
+		self.scroll_layout.addStretch()
+
 	def on_item_click(self, mf: Mf):
 		self.open_smb_win.emit(mf)
-		self.deleteLater()
-
-	def open_smb_click(self):
-		pass
 
 	def keyPressEvent(self, a0):
 		if a0.key() == Qt.Key.Key_Escape:
-			self.close()
-			return
-		return super().keyPressEvent(a0)
+			self.deleteLater()
 
 
 class BarTop(TransparentFrame):
@@ -403,7 +393,6 @@ class BarTop(TransparentFrame):
 			self.connection_restored.emit()
 			return
 		self.no_connection_win = NoConnectionWin()
-		self.no_connection_win.open_conn_win.connect(self.open_server_window)
 		self.no_connection_win.center_to_parent(self.window())
 		self.no_connection_win.open_smb_win.connect(self.open_smb_win.emit)
 		self.no_connection_win.show()
