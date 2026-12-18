@@ -242,7 +242,6 @@ class NoConnectionWin(UMainWindow):
 		card_lay.addWidget(title)
 		card_lay.addSpacing(5)
 
-
 		self.scroll_area = UScrollVerticalArea()
 		card_lay.addWidget(self.scroll_area)
 
@@ -252,8 +251,6 @@ class NoConnectionWin(UMainWindow):
 		self.scroll_layout = QVBoxLayout(self.scroll_widget)
 		self.scroll_layout.setContentsMargins(0, 5, 5, 5)
 		self.scroll_layout.setSpacing(5)
-
-		self._fill_unavailable()
 
 		btn_wid = TransparentWidget()
 		self.central_layout.addWidget(btn_wid)
@@ -267,9 +264,18 @@ class NoConnectionWin(UMainWindow):
 		smb_btn.clicked.connect(self.deleteLater)
 		btn_lay.addWidget(smb_btn)
 
+		self.update_list()
 		self.set_fixed_height_wraps()
 
-	def _fill_unavailable(self):
+	def update_list(self):
+		self.clear_layout()
+		self.fill_unavailable()
+
+	def clear_layout(self):
+		for i in self.findChildren(NoConnItem):
+			i.deleteLater()
+
+	def fill_unavailable(self):
 		"""Обход Mf.items при открытии окна: список недоступных каталогов."""
 		for mf in Mf.items * 3:
 			if RootProbe.is_available(mf.mf_path):
@@ -299,6 +305,7 @@ class BarTop(TransparentFrame):
 
 	def __init__(self):
 		super().__init__()
+		self.no_connection_win = NoConnItem
 
 		self.grid = QGridLayout(self)
 		self.grid.setContentsMargins(0, 0, 0, 0)
@@ -408,3 +415,9 @@ class BarTop(TransparentFrame):
 
 	def reload_catalog_menu(self):
 		self.catalog_widget.rebuild_menu()
+
+	def update_no_conn_list(self):
+		try:
+			self.no_connection_win.update_list()
+		except RuntimeError:
+			pass # окна нет или уничтожено
