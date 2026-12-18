@@ -1554,8 +1554,8 @@ class MfPathWidget(LightHoverGroupBox):
 			text = mf.mf_path
 		else:
 			text = Lng.catalog_not_found
-		self.mf_path_wid = TransparentLabel(text)
-		self.mf_path_wid.set_elide(True)
+		self.mf_path_wid = WrapLabel(self, text)
+		# self.mf_path_wid.set_elide(True)
 		self.mf_path_wid.set_style("regular", "regular", "regular", True)
 		self.text_lay.addWidget(self.mf_path_wid)
 
