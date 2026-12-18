@@ -119,7 +119,6 @@ class CatalogRowBase(TransparentHoverGroupBox):
 
 	def __init__(self):
 		super().__init__()
-		self.setCursor(Qt.CursorShape.PointingHandCursor)
 
 		self.content_layout = QHBoxLayout(self)
 		self.content_layout.setContentsMargins(10, 5, 10, 5)
@@ -128,13 +127,11 @@ class CatalogRowBase(TransparentHoverGroupBox):
 	def _add_icon(self, path) -> QSvgWidget:
 		icon = QSvgWidget(str(path))
 		icon.setFixedSize(self.ICON_SIZE, self.ICON_SIZE)
-		icon.setCursor(Qt.CursorShape.PointingHandCursor)
 		self.content_layout.addWidget(icon)
 		return icon
 
 	def _add_label(self, text: str, elide: bool = False) -> TransparentLabel:
 		label = TransparentLabel(text)
-		label.setCursor(Qt.CursorShape.PointingHandCursor)
 		if elide:
 			label.set_elide(True, ignore_width=False)
 		self.content_layout.addWidget(label)
@@ -173,8 +170,6 @@ class CatalogItem(CatalogRowBase):
 		self.edit_lbl.hide()
 
 		self.clicked.connect(lambda: self.mf_open.emit(self.mf))
-
-		self.setCursor(Qt.CursorShape.PointingHandCursor)
 
 	def enterEvent(self, event):
 		self.edit_lbl.show()
