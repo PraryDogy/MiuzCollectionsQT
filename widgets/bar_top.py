@@ -96,24 +96,67 @@ class SearchWidLineEdit(ULineEdit):
 
 
 class CatalogRowBase(TransparentWidget):
-	"""Базовая строка каталога: курсор-рука, горизонтальный лейаут, общие отступы."""
+	"""Базовая строка каталога: иконка и подпись, hover-стили, клик по строке."""
+
+	ROW_HEIGHT = 30
+	ICON_SIZE = 18
+
+	clicked = pyqtSignal()
 
 	def __init__(self):
 		super().__init__()
-		self.setFixedHeight(30)
+		self.label: TransparentLabel | None = None
+
+		self.setFixedHeight(self.ROW_HEIGHT)
 		self.setCursor(Qt.CursorShape.PointingHandCursor)
+
 		self.content_layout = QHBoxLayout(self)
 		self.content_layout.setContentsMargins(5, 2, 2, 2)
 		self.content_layout.setSpacing(10)
 
-	def mouseReleaseEvent(self, event):
-		if event.button() == Qt.MouseButton.LeftButton:
-			self.on_click()
-		return super().mouseReleaseEvent(event)
+	# --- Хелперы для наследников ---
 
-	def on_click(self):
-		"""Переопределяется в наследниках: что делает клик по строке."""
-		pass
+	def _add_icon(self, path) -> QSvgWidget:
+		icon = QSvgWidget(str(path))
+		icon.setFixedSize(self.ICON_SIZE, self.ICON_SIZE)
+		self.content_layout.addWidget(icon)
+		return icon
+
+	def _add_label(self, text: str, elide: bool = False) -> TransparentLabel:
+		label = TransparentLabel(text)
+		label.setCursor(Qt.CursorShape.PointingHandCursor)
+		if elide:
+			label.set_elide(True, ignore_width=False)
+		self.content_layout.addWidget(label)
+		self.label = label
+		return label
+
+	# --- Hover ---
+
+	def enterEvent(self, event):
+		self._set_hovered(True)
+		super().enterEvent(event)
+
+	def leaveEvent(self, event):
+		self._set_hovered(False)
+		super().leaveEvent(event)
+
+	def _set_hovered(self, hovered: bool):
+		if self.label is not None:
+			self.label.set_style("regular", "regular", "bold" if hovered else "regular", False if hovered else True)
+		self.on_hover_changed(hovered)
+
+	def on_hover_changed(self, hovered: bool):
+		"""Переопределяется в наследниках: дополнительные эффекты при наведении."""
+
+	# --- Клик ---
+
+	def mouseReleaseEvent(self, event):
+		# Клик засчитывается, только если отпускание произошло внутри строки
+		if (event.button() == Qt.MouseButton.LeftButton
+				and self.rect().contains(event.position().toPoint())):
+			self.clicked.emit()
+		super().mouseReleaseEvent(event)
 
 
 class CatalogItem(CatalogRowBase):
@@ -124,59 +167,35 @@ class CatalogItem(CatalogRowBase):
 		super().__init__()
 		self.mf = mf
 
-		self.svg_widget = QSvgWidget(str(Static.COLOR_ICONS / "folder_pictogram.svg"))
-		self.svg_widget.setFixedSize(18, 18)
-		self.content_layout.addWidget(self.svg_widget)
-
-		self.text_widget = TransparentLabel(mf.mf_alias)
-		self.text_widget.set_elide(True, ignore_width=False)
-		self.content_layout.addWidget(self.text_widget)
+		self._add_icon(Static.COLOR_ICONS / "folder_pictogram.svg")
+		self._add_label(mf.mf_alias, elide=True)
 
 		self.content_layout.addSpacing(30)
 		self.content_layout.addStretch()
 
 		self.edit_btn = UPushButton(Lng.edit)
+		self.edit_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+		self.edit_btn.setFixedWidth(self.edit_btn.sizeHint().width())
+
+		policy = self.edit_btn.sizePolicy()
+		policy.setRetainSizeWhenHidden(True)
+		self.edit_btn.setSizePolicy(policy)
+
 		self.edit_btn.clicked.connect(lambda: self.mf_edit.emit(self.mf))
 		self.content_layout.addWidget(self.edit_btn)
 		self.edit_btn.hide()
 
-	def on_click(self):
-		self.mf_open.emit(self.mf)
+		self.clicked.connect(lambda: self.mf_open.emit(self.mf))
 
-	def enterEvent(self, event):
-		self.text_widget.set_style("regular", "regular", "bold")
-		self.edit_btn.show()
-		return super().enterEvent(event)
-
-	def leaveEvent(self, a0):
-		self.text_widget.set_style("regular", "regular", "regular")
-		self.edit_btn.hide()
-		return super().leaveEvent(a0)
+	def on_hover_changed(self, hovered: bool):
+		self.edit_btn.setVisible(hovered)
 
 
 class NewCatalogItem(CatalogRowBase):
-	clicked = pyqtSignal()
-
 	def __init__(self):
 		super().__init__()
-
-		self.svg_widget = QSvgWidget(str(Static.COLOR_ICONS / "new_folder_pictogram.svg"))
-		self.svg_widget.setFixedSize(18, 18)
-		self.content_layout.addWidget(self.svg_widget)
-
-		self.text_widget = TransparentLabel(Lng.new_catalog)
-		self.content_layout.addWidget(self.text_widget)
-
-	def on_click(self):
-		self.clicked.emit()
-
-	def enterEvent(self, event):
-		self.text_widget.set_style("regular", "regular", "bold")
-		return super().enterEvent(event)
-
-	def leaveEvent(self, a0):
-		self.text_widget.set_style("regular", "regular", "regular")
-		return super().leaveEvent(a0)
+		self._add_icon(Static.COLOR_ICONS / "new_folder_pictogram.svg")
+		self._add_label(Lng.new_catalog)
 
 
 class CatalogPopUp(UPopup):
