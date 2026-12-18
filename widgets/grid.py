@@ -785,6 +785,7 @@ class NewBanner(TagWidget):
 
 	def __init__(self):
 		super().__init__("")
+		self.text_widget.set_elide(False)
 		self.set_qss_style(TagWidget.qss_green)
 		self.h_lay.setContentsMargins(10, 5, 10, 5)
 		self.setMinimumHeight(0)

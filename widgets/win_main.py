@@ -679,9 +679,11 @@ class WinMain(UMainWindow):
 		self.restart_scaner_task()
 
 	def on_mf_created(self, mf: Mf, show_alert: bool = True):
-		"""Каталог создан: переключаемся на него, обновляем меню и запускаем сканер."""
+		"""Каталог создан: переключаемся на него и делаем первое сканирование, игнорируя авто-обновление."""
 		self.on_mf_clicked(mf)
-		self.restart_scaner_task()
+		# первое сканирование обязательно, даже если авто-обновление выключено;
+		# дальше каталог обрабатывается по общему правилу
+		self.restart_scaner_task(ignore_auto_update=True, mf_list=[mf])
 		self.bar_top.catalog_widget.catalog_btn_text(mf.mf_alias)
 
 		if show_alert:
