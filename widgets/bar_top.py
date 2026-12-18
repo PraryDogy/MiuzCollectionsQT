@@ -251,12 +251,16 @@ class CatalogWidget(TransparentWidget):
 		self.popup.mf_open.connect(self.mf_open_cmd)
 		self.popup.mf_open.connect(self.popup.deleteLater)
 		self.popup.mf_edit.connect(self.mf_edit_cmd)
-		self.popup.mf_new.connect(self.mf_new.emit)
+		self.popup.mf_new.connect(self.mf_new_cmd)
 		self.popup.show_below(self.button)
 
 	def mf_edit_cmd(self, mf):
 		self.popup.deleteLater()
 		QTimer.singleShot(100, lambda: self.mf_edit.emit(mf))
+
+	def mf_new_cmd(self):
+		self.popup.deleteLater()
+		QTimer.singleShot(100, lambda: self.mf_new.emit())
 
 	def mf_open_cmd(self, mf: Mf):
 		self.catalog_btn_text(mf.mf_alias)
