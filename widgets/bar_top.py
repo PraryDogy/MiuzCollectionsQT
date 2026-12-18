@@ -362,7 +362,7 @@ class NoConnectionWin(UMainWindow):
 		self.scroll_area.setWidget(self.scroll_widget)
 
 		self.scroll_layout = QVBoxLayout(self.scroll_widget)
-		self.scroll_layout.setContentsMargins(0, 5, 5, 5)
+		self.scroll_layout.setContentsMargins(0, 5, 5, 10)
 		self.scroll_layout.setSpacing(5)
 
 		btn_wid = TransparentWidget()
@@ -386,13 +386,20 @@ class NoConnectionWin(UMainWindow):
 		if len(self.findChildren(NoConnItem)) == 0:
 			self.deleteLater()
 
+		self.set_fixed_height_wraps()
+
 	def clear_layout(self):
 		for i in self.findChildren(NoConnItem):
 			i.deleteLater()
 
 	def fill_unavailable(self):
 		"""Обход Mf.items при открытии окна: список недоступных каталогов."""
-		for mf in Mf.items:
+
+		items = Mf.items
+		items = Mf.items[:2] * 13
+		items = Mf.items[:2]
+
+		for mf in items:
 			if RootProbe.is_available(mf.mf_path):
 				continue
 			item = NoConnItem(mf)
