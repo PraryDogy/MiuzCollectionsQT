@@ -272,7 +272,13 @@ class WinMain(UMainWindow):
 
 	def _render_connection_state(self):
 		"""Единственное место, которое управляет кнопкой предупреждения."""
-		self.bar_top.no_connection_btn.setVisible(bool(self._unavailable_aliases))
+		# сначала отбрасываем каталоги, которые уже доступны: набор мог устареть
+		self._unavailable_aliases = {
+			alias for alias in self._unavailable_aliases
+			if (mf := find_mf(alias)) is not None and not RootProbe.is_available(mf.mf_path)
+		}
+		visible = bool(self._unavailable_aliases)
+		self.bar_top.no_connection_btn.setVisible(visible)
 		self.bar_top.no_connection_btn.setToolTip(", ".join(sorted(self._unavailable_aliases)))
 
 	def _replace_unavailable(self, aliases):
@@ -482,7 +488,7 @@ class WinMain(UMainWindow):
 		mf = find_mf(alias)
 		if mf is None or not MfPathWidget.apply_relink(mf, old_path, new_path):
 			return
-		self._set_unavailable(alias, False)
+		self._render_connection_state()
 		if self._is_current_mf(alias):
 			self.path_bar_update(Mf.current_mf.create_abs_path(Dynamic.current_dir))
 			self.left_menu.refresh_tree()
