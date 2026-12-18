@@ -14,17 +14,19 @@ import cv2
 import numpy as np
 import sqlalchemy
 from PyQt6.QtCore import (QObject, QRectF, QRunnable, QSize, Qt, QThreadPool,
-						  pyqtSignal)
+                          pyqtSignal)
 from PyQt6.QtGui import QColor, QImage, QPainter, QPainterPath
 from sqlalchemy import literal
-from .relink import find_relinked_root
+
 from cfg import Dynamic, JsonData, Static
 from system.database import Dbase, Dirs, Thumbs
 from system.errors import ErrorReporter
 
 from .database import (DB_SCHEMA_VERSION, HIST_BINS, METADATA, Dbase, Dirs,
-					   Properties, Thumbs)
+                       Properties, Thumbs)
+from .identity import CatalogIdentity
 from .items import DataItem, ImageArrayItem, Mf, ReadableDateItem, Strings
+from .relink import find_relinked_root_with_sample
 from .stop_list import StopList
 from .utils import Utils
 
@@ -1672,7 +1674,10 @@ class MfRelinker(URunnable):
 		found = []
 		try:
 			for alias, path in self.targets:
-				result = find_relinked_root(alias, path, Dbase.main_engine)
+				if os.path.isdir(path):
+					continue
+				sample = CatalogIdentity.sample_db_images(Dbase.main_engine, alias)
+				result = find_relinked_root_with_sample(alias, path, sample)
 				if result is not None:
 					new_path, percent = result
 					found.append((alias, path, new_path, percent))

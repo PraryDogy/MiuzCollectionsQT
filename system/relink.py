@@ -34,21 +34,21 @@ def candidate_roots(mf_path: str) -> list[str]:
 	return result
 
 
-def find_relinked_root(alias: str, mf_path: str, engine) -> tuple[str, int] | None:
+def find_relinked_root_with_sample(
+	alias: str,
+	mf_path: str,
+	sample: list[tuple[str, int]],
+) -> tuple[str, int] | None:
 	"""
-	Новый корень каталога или None. Работает только если текущий путь недоступен.
-	Критерий тот же, что у сканера: выборка изображений из БД на кандидате.
+	Новый корень каталога или None. Выборка передаётся готовой: один запрос к БД на каталог.
+	Недоступный путь проверяется здесь же, чтобы не искать тома для рабочего каталога.
 	"""
-	if os.path.isdir(mf_path):
+	if not sample or os.path.isdir(mf_path):
 		return None
-	candidates = candidate_roots(mf_path)
-	if not candidates:
-		return None
-	sample = CatalogIdentity.sample_db_images(engine, alias)
-	if not sample:
-		return None   # пустая БД: сравнивать не с чем, иначе любой путь получит 100%
-	for candidate in candidates:
-		probe = Mf(mf_alias=alias, mf_paths=[candidate], mf_stop_list=[])   # только для проверки
+	for candidate in candidate_roots(mf_path):
+		probe = Mf(mf_alias=alias, mf_paths=[candidate], mf_stop_list=[])
+		if not CatalogIdentity.passes_probe(probe, sample):
+			continue
 		percent = CatalogIdentity.match_percent(probe, sample)
 		if percent >= MATCH_THRESHOLD:
 			return candidate, percent

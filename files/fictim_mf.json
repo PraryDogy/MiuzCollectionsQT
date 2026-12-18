@@ -1,0 +1,90 @@
+[
+    {
+        "mf_alias": "catalog 1",
+        "mf_paths": [
+            "/Users/Loshkarev/Desktop/Shares/catalog 1",
+            "/Users/Loshkarev/Desktop/Shares-1/catalog 1"
+        ],
+        "mf_stop_list": [],
+        "mf_current_path": null,
+        "auto_update": false
+    },
+    {
+        "mf_alias": "catalog 2",
+        "mf_paths": [
+            "/Users/Loshkarev/Desktop/Shares-1/catalog 2",
+            "/Users/Loshkarev/Desktop/Shares/catalog 2"
+        ],
+        "mf_stop_list": [],
+        "mf_current_path": null,
+        "auto_update": false
+    },
+    {
+        "mf_alias": "miuz",
+        "mf_paths": [
+            "/Volumes/shares-1/Studio/MIUZ/Photo/Art/Ready"
+        ],
+        "mf_stop_list": [
+            "/20 Leviev",
+            "/Chosed",
+            "/_Archive_Commerce_Брендинг",
+            "/LEVIEV"
+        ],
+        "mf_current_path": null,
+        "auto_update": false
+    },
+    {
+        "mf_alias": "Catalog - Ready",
+        "mf_paths": [
+            "/Volumes/shares-1/Studio/MIUZ/Photo/Catalog/Ready"
+        ],
+        "mf_stop_list": [],
+        "mf_current_path": null,
+        "auto_update": false
+    },
+    {
+        "mf_alias": "Catalog - Ready_Premium",
+        "mf_paths": [
+            "/Volumes/shares-1/Studio/MIUZ/Photo/Catalog/Ready_Premium"
+        ],
+        "mf_stop_list": [],
+        "mf_current_path": null,
+        "auto_update": false
+    },
+    {
+        "mf_alias": "Catalog - Ready_Lux",
+        "mf_paths": [
+            "/Volumes/shares-1/Studio/MIUZ/Photo/Catalog/Ready_Lux"
+        ],
+        "mf_stop_list": [],
+        "mf_current_path": null,
+        "auto_update": false
+    },
+    {
+        "mf_alias": "Catalog - Png",
+        "mf_paths": [
+            "/Volumes/shares-1/Studio/MIUZ/Photo/Catalog/Png"
+        ],
+        "mf_stop_list": [],
+        "mf_current_path": null,
+        "auto_update": false
+    },
+    {
+        "mf_alias": "Catalog - Png_Premium",
+        "mf_paths": [
+            "/Volumes/shares-1/Studio/MIUZ/Photo/Catalog/Png_Premium"
+        ],
+        "mf_stop_list": [],
+        "mf_current_path": null,
+        "auto_update": false
+    },
+    {
+        "mf_alias": "Каталог",
+        "mf_paths": [
+            "/Users/Loshkarev/Desktop/Shares-1/3D"
+        ],
+        "mf_stop_list": [],
+        "mf_current_path": null,
+        "auto_update": false
+    }
+]

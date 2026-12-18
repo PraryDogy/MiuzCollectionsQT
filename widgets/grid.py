@@ -8,7 +8,7 @@ from PyQt6.QtGui import (QAction, QColor, QContextMenuEvent, QDrag, QFont,
                          QPainter, QPixmap, QResizeEvent)
 from PyQt6.QtSvgWidgets import QSvgWidget
 from PyQt6.QtWidgets import (QApplication, QHBoxLayout, QLayout, QRubberBand,
-                             QSizePolicy, QVBoxLayout)
+                             QVBoxLayout)
 
 from cfg import Dynamic, JsonData, Static
 from system.icon_cache import gray, register
@@ -19,7 +19,7 @@ from system.runnable import (AppsScanner, ThumbArrayTask, ThumbLoadTask,
 from system.utils import Utils
 
 from ._base_widgets import (FlowLayout, TagWidget, TransparentFrame,
-                            TransparentHoverGroupBox, TransparentLabel,
+                            TransparentLabel,
                             TransparentWidget, UMenu, UPushButton,
                             UScrollVerticalArea, USep)
 from .actions import (CollageAction, CopyFiles, CopyPath, GoToThumbnail,

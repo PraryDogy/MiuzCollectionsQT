@@ -20,7 +20,6 @@ from ._base_widgets import (AllertWin, ConfirmWin, DarkGroupBox, LightGroupBox,
 							MfPathWidget, PleaseWaitWin, SaveChangesWidget,
 							TitleWidget, TransparentLabel, TransparentWidget,
 							ULineEdit, UMainWindow, UMenu, UPushButton, AutoUpdateMf)
-import re
 
 def restart_app():
 	# os.execl заменяет процесс, дальше код не выполняется

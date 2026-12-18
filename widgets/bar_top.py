@@ -1,5 +1,5 @@
 from PyQt6.QtCore import Qt, pyqtSignal, QTimer
-from PyQt6.QtGui import QAction, QIcon
+from PyQt6.QtGui import QIcon
 from PyQt6.QtSvgWidgets import QSvgWidget
 from PyQt6.QtWidgets import QGridLayout, QHBoxLayout, QSizePolicy, QVBoxLayout
 
@@ -12,7 +12,7 @@ from ._base_widgets import (ActiveButton, DarkGroupBox, LightHoverGroupBox,
                             SvgBg, TitleWidget, TransparentFrame,
                             TransparentHoverGroupBox, TransparentLabel,
                             TransparentWidget, ULineEdit, UMainWindow, UPopup,
-                            UPushButton, UScrollVerticalArea, USep, WrapLabel)
+                            UPushButton, UScrollVerticalArea, WrapLabel)
 from .win_servers import ServersWin
 from .win_text_search import WinTextSearch
 
