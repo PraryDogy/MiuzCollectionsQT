@@ -1583,7 +1583,7 @@ class WinSettings(UMainWindow):
 
 		self.exit_btn = UPushButton(Lng.exit)
 		self.exit_btn.clicked.connect(self.exit_clicked.emit)
-		btn_lay.addWidget(self.exit_btn)
+		# btn_lay.addWidget(self.exit_btn)
 
 		self.close_btn = ActiveButton(Lng.close_settings)
 		self.close_btn.clicked.connect(self.deleteLater)
