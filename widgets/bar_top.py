@@ -174,6 +174,8 @@ class CatalogItem(CatalogRowBase):
 
 		self.clicked.connect(lambda: self.mf_open.emit(self.mf))
 
+		self.setCursor(Qt.CursorShape.PointingHandCursor)
+
 	def enterEvent(self, event):
 		self.edit_lbl.show()
 		super().enterEvent(event)

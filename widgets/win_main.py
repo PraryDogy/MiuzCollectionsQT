@@ -843,8 +843,10 @@ class WinMain(UMainWindow):
 	def _reset_all_filters(self):
 		Dynamic.reset_filters()
 		self.bar_top.search_wid.reset_text()
-		if self.win_img_search:
+		try:
 			self.win_img_search.reset_img_search(load_st_grid=False)
+		except AttributeError:
+			pass
 		self.load_st_grid()
 
 	def reset_img_search(self):

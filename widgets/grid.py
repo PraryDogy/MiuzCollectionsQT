@@ -18,8 +18,8 @@ from system.runnable import (AppsScanner, ThumbArrayTask, ThumbLoadTask,
                              ThumbnailsLoader, ThumbSignals, UThreadPool)
 from system.utils import Utils
 
-from ._base_widgets import (FlowLayout, TagWidget,
-                            TransparentFrame, TransparentLabel,
+from ._base_widgets import (FlowLayout, TagWidget, TransparentFrame,
+                            TransparentHoverGroupBox, TransparentLabel,
                             TransparentWidget, UMenu, UPushButton,
                             UScrollVerticalArea, USep)
 from .actions import (CollageAction, CopyFiles, CopyPath, GoToThumbnail,
@@ -780,23 +780,22 @@ class PixmapPool:
 		self._shown.clear()
 
 
-class NewBanner(TransparentLabel):
+class NewBanner(TagWidget):
 	clicked = pyqtSignal()
 
 	def __init__(self):
 		super().__init__("")
-		self.setCursor(Qt.CursorShape.PointingHandCursor)
-		self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
-		self.setContentsMargins(0, 5, 0, 5)
-		self.set_style("regular", "regular", "bold")
+		self.set_qss_style(TagWidget.qss_green)
+		self.h_lay.setContentsMargins(10, 5, 10, 5)
+		self.setMinimumHeight(0)
+		self.setMaximumHeight(50)
 		self.hide()
-		# QTimer.singleShot(100, lambda: self.set_count(3))
 
 	def set_count(self, count: int):
 		if count <= 0:
 			self.hide()
 			return
-		self.setText(Lng.new_images_count.format(count=count))
+		self.text_widget.setText(Lng.new_images_count.format(count=count))
 		self.show()
 
 	def mouseReleaseEvent(self, event):
@@ -934,7 +933,6 @@ class Grid(UScrollVerticalArea):
 		self.rubberBand = QRubberBand(QRubberBand.Shape.Rectangle, self.viewport())
 
 		self.verticalScrollBar().valueChanged.connect(self.checkScrollValue)
-
 		Lng._register_callback(self.update_langs)
 
 	def update_langs(self):
