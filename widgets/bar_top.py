@@ -95,18 +95,41 @@ class SearchWidLineEdit(ULineEdit):
 		super().keyPressEvent(event)
 
 
-class CatalogItem(LightHoverGroupBox):
+class CatalogRowBase(TransparentWidget):
+	"""Базовая строка каталога: курсор-рука, горизонтальный лейаут, общие отступы."""
+
+	def __init__(self):
+		super().__init__()
+		self.setFixedHeight(30)
+		self.setCursor(Qt.CursorShape.PointingHandCursor)
+		self.content_layout = QHBoxLayout(self)
+		self.content_layout.setContentsMargins(5, 2, 2, 2)
+		self.content_layout.setSpacing(10)
+
+	def mouseReleaseEvent(self, event):
+		if event.button() == Qt.MouseButton.LeftButton:
+			self.on_click()
+		return super().mouseReleaseEvent(event)
+
+	def on_click(self):
+		"""Переопределяется в наследниках: что делает клик по строке."""
+		pass
+
+
+class CatalogItem(CatalogRowBase):
 	mf_open = pyqtSignal(Mf)
 	mf_edit = pyqtSignal(Mf)
 
 	def __init__(self, mf: Mf):
 		super().__init__()
-		self.setCursor(Qt.CursorShape.PointingHandCursor)
 		self.mf = mf
-		self.content_layout = QHBoxLayout(self)
-		self.content_layout.setContentsMargins(5, 2, 2, 2)
+
+		self.svg_widget = QSvgWidget(str(Static.COLOR_ICONS / "folder_pictogram.svg"))
+		self.svg_widget.setFixedSize(18, 18)
+		self.content_layout.addWidget(self.svg_widget)
 
 		self.text_widget = TransparentLabel(mf.mf_alias)
+		self.text_widget.set_elide(True, ignore_width=False)
 		self.content_layout.addWidget(self.text_widget)
 
 		self.content_layout.addSpacing(30)
@@ -115,30 +138,45 @@ class CatalogItem(LightHoverGroupBox):
 		self.edit_btn = UPushButton(Lng.edit)
 		self.edit_btn.clicked.connect(lambda: self.mf_edit.emit(self.mf))
 		self.content_layout.addWidget(self.edit_btn)
+		self.edit_btn.hide()
 
-	def mouseReleaseEvent(self, event):
-		if event.button() == Qt.MouseButton.LeftButton:
-			self.mf_open.emit(self.mf)
-		return super().mouseReleaseEvent(event)
+	def on_click(self):
+		self.mf_open.emit(self.mf)
+
+	def enterEvent(self, event):
+		self.text_widget.set_style("regular", "regular", "bold")
+		self.edit_btn.show()
+		return super().enterEvent(event)
+
+	def leaveEvent(self, a0):
+		self.text_widget.set_style("regular", "regular", "regular")
+		self.edit_btn.hide()
+		return super().leaveEvent(a0)
 
 
-class NewCatalogItem(LightHoverGroupBox):
+class NewCatalogItem(CatalogRowBase):
 	clicked = pyqtSignal()
 
 	def __init__(self):
 		super().__init__()
-		self.setCursor(Qt.CursorShape.PointingHandCursor)
-		self.content_layout = QHBoxLayout(self)
-		self.content_layout.setContentsMargins(5, 2, 2, 2)
+
+		self.svg_widget = QSvgWidget(str(Static.COLOR_ICONS / "new_folder_pictogram.svg"))
+		self.svg_widget.setFixedSize(18, 18)
+		self.content_layout.addWidget(self.svg_widget)
 
 		self.text_widget = TransparentLabel(Lng.new_catalog)
 		self.content_layout.addWidget(self.text_widget)
 
-	def mouseReleaseEvent(self, event):
-		if event.button() == Qt.MouseButton.LeftButton:
-			self.clicked.emit()
-		return super().mouseReleaseEvent(event)
+	def on_click(self):
+		self.clicked.emit()
 
+	def enterEvent(self, event):
+		self.text_widget.set_style("regular", "regular", "bold")
+		return super().enterEvent(event)
+
+	def leaveEvent(self, a0):
+		self.text_widget.set_style("regular", "regular", "regular")
+		return super().leaveEvent(a0)
 
 
 class CatalogPopUp(UPopup):
@@ -148,6 +186,7 @@ class CatalogPopUp(UPopup):
 
 	def __init__(self):
 		super().__init__()
+		self.setMaximumWidth(450)
 		self.central_layout.setSpacing(5)
 
 		for i in Mf.items:
