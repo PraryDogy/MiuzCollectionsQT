@@ -1,4 +1,4 @@
-from PyQt6.QtCore import Qt, pyqtSignal
+from PyQt6.QtCore import Qt, pyqtSignal, QTimer
 from PyQt6.QtGui import QAction, QIcon
 from PyQt6.QtSvgWidgets import QSvgWidget
 from PyQt6.QtWidgets import QGridLayout, QHBoxLayout, QSizePolicy, QVBoxLayout
@@ -158,7 +158,7 @@ class CatalogItem(CatalogRowBase):
 		self._add_icon(Static.COLOR_ICONS / "folder_pictogram.svg")
 		self._add_label(mf.mf_alias, elide=True)
 
-		self.content_layout.addSpacing(30)
+		self.content_layout.addSpacing(15)
 		self.content_layout.addStretch()
 
 		self.edit_lbl = EditLabel(Lng.edit)
@@ -250,36 +250,13 @@ class CatalogWidget(TransparentWidget):
 		self.popup = CatalogPopUp()
 		self.popup.mf_open.connect(self.mf_open_cmd)
 		self.popup.mf_open.connect(self.popup.deleteLater)
-		self.popup.mf_edit.connect(self.mf_edit.emit)
+		self.popup.mf_edit.connect(self.mf_edit_cmd)
 		self.popup.mf_new.connect(self.mf_new.emit)
 		self.popup.show_below(self.button)
 
-		# self.button_menu = UMenu(parent=self)
-		# self.button_menu.setMaximumWidth(290)
-		# self.button.setMenu(self.button_menu)
-
-		# self.rebuild_menu()
-
-	# def rebuild_menu(self):
-	# 	"""Пересобирает меню из Mf.items: каталоги могли добавиться или удалиться."""
-	# 	self.button_menu.clear()
-
-	# 	for i in Mf.items:
-	# 		action = QAction(i.mf_alias, self.button_menu)
-	# 		action.triggered.connect(lambda checked=False, mf=i: self.mf_open_cmd(mf))
-	# 		self.button_menu.addAction(action)
-
-	# 	self.button_menu.addSeparator()
-
-	# 	new_folder_action = QAction(Lng.new_catalog, self.button_menu)
-	# 	new_folder_action.triggered.connect(self.mf_new_cmd)
-	# 	self.button_menu.addAction(new_folder_action)
-
-	# 	# кнопка показывает текущий каталог
-	# 	self.catalog_btn_text(Mf.current_mf.mf_alias)
-
-	# def mf_new_cmd(self):
-	# 	self.mf_new.emit()
+	def mf_edit_cmd(self, mf):
+		self.popup.deleteLater()
+		QTimer.singleShot(100, lambda: self.mf_edit.emit(mf))
 
 	def mf_open_cmd(self, mf: Mf):
 		self.catalog_btn_text(mf.mf_alias)
