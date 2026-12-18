@@ -229,7 +229,7 @@ class NoConnectionWin(UMainWindow):
 		card = DarkGroupBox()
 		self.central_layout.addWidget(card)
 		card_lay = QVBoxLayout(card)
-		card_lay.setContentsMargins(5, 5, 5, 5)
+		card_lay.setContentsMargins(5, 5, 5, 0)
 		card_lay.setSpacing(5)
 
 		title = TitleWidget(
@@ -279,7 +279,7 @@ class NoConnectionWin(UMainWindow):
 
 	def fill_unavailable(self):
 		"""Обход Mf.items при открытии окна: список недоступных каталогов."""
-		for mf in Mf.items * 3:
+		for mf in Mf.items:
 			if RootProbe.is_available(mf.mf_path):
 				continue
 			item = NoConnItem(mf)
