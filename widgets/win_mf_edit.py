@@ -20,7 +20,7 @@ from ._base_widgets import (AllertWin, ConfirmWin, DarkGroupBox, LightGroupBox,
 							MfPathWidget, PleaseWaitWin, SaveChangesWidget,
 							TitleWidget, TransparentLabel, TransparentWidget,
 							ULineEdit, UMainWindow, UMenu, UPushButton, AutoUpdateMf)
-
+import re
 
 def restart_app():
 	# os.execl заменяет процесс, дальше код не выполняется
@@ -56,7 +56,7 @@ class MfAliasWidget(LightGroupBox):
 
 		autoname_button = UPushButton(Lng.suggest_free_name)
 		autoname_button.setIcon(QIcon(str(gray("wand.svg"))))
-		autoname_button.clicked.connect(self.auto_name_clicked.emit)
+		autoname_button.clicked.connect(self._on_autoname_clicked)
 		title.add_title_button(autoname_button)
 
 		v_layout.addSpacing(2)
@@ -89,6 +89,24 @@ class MfAliasWidget(LightGroupBox):
 		self._show_state(None)
 
 	# --- Отложенная проверка при вводе ---
+
+	def _on_autoname_clicked(self):
+		self.set_mf_name(self.suggest_free_name())
+
+	def suggest_free_name(self) -> str:
+		name = self.line_edit.text().strip()
+		base = f'{Lng.catalog} "{name}"' if name else Lng.catalog
+		n = 1
+		candidate = base
+		while self._get_error(candidate) is not None:
+			n += 1
+			candidate = f"{base} {n}"
+		return candidate
+
+	def set_mf_name(self, text: str):
+		self.line_edit.setText(text)
+		self.validate_timer.stop()
+		self._show_state(self._get_error(text))
 
 	def set_mf_name(self, text: str):
 		self.line_edit.setText(text)
