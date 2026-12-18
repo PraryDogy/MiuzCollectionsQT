@@ -17,7 +17,7 @@ from PyQt6.QtCore import (QObject, QRectF, QRunnable, QSize, Qt, QThreadPool,
 						  pyqtSignal)
 from PyQt6.QtGui import QColor, QImage, QPainter, QPainterPath
 from sqlalchemy import literal
-
+from .relink import find_relinked_root
 from cfg import Dynamic, JsonData, Static
 from system.database import Dbase, Dirs, Thumbs
 from system.errors import ErrorReporter
@@ -1652,3 +1652,30 @@ class FullToQImageTask(URunnable):
 	def task(self):
 		qimg = Utils.qimage_from_array(self.array)
 		self.sigs.ready.emit(self.req_id, self.rel_path, qimg)
+
+
+class MfRelinker(URunnable):
+	"""
+	Фоновый поиск нового корня для каталогов с недоступным путём. Mf не меняет.
+	finished_(list): [(alias, старый путь, новый путь, процент), ...]
+	"""
+
+	class Sigs(QObject):
+		finished_ = pyqtSignal(list)
+
+	def __init__(self, targets: list[tuple[str, str]]):
+		super().__init__()
+		self.sigs = MfRelinker.Sigs()
+		self.targets = list(targets)   # копия: поток не читает Mf.items
+
+	def task(self):
+		found = []
+		try:
+			for alias, path in self.targets:
+				result = find_relinked_root(alias, path, Dbase.main_engine)
+				if result is not None:
+					new_path, percent = result
+					found.append((alias, path, new_path, percent))
+		except Exception:
+			print(traceback.format_exc())
+		self.sigs.finished_.emit(found)

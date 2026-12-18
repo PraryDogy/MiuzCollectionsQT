@@ -10,18 +10,16 @@ import sqlalchemy
 from cfg import Static
 
 from .database import Dbase, Dirs, Properties, Thumbs
+from .identity import MATCH_THRESHOLD, CatalogIdentity
 from .image_reader import ImageReader
 from .items import ImageArrayItem, Mf
 from .multiprocess import BaseProcessWorker
+from .relink import find_relinked_root
 from .utils import Utils
 
 # ==========================================
 # Константы
 # ==========================================
-
-# Порог совпадения при смене пути и размер выборки для проверки каталога
-MATCH_THRESHOLD = 80
-SAMPLE_SIZE = 500
 
 # Сколько файлов обрабатывать пакетом перед записью в БД
 BATCH_SIZE = 5
@@ -111,6 +109,15 @@ class ScanUnavailable:
     """Корни недоступны. Отправляется один раз за проход."""
     mf_aliases: tuple[str, ...]
     checked: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
+class PathRelinked:
+    """Корень недоступен, найден другой том с тем же содержимым. GUI применяет путь без алерта."""
+    mf_alias: str
+    old_path: str
+    new_path: str
+    match_percent: int
 
 
 class ScanIncomplete(Exception):
@@ -240,39 +247,6 @@ def diff_dirs(finder: list[DirItem], db: list[DirItem]) -> DirsDiff:
             changed.append(f)
 
     return DirsDiff(removed, added, changed, stopped, newly_stopped)
-
-
-class CatalogIdentity:
-    """
-    Проверка, тот ли это каталог, что был сохранён в БД.
-    Берётся случайная выборка изображений из БД, их относительные пути
-    проверяются на новом корне, и сравниваются размеры файлов.
-    """
-
-    @staticmethod
-    def sample_db_images(engine: sqlalchemy.Engine, mf_alias: str) -> list[tuple[str, int]]:
-        stmt = (
-            sqlalchemy.select(Thumbs.rel_img_path, Thumbs.size)
-            .where(Thumbs.mf_alias == mf_alias)
-            .order_by(sqlalchemy.func.random())
-            .limit(SAMPLE_SIZE)
-        )
-        with engine.connect() as conn:
-            return [(rel, size) for rel, size in conn.execute(stmt)]
-
-    @staticmethod
-    def match_percent(mf: Mf, sample: list[tuple[str, int]]) -> int:
-        if not sample:
-            return 100  # в БД нет изображений, сравнивать не с чем
-        matched = 0
-        for rel_path, size in sample:
-            try:
-                st = os.stat(mf.create_abs_path(rel_path))
-            except OSError:
-                continue
-            if int(st.st_size) == size:
-                matched += 1
-        return matched * 100 // len(sample)
 
 
 def _delete_thumb_file(rel_thumb_path: str) -> bool:
@@ -621,44 +595,6 @@ class MfScan:
             self._write_dirs([replace(d, mod=PENDING_MOD) for d in to_scan])
             self.env.queue.put(DirsReady(self.mf.mf_alias))
             self.sync_images(to_scan)
-
-    def _has_changes(self, db_dirs: list[DirItem]) -> bool:
-        """
-        Быстрая проверка: есть ли вообще изменения. Нужна только как оптимизация.
-        Битая папка (stat падает) считается неизменной и не провоцирует обход.
-        Удаление считается изменением, только если родитель доступен на чтение.
-        """
-        if not db_dirs:
-            return True
-
-        stop = StopList(self.mf.mf_stop_list)
-        base_path = self.mf.mf_path.strip(os.sep)
-
-        for item in db_dirs:
-            abs_dir_path = os.path.join(os.sep, base_path, item.rel_path.strip(os.sep))
-
-            if stop.contains(item.rel_path):
-                # стоп-папка: mtime не отслеживаем, но если в БД ещё не стоит MOD,
-                # нужно её перезаписать
-                if item.mod != StopList.MOD:
-                    return True
-                continue
-
-            try:
-                stat = os.stat(abs_dir_path)
-            except FileNotFoundError:
-                # родитель доступен на чтение и папки в нём нет: её удалили
-                if os.access(os.path.dirname(abs_dir_path), os.R_OK | os.X_OK):
-                    return True
-                continue          # родитель недоступен: не знаем, не провоцируем обход
-            except OSError:
-                continue          # битая папка: считаем неизменной
-
-            # PENDING_MOD (-1) всегда меньше mtime, поэтому папка считается изменённой
-            if item.mod == StopList.MOD or int(stat.st_mtime) > item.mod:
-                return True
-
-        return False
 
     def _load_finder_dirs(self, db_mods: dict[str, int]) -> tuple[list[DirItem], set[str]]:
         """
@@ -1057,7 +993,6 @@ def _run_mf(
     if not mf.is_root_alive():
         queue.put(ScanProgress("no_connection", mf.mf_alias))
         print("scaner no connection", mf.mf_alias)
-        # sleep(3)
         return False
 
     scan = None
@@ -1069,6 +1004,21 @@ def _run_mf(
     except Exception as e:
         print("scaner run mf error", e)
     return scan is not None and scan.changed
+
+
+def _try_relink(mf: Mf, engine: sqlalchemy.Engine, queue: Queue) -> bool:
+    """Тихо ищет другой том для недоступного каталога. True: в этом проходе путь уже новый."""
+    if mf.old_mf_path is not None:
+        return False   # идёт PathMismatch, решение за пользователем
+    found = find_relinked_root(mf.mf_alias, mf.mf_path, engine)
+    if found is None:
+        return False
+    new_path, percent = found
+    old_path = mf.mf_path
+    mf.mf_path = new_path   # копия в дочернем процессе; GUI-объект меняется по сообщению
+    queue.put(PathRelinked(mf.mf_alias, old_path, new_path, percent))
+    print("relinked", mf.mf_alias, old_path, "->", new_path, percent)
+    return True
 
 
 # ==========================================
@@ -1083,14 +1033,12 @@ class BaseScaner:
         with _engine() as engine:
             for mf in mf_list:
                 checked.append(mf.mf_alias)
-                if not mf.is_root_alive():
+                if not mf.is_root_alive() and not _try_relink(mf, engine, queue):
                     unavailable.append(mf.mf_alias)
-                    checked.append(mf.mf_alias)
                     continue
                 if not mf.auto_update and not ignore_auto_update:
                     print("сканер авто обновления выключен", mf.mf_alias)
                     continue
-                checked.append(mf.mf_alias)
                 print("scaner started", mf.mf_alias, "force full:", force_full)
                 changed = _run_mf(mf, engine, queue, lambda scan: scan.run(force_full))
                 if changed:

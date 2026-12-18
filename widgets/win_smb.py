@@ -79,6 +79,7 @@ class WinSmb(UMainWindow):
 		self._timer.timeout.connect(self._tick)
 		self._timer.start(self.CHECK_MS)
 
+		self.path_widget.relink_silently()
 		self.adjustSize()
 		self.setFixedWidth(390)
 		self.set_fixed_height_wraps()

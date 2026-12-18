@@ -11,14 +11,16 @@ from system.image_reader import ImageReader
 from system.items import DataItem, Filters, Mf, RootProbe
 from system.lang import Lng
 from system.multiprocess import FilesRemover, ProcessWorker, UpdateThumb
-from system.runnable import (NewThumbnailsLoader, SetFav, 
-                             UThreadPool, Utils)
+from system.runnable import (CatalogImporter, CatalogPreparer, ImportSession,
+                             MfRelinker, MfRenamer, NewThumbnailsLoader,
+                             SetFav, UThreadPool, Utils)
 from system.scaner import (BaseScaner, DirsReady, ForcedScaner,
-                           PathCheckPassed, PathMismatch, ScanerWorker,
-                           ScanProgress, ScanUnavailable, ThumbsAdded,
-                           ThumbsRemoved)
+                           PathCheckPassed, PathMismatch, PathRelinked,
+                           ScanerWorker, ScanProgress, ScanUnavailable,
+                           ThumbsAdded, ThumbsRemoved)
 
-from ._base_widgets import AllertWin, ConfirmWin, DarkGroupBox, UMainWindow
+from ._base_widgets import (AllertWin, ConfirmWin, DarkGroupBox,
+                            MfPathWidget, UMainWindow)
 from .bar_bottom import BarBottom
 from .bar_macos import BarMacos
 from .bar_top import BarTop
@@ -52,6 +54,7 @@ def destination_dir(mf_current_path: str, current_dir: str) -> str:
 def dirs_to_rescan(abs_paths) -> set[str]:
 	"""Каталоги, которые нужно пересканировать после изменения файлов."""
 	return {os.path.dirname(p) for p in abs_paths}
+
 
 def filter_supported(paths) -> list[str]:
 	"""Оставляет файлы с поддерживаемыми расширениями (без учёта регистра)."""
@@ -139,7 +142,7 @@ class WinMain(UMainWindow):
 		self.central_layout.setContentsMargins(m.left(), m.top(), m.right(), 0)
 
 		self.ww = 1240 if JsonData.square_thumbs else 1160
-
+		self._relink_tasks: set = set()
 		self._thumb_tasks: set = set()
 		self._pending_alias: str | None = None      # каталог, для которого копятся пути
 		self._pending_paths: set[str] = set()       # rel_path, ждут пакетной вставки
@@ -471,6 +474,31 @@ class WinMain(UMainWindow):
 		self.left_menu.abs_selected_path = os.sep
 		self.left_menu.init_ui()
 		self.load_st_grid()
+
+		if not RootProbe.is_available(mf.mf_path):
+			self._relink_in_background(mf)
+
+	def _apply_relink(self, alias: str, old_path: str, new_path: str):
+		"""Новый путь найден сканером или фоновой проверкой. Применяем тихо."""
+		mf = find_mf(alias)
+		if mf is None or not MfPathWidget.apply_relink(mf, old_path, new_path):
+			return
+		self._set_unavailable(alias, False)
+		if self._is_current_mf(alias):
+			self.path_bar_update(Mf.current_mf.create_abs_path(Dynamic.current_dir))
+			self.left_menu.refresh_tree()
+			self._load_grid(keep_view=True)
+
+	def _relink_in_background(self, mf: Mf):
+		task = MfRelinker([(mf.mf_alias, mf.mf_path)])
+		self._relink_tasks.add(task)
+		task.sigs.finished_.connect(lambda found, t=task: self._on_relink_finished(found, t))
+		UThreadPool.start(task)
+
+	def _on_relink_finished(self, found: list, task):
+		self._relink_tasks.discard(task)
+		for alias, old_path, new_path, _percent in found:
+			self._apply_relink(alias, old_path, new_path)
 
 	def on_tree_clicked(self, data: tuple):
 		abs_path, rel_path = data
@@ -934,6 +962,8 @@ class WinMain(UMainWindow):
 				self.on_thumbs_added(data)
 			elif isinstance(data, ThumbsRemoved):
 				self.on_thumbs_removed(data)
+			elif isinstance(data, PathRelinked):
+				self._apply_relink(data.mf_alias, data.old_path, data.new_path)
 
 		if not alive:
 			self._flush_new_thumbs()   # последняя неполная пачка не ждёт таймера
@@ -1098,7 +1128,6 @@ class WinMain(UMainWindow):
 		Filters.write_json_data()
 		Mf.write_json_data()
 		os._exit(0)
-
 
 	def open_collage_win(self, data_items: list[DataItem]):
 		self.collage_win = WinCollage(data_items)

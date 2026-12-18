@@ -17,7 +17,7 @@ from PyQt6.QtWidgets import (QCheckBox, QFileDialog, QFrame, QGroupBox,
                              QStyleOptionViewItem, QTableWidget, QTextEdit,
                              QTreeView, QTreeWidget, QTreeWidgetItem,
                              QVBoxLayout, QWidget)
-
+from system.runnable import MfRelinker, UThreadPool
 from cfg import Static
 from system.icon_cache import gray
 from system.items import Mf, RootProbe
@@ -1526,7 +1526,7 @@ class MfPathWidget(LightHoverGroupBox):
 		self.setCursor(Qt.CursorShape.PointingHandCursor)
 		self.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Maximum)
 		self.setAcceptDrops(True)
-
+		self._relink_task = None
 		self.mf = mf
 		self.draft_mf_path = mf.mf_path if mf else None
 
@@ -1592,6 +1592,37 @@ class MfPathWidget(LightHoverGroupBox):
 		self.title_wid.raise_()
 		self.update_ui()
 
+	@staticmethod
+	def apply_relink(mf: Mf, old_path: str, new_path: str) -> bool:
+		"""
+		Тихая замена пути после проверки идентичности. old_mf_path не ставим:
+		проверка уже пройдена, диалог PathMismatch не нужен.
+		"""
+		if mf.mf_path != old_path:
+			return False
+		mf.mf_path = new_path
+		Mf.write_json_data()
+		return True
+
+	def relink_silently(self):
+		"""Существующий каталог с недоступным путём: тихо ищем другой том. Без алерта."""
+		if self.mf is None or not self.draft_mf_path or RootProbe.is_available(self.draft_mf_path):
+			return
+		task = MfRelinker([(self.mf.mf_alias, self.draft_mf_path)])
+		self._relink_task = task
+		task.sigs.finished_.connect(self._on_relink_found)
+		UThreadPool.start(task)
+
+	def _on_relink_found(self, found: list):
+		self._relink_task = None
+		for _alias, old, new, _percent in found:
+			# пользователь мог выбрать другой путь, пока шла проверка
+			if self.draft_mf_path != old:
+				continue
+			if self.mf is not None:
+				MfPathWidget.apply_relink(self.mf, old, new)
+			self.set_path(new)   # без changed, статус обновится на зелёный
+			
 	def _set_accent_state(self, state: str):
 		if self.accent.property("state") == state:
 			return

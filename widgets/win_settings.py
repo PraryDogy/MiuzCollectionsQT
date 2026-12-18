@@ -1360,6 +1360,7 @@ class MfSettings(PageWrapper):
 		scroll_layout.setContentsMargins(0, 0, 5, 0)
 
 		self.path_widget = MfPathWidget(mf=self.mf)
+		self.path_widget.relink_silently()
 		self.path_widget.path_chosen.connect(self._auto_apply_path)
 		scroll_layout.addWidget(self.path_widget)
 
