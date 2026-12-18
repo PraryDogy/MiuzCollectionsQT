@@ -786,6 +786,7 @@ class NewBanner(TagWidget):
 	def __init__(self):
 		super().__init__("")
 		self.text_widget.set_elide(False)
+		self.text_widget.setMaximumWidth(400)
 		self.set_qss_style(TagWidget.qss_green)
 		self.h_lay.setContentsMargins(10, 5, 10, 5)
 		self.setMinimumHeight(0)
@@ -794,7 +795,7 @@ class NewBanner(TagWidget):
 
 	def set_count(self, count: int):
 		if count <= 0:
-			self.hide()
+			# self.hide()
 			return
 		self.text_widget.setText(Lng.new_images_count.format(count=count))
 		self.show()
