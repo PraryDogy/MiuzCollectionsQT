@@ -241,6 +241,8 @@ class CatalogWidget(TransparentWidget):
 		self.button.clicked.connect(self.show_popup)
 		self.h_lay.addWidget(self.button, alignment=Qt.AlignmentFlag.AlignLeft)
 
+		register(self.button, "folder.svg")
+
 		self.h_lay.addStretch()
 
 		self.catalog_btn_text(Mf.current_mf.mf_alias)

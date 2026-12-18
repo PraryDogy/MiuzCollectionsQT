@@ -54,6 +54,18 @@ UBlackFrame {
     color: #26313d;
 }
 
+HoverGroupBox {
+    background: #f2f5f8;
+    border: 1px solid #d3dbe4;
+    border-radius: 11px;
+}
+
+HoverGroupBox[hovered="true"] {
+    background: #e9eef4;
+    border: 1px solid #a9b7c7;
+}
+
+
 LightGroupBox {
     background: #f2f5f8;
     border: 1px solid #d3dbe4;
@@ -79,21 +91,10 @@ TransparentHoverGroupBox {
 }
 
 TransparentHoverGroupBox[hovered="true"] {
-    background: #1e2a37;
-    border: 1px solid #3a4b5e;
-}
-
-
-HoverGroupBox {
-    background: #f2f5f8;
-    border: 1px solid #d3dbe4;
-    border-radius: 11px;
-}
-
-HoverGroupBox[hovered="true"] {
-    background: #e9eef4;
+    background: #dde6f0;
     border: 1px solid #a9b7c7;
 }
+
 
 USep {
     background: #cdd6e0;
