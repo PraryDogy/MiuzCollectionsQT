@@ -12,8 +12,8 @@
     {
         "mf_alias": "catalog 2",
         "mf_paths": [
-            "/Users/Loshkarev/Desktop/Shares-1/catalog 2",
-            "/Users/Loshkarev/Desktop/Shares/catalog 2"
+            "/Users/Loshkarev/Desktop/Shares/catalog 2",
+            "/Users/Loshkarev/Desktop/Shares-1/catalog 2"
         ],
         "mf_stop_list": [],
         "mf_current_path": null,
@@ -81,6 +81,7 @@
     {
         "mf_alias": "Каталог",
         "mf_paths": [
+            "/Users/Loshkarev/Desktop/Shares/3D",
             "/Users/Loshkarev/Desktop/Shares-1/3D"
         ],
         "mf_stop_list": [],
