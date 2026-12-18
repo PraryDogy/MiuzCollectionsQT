@@ -396,8 +396,8 @@ class NoConnectionWin(UMainWindow):
 		"""Обход Mf.items при открытии окна: список недоступных каталогов."""
 
 		items = Mf.items
-		items = Mf.items[:2] * 13
-		items = Mf.items[:2]
+		# items = Mf.items[:2] * 13
+		# items = Mf.items[:2]
 
 		for mf in items:
 			if RootProbe.is_available(mf.mf_path):
@@ -475,6 +475,7 @@ class BarTop(TransparentFrame):
 		right_lay.addStretch()
 
 		self.no_connection_btn = SvgBg(Static.COLOR_ICONS / "yellow_warning.svg", 28, 14)
+		self.no_connection_btn.hide()   # по умолчанию скрыта: показывает WinMain
 		self.no_connection_btn.clicked_.connect(self.open_no_connection_window)
 		right_lay.addWidget(self.no_connection_btn)
 

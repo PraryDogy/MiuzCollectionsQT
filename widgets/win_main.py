@@ -281,6 +281,8 @@ class WinMain(UMainWindow):
 		self.bar_top.no_connection_btn.setVisible(visible)
 		self.bar_top.no_connection_btn.setToolTip(", ".join(sorted(self._unavailable_aliases)))
 
+		# print(visible, self._unavailable_aliases)
+
 	def _replace_unavailable(self, aliases):
 		"""Полная картина от сканера: заменяет состояние целиком."""
 		self._unavailable_aliases = set(aliases)
