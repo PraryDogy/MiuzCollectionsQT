@@ -123,6 +123,19 @@ LightHoverGroupBox[hovered="true"] {
     border: 1px solid #3a4b5e;
 }
 
+
+TransparentHoverGroupBox {
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 11px;
+}
+
+TransparentHoverGroupBox[hovered="true"] {
+    background: #1e2a37;
+    border: 1px solid #3a4b5e;
+}
+
+
 USep {
     background: #223040;
     border: none;

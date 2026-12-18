@@ -8,11 +8,11 @@ from system.icon_cache import gray, register
 from system.items import Mf, RootProbe
 from system.lang import Lng
 
-from ._base_widgets import (ActiveButton, DarkGroupBox, UPopup,
-                            LightHoverGroupBox, SvgBg, TitleWidget,
-                            TransparentFrame, TransparentLabel,
-                            TransparentWidget, ULineEdit, UMainWindow, UMenu,
-                            UPushButton, UScrollVerticalArea, WrapLabel, USep)
+from ._base_widgets import (ActiveButton, DarkGroupBox, LightHoverGroupBox,
+                            SvgBg, TitleWidget, TransparentFrame,
+                            TransparentHoverGroupBox, TransparentLabel,
+                            TransparentWidget, ULineEdit, UMainWindow, UPopup,
+                            UPushButton, UScrollVerticalArea, USep, WrapLabel)
 from .win_servers import ServersWin
 from .win_text_search import WinTextSearch
 
@@ -95,8 +95,23 @@ class SearchWidLineEdit(ULineEdit):
 		super().keyPressEvent(event)
 
 
-class CatalogRowBase(TransparentWidget):
-	"""Базовая строка каталога: иконка и подпись, hover-стили, клик по строке."""
+class EditLabel(TransparentLabel):
+	clicked = pyqtSignal()
+
+	def __init__(self, text: str):
+		super().__init__(text)
+		self.setCursor(Qt.CursorShape.PointingHandCursor)
+
+	def mouseReleaseEvent(self, event):
+		if event.button() == Qt.MouseButton.LeftButton:
+			self.clicked.emit()
+			event.accept()
+			return
+		super().mouseReleaseEvent(event)
+
+
+class CatalogRowBase(TransparentHoverGroupBox):
+	"""Базовая строка каталога: иконка и подпись, клик по строке."""
 
 	ROW_HEIGHT = 30
 	ICON_SIZE = 18
@@ -105,20 +120,17 @@ class CatalogRowBase(TransparentWidget):
 
 	def __init__(self):
 		super().__init__()
-		self.label: TransparentLabel | None = None
-
-		self.setFixedHeight(self.ROW_HEIGHT)
+		# self.setFixedHeight(self.ROW_HEIGHT)
 		self.setCursor(Qt.CursorShape.PointingHandCursor)
 
 		self.content_layout = QHBoxLayout(self)
-		self.content_layout.setContentsMargins(5, 2, 2, 2)
+		self.content_layout.setContentsMargins(5, 5, 5, 5)
 		self.content_layout.setSpacing(10)
-
-	# --- Хелперы для наследников ---
 
 	def _add_icon(self, path) -> QSvgWidget:
 		icon = QSvgWidget(str(path))
 		icon.setFixedSize(self.ICON_SIZE, self.ICON_SIZE)
+		icon.setCursor(Qt.CursorShape.PointingHandCursor)
 		self.content_layout.addWidget(icon)
 		return icon
 
@@ -128,31 +140,9 @@ class CatalogRowBase(TransparentWidget):
 		if elide:
 			label.set_elide(True, ignore_width=False)
 		self.content_layout.addWidget(label)
-		self.label = label
 		return label
 
-	# --- Hover ---
-
-	def enterEvent(self, event):
-		self._set_hovered(True)
-		super().enterEvent(event)
-
-	def leaveEvent(self, event):
-		self._set_hovered(False)
-		super().leaveEvent(event)
-
-	def _set_hovered(self, hovered: bool):
-		if self.label is not None:
-			self.label.set_style("regular", "regular", "bold" if hovered else "regular", False if hovered else True)
-		self.on_hover_changed(hovered)
-
-	def on_hover_changed(self, hovered: bool):
-		"""Переопределяется в наследниках: дополнительные эффекты при наведении."""
-
-	# --- Клик ---
-
 	def mouseReleaseEvent(self, event):
-		# Клик засчитывается, только если отпускание произошло внутри строки
 		if (event.button() == Qt.MouseButton.LeftButton
 				and self.rect().contains(event.position().toPoint())):
 			self.clicked.emit()
@@ -173,22 +163,26 @@ class CatalogItem(CatalogRowBase):
 		self.content_layout.addSpacing(30)
 		self.content_layout.addStretch()
 
-		self.edit_btn = UPushButton(Lng.edit)
-		self.edit_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-		self.edit_btn.setFixedWidth(self.edit_btn.sizeHint().width())
+		self.edit_lbl = EditLabel(Lng.edit)
+		self.edit_lbl.setFixedWidth(self.edit_lbl.sizeHint().width())
 
-		policy = self.edit_btn.sizePolicy()
+		policy = self.edit_lbl.sizePolicy()
 		policy.setRetainSizeWhenHidden(True)
-		self.edit_btn.setSizePolicy(policy)
+		self.edit_lbl.setSizePolicy(policy)
 
-		self.edit_btn.clicked.connect(lambda: self.mf_edit.emit(self.mf))
-		self.content_layout.addWidget(self.edit_btn)
-		self.edit_btn.hide()
+		self.edit_lbl.clicked.connect(lambda: self.mf_edit.emit(self.mf))
+		self.content_layout.addWidget(self.edit_lbl)
+		self.edit_lbl.hide()
 
 		self.clicked.connect(lambda: self.mf_open.emit(self.mf))
 
-	def on_hover_changed(self, hovered: bool):
-		self.edit_btn.setVisible(hovered)
+	def enterEvent(self, event):
+		self.edit_lbl.show()
+		super().enterEvent(event)
+
+	def leaveEvent(self, event):
+		self.edit_lbl.hide()
+		super().leaveEvent(event)
 
 
 class NewCatalogItem(CatalogRowBase):
