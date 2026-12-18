@@ -113,18 +113,16 @@ class EditLabel(TransparentLabel):
 class CatalogRowBase(TransparentHoverGroupBox):
 	"""Базовая строка каталога: иконка и подпись, клик по строке."""
 
-	ROW_HEIGHT = 30
 	ICON_SIZE = 18
 
 	clicked = pyqtSignal()
 
 	def __init__(self):
 		super().__init__()
-		# self.setFixedHeight(self.ROW_HEIGHT)
 		self.setCursor(Qt.CursorShape.PointingHandCursor)
 
 		self.content_layout = QHBoxLayout(self)
-		self.content_layout.setContentsMargins(5, 5, 5, 5)
+		self.content_layout.setContentsMargins(10, 5, 10, 5)
 		self.content_layout.setSpacing(10)
 
 	def _add_icon(self, path) -> QSvgWidget:
@@ -201,14 +199,13 @@ class CatalogPopUp(UPopup):
 		super().__init__()
 		self.setMaximumWidth(450)
 		self.central_layout.setSpacing(5)
+		self.central_layout.setContentsMargins(5, 5, 5, 5)
 
 		for i in Mf.items:
 			item = CatalogItem(i)
 			item.mf_open.connect(self.mf_open.emit)
 			item.mf_edit.connect(self.mf_edit.emit)
 			self.central_layout.addWidget(item)
-
-		self.central_layout.addWidget(USep())
 
 		self.new_catalog = NewCatalogItem()
 		self.new_catalog.clicked.connect(self.mf_new.emit)

@@ -301,7 +301,6 @@ class WinMain(UMainWindow):
 		))
 
 	def on_mf_edit(self, mf: Mf):
-		print(123123, mf.mf_alias)
 		self.open_settings_win(mf)
 
 	def on_thumbs_added(self, data: ThumbsAdded):
