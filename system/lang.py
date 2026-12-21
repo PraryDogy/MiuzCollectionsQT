@@ -1092,3 +1092,7 @@ class Lng(metaclass=LngMeta):
 		"Эти слова не совпали ни с одним файлом в текущей папке",
 		"These words did not match any file in the current folder"
 	)
+	not_found_count = (
+		"Не найдено ({count})",
+		"Not found ({count})"
+	)

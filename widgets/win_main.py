@@ -156,6 +156,7 @@ class WinMain(UMainWindow):
 		self.stop_scaner = True
 		self.stop_list_changed = False
 		self.win_smb = None
+		self._not_found_words: list[str] = []
 
 		# состояние для восстановления сетки после авто-обновления
 		self._pending_selection: list[str] | None = None
@@ -878,11 +879,20 @@ class WinMain(UMainWindow):
 		self.grid.not_found_list.connect(
 			self.on_not_found
 		)
+		self.grid.open_not_found.connect(
+			self.open_not_found_win
+			)
 
 		self.right_layout.addWidget(self.grid)
 
-	def on_not_found(self, words: list):
-		self.not_found_win = NotFoundWin(words)
+	def on_not_found(self, words: list[str]):
+		# только запоминаем: окно откроется по нажатию на баннер
+		self._not_found_words = list(words)
+
+	def open_not_found_win(self):
+		if not self._not_found_words:
+			return
+		self.not_found_win = NotFoundWin(self._not_found_words)
 		self.not_found_win.center_to_parent(self)
 		self.not_found_win.show()
 

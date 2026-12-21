@@ -658,6 +658,19 @@ class ResetTag(GridTag):
 		self.text_widget.setText(Lng.reset_all)
 
 
+class NotFoundTag(GridTag):
+	def __init__(self, words: list[str]):
+		super().__init__(Lng.not_found_count.format(count=len(words)), "text_edit.svg")
+		self._words = words
+		self.set_qss_style(self.qss_yellow)
+		self.setToolTip(", ".join(words))
+		# крестика нет: тег сбрасывается вместе с поиском
+		self.right_svg_widget.deleteLater()
+
+	def update_langs(self):
+		self.text_widget.setText(Lng.not_found_count.format(count=len(self._words)))
+
+
 class TagsWidget(ControlsWrapper):
 	load_st_grid = pyqtSignal()
 	open_filters_win = pyqtSignal()
@@ -666,9 +679,11 @@ class TagsWidget(ControlsWrapper):
 	clear_img_search = pyqtSignal()
 	open_img_search = pyqtSignal()
 	reset_all_filters = pyqtSignal()
+	open_not_found = pyqtSignal()
 
 	def __init__(self, parent=None):
 		super().__init__(FlowLayout, 7)
+		self._not_found_words: list[str] = []
 		self._create_tags()
 
 	@staticmethod
@@ -688,6 +703,11 @@ class TagsWidget(ControlsWrapper):
 			tag = GridTextSearchTag()
 			tag.right_svg_clicked.connect(self.clear_word_search.emit)
 			tag.clicked.connect(self.open_word_search.emit)
+			self.content_layout.addWidget(tag)
+
+		if self._not_found_words:
+			tag = NotFoundTag(self._not_found_words)
+			tag.clicked.connect(self.open_not_found.emit)
 			self.content_layout.addWidget(tag)
 
 		if Dynamic.img_search_thumb_paths:
@@ -741,6 +761,11 @@ class TagsWidget(ControlsWrapper):
 			if item.widget():
 				item.widget().deleteLater()
 		self._create_tags()
+
+	def set_not_found(self, words: list[str]):
+		if words != self._not_found_words:
+			self._not_found_words = list(words)
+			self.refresh()
 
 	def hasHeightForWidth(self):
 		return True
@@ -838,6 +863,8 @@ class Grid(UScrollVerticalArea):
 	clear_img_search = pyqtSignal()
 	open_img_search = pyqtSignal()
 	reset_all_filters = pyqtSignal()
+	open_not_found = pyqtSignal()
+	not_found_list = pyqtSignal(list)
 	MAX_THUMBS = 80
 
 	def __init__(self):
@@ -924,6 +951,7 @@ class Grid(UScrollVerticalArea):
 		self.tags_widget.clear_img_search.connect(self.clear_img_search.emit)
 		self.tags_widget.clear_word_search.connect(self.clear_word_search.emit)
 		self.tags_widget.reset_all_filters.connect(self.reset_all_filters.emit)
+		self.tags_widget.open_not_found.connect(self.open_not_found.emit)
 		tags_lay.addWidget(self.tags_widget)
 
 		self.scroll_layout.addWidget(self.tags_block)
@@ -1013,6 +1041,15 @@ class Grid(UScrollVerticalArea):
 			del self._sel[wid]
 			wid.set_no_frame()
 			self._notify_selection()
+
+	def on_not_found(self, words: list[str]):
+		self.set_not_found(words)
+		self.not_found_list.emit(words)
+
+	def set_not_found(self, words: list[str]):
+		# тег виден при активном поиске, даже если не найдено ни одно слово
+		show = bool(Dynamic.search_words_list) and len(words) > 0
+		self.tags_widget.set_not_found(words if show else [])
 
 	def clear_selected_widgets(self):
 		for w in self._sel:
@@ -1677,7 +1714,6 @@ class Grid(UScrollVerticalArea):
 
 class GridStandart(Grid):
 	upload_files = pyqtSignal(list)
-	not_found_list = pyqtSignal(list)
 
 	def __init__(self):
 		super().__init__()
@@ -1728,16 +1764,9 @@ class GridStandart(Grid):
 		task.sigs.finished_.connect(
 			lambda items, lid=lid, reset=reset: self._on_loaded(items, lid, reset)
 		)
-		task.sigs.not_found.connect(
-			self.on_not_found
-		)
+		task.sigs.not_found.connect(self.on_not_found)
 		self._tasks[lid] = task
 		UThreadPool.start(task)
-
-	def on_not_found(self, words: list[str]):
-		# if len(words) > 0 and len(words) != len(Dynamic.search_words_list):
-		if len(words) > 0:
-			self.not_found_list.emit(words)
 
 	def _on_loaded(self, items, load_id, reset):
 		self._tasks.pop(load_id, None)
