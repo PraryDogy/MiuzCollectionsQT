@@ -26,7 +26,6 @@ from .actions import (CollageAction, CopyFiles, CopyPath, GoToThumbnail,
 					  OpenInView, PasteFiles, RemoveFiles, RevealInFinder,
 					  Save, SetFav, UpdateThumbAction, WinInfoAction)
 
-
 class ThumbImgWidget(TransparentLabel):
 	_badge_font = None  # общий для всех миниатюр, создаётся лениво
 	_new_color = QColor(22, 120, 52)      # тёмно-зелёный: белый текст контрастен (около 5.6:1)
@@ -1678,6 +1677,7 @@ class Grid(UScrollVerticalArea):
 
 class GridStandart(Grid):
 	upload_files = pyqtSignal(list)
+	not_found_list = pyqtSignal(list)
 
 	def __init__(self):
 		super().__init__()
@@ -1736,7 +1736,7 @@ class GridStandart(Grid):
 
 	def on_not_found(self, words: list[str]):
 		if len(words) > 0 and len(words) != len(Dynamic.search_words_list):
-			print("надо показать окно")
+			self.not_found_list.emit(words)
 
 	def _on_loaded(self, items, load_id, reset):
 		self._tasks.pop(load_id, None)

@@ -11,15 +11,15 @@ from system.image_reader import ImageReader
 from system.items import DataItem, Filters, Mf, RootProbe
 from system.lang import Lng
 from system.multiprocess import FilesRemover, ProcessWorker, UpdateThumb
-from system.runnable import (MfRelinker, NewThumbnailsLoader,
-                             SetFav, UThreadPool, Utils)
+from system.runnable import (MfRelinker, NewThumbnailsLoader, SetFav,
+                             UThreadPool, Utils)
 from system.scaner import (BaseScaner, DirsReady, ForcedScaner,
                            PathCheckPassed, PathMismatch, PathRelinked,
                            ScanerWorker, ScanProgress, ScanUnavailable,
                            ThumbsAdded, ThumbsRemoved)
 
-from ._base_widgets import (AllertWin, ConfirmWin, DarkGroupBox,
-                            MfPathWidget, UMainWindow)
+from ._base_widgets import (AllertWin, ConfirmWin, DarkGroupBox, MfPathWidget,
+                            UMainWindow)
 from .bar_bottom import BarBottom
 from .bar_macos import BarMacos
 from .bar_top import BarTop
@@ -31,6 +31,7 @@ from .win_filters import WinFilters
 from .win_image_view import ImgViewItem, WinImageView
 from .win_img_search import WinImgSearch
 from .win_info import WinInfo
+from .win_not_found import NotFoundWin
 from .win_servers import ServersWin
 from .win_settings import NewMfWin, WinSettings
 from .win_smb import WinSmb
@@ -874,8 +875,16 @@ class WinMain(UMainWindow):
 		self.grid.reset_all_filters.connect(
 			lambda: self._reset_all_filters()
 		)
+		self.grid.not_found_list.connect(
+			self.on_not_found
+		)
 
 		self.right_layout.addWidget(self.grid)
+
+	def on_not_found(self, words: list):
+		self.not_found_win = NotFoundWin(words)
+		self.not_found_win.center_to_parent(self)
+		self.not_found_win.show()
 
 	def _reset_all_filters(self):
 		Dynamic.reset_filters()
