@@ -1350,6 +1350,8 @@ class Grid(UScrollVerticalArea):
 		self.ensureWidgetVisible(target)
 		self.wid_under_mouse = target
 
+		self.path_bar_update.emit(self.wid_under_mouse.data_item.abs_path)
+
 	def keyPressEvent(self, event: QKeyEvent | None) -> None:
 		def remove_files():
 			self.remove_files.emit([i.data_item.abs_path for i in self.selected_widgets])
