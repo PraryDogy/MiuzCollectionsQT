@@ -1573,7 +1573,7 @@ class WinSettings(UMainWindow):
 		self.central_layout.addStretch(1)
 
 		btn_wrapper = TransparentWidget()
-		self.central_layout.addWidget(btn_wrapper)
+		# self.central_layout.addWidget(btn_wrapper)
 		btn_lay = QHBoxLayout(btn_wrapper)
 		btn_lay.setContentsMargins(0, 10, 0, 0)
 		btn_lay.setSpacing(5)
