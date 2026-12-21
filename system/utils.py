@@ -191,16 +191,7 @@ class Utils:
 
 	@staticmethod
 	def search_key(text: str) -> str:
-		"""
-		Ключ для поиска. Обычный текст нормализуется как есть.
-		Если введён путь или имя файла, берётся имя без расширения,
-		то есть то же, что попадает в name_key.
-		"""
-		_EXT_RE = re.compile(r"\.[A-Za-z0-9]{1,5}$")
-		text = text.strip()
-		if "/" in text or "\\" in text:
-			text = os.path.basename(text.replace("\\", "/").rstrip("/"))
-			text = _EXT_RE.sub("", text)
+		"""Ключ для поиска: только буквы и цифры в нижнем регистре."""
 		return Utils.normalize_key(text)
 
 	def tinted_svg(path: str | Path, color: str) -> QByteArray:
