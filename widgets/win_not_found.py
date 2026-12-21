@@ -21,7 +21,7 @@ from system.utils import Utils
 from ._base_widgets import (ActiveButton, DarkGroupBox, FlowLayout, TagWidget,
                             TransparentFrame, TransparentLabel,
                             TransparentWidget, UMainWindow, UMenu, UPushButton,
-                            UScrollVerticalArea, USep, UTextEdit)
+                            UScrollVerticalArea, USep, UTextEdit, WrapLabel)
 
 
 class NotFoundWin(UMainWindow):
@@ -49,7 +49,7 @@ class NotFoundWin(UMainWindow):
 
         self.not_found_lay.addWidget(USep())
 
-        self.descr_widget = TransparentLabel(Lng.not_found_descr)
+        self.descr_widget = WrapLabel(self, Lng.not_found_descr)
         self.not_found_lay.addWidget(self.descr_widget)
 
         self.main_layout.addWidget(self.not_found_wid)

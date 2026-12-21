@@ -1089,6 +1089,6 @@ class Lng(metaclass=LngMeta):
 		"Not found"
 	)
 	not_found_descr = (
-		"Список ненайденных слов",
-		"Not found list"
+		"Эти слова не совпали ни с одним файлом в текущей папке",
+		"These words did not match any file in the current folder"
 	)

@@ -1735,7 +1735,8 @@ class GridStandart(Grid):
 		UThreadPool.start(task)
 
 	def on_not_found(self, words: list[str]):
-		if len(words) > 0 and len(words) != len(Dynamic.search_words_list):
+		# if len(words) > 0 and len(words) != len(Dynamic.search_words_list):
+		if len(words) > 0:
 			self.not_found_list.emit(words)
 
 	def _on_loaded(self, items, load_id, reset):
