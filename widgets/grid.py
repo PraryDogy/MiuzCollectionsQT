@@ -2,29 +2,29 @@ import os
 from contextlib import contextmanager
 
 from PyQt6.QtCore import (QMimeData, QPoint, QRect, QRectF, QSize, Qt, QTimer,
-                          QUrl, pyqtSignal)
+						  QUrl, pyqtSignal)
 from PyQt6.QtGui import (QAction, QColor, QContextMenuEvent, QDrag, QFont,
-                         QFontMetrics, QIcon, QImage, QKeyEvent, QMouseEvent,
-                         QPainter, QPixmap, QResizeEvent)
+						 QFontMetrics, QIcon, QImage, QKeyEvent, QMouseEvent,
+						 QPainter, QPixmap, QResizeEvent)
 from PyQt6.QtSvgWidgets import QSvgWidget
 from PyQt6.QtWidgets import (QApplication, QHBoxLayout, QLayout, QRubberBand,
-                             QVBoxLayout, QSizePolicy)
+							 QVBoxLayout, QSizePolicy)
 
 from cfg import Dynamic, JsonData, Static
 from system.icon_cache import gray, register
 from system.items import DataItem, Mf, ReadableDateItem
 from system.lang import Lng
 from system.runnable import (AppsScanner, ThumbArrayTask, ThumbLoadTask,
-                             ThumbnailsLoader, ThumbSignals, UThreadPool)
+							 ThumbnailsLoader, ThumbSignals, UThreadPool)
 from system.utils import Utils
 
 from ._base_widgets import (FlowLayout, TagWidget, TransparentFrame,
-                            TransparentLabel,
-                            TransparentWidget, UMenu, UPushButton,
-                            UScrollVerticalArea, USep)
+							TransparentLabel,
+							TransparentWidget, UMenu, UPushButton,
+							UScrollVerticalArea, USep)
 from .actions import (CollageAction, CopyFiles, CopyPath, GoToThumbnail,
-                      OpenInView, PasteFiles, RemoveFiles, RevealInFinder,
-                      Save, SetFav, UpdateThumbAction, WinInfoAction)
+					  OpenInView, PasteFiles, RemoveFiles, RevealInFinder,
+					  Save, SetFav, UpdateThumbAction, WinInfoAction)
 
 
 class ThumbImgWidget(TransparentLabel):
@@ -1728,8 +1728,15 @@ class GridStandart(Grid):
 		task.sigs.finished_.connect(
 			lambda items, lid=lid, reset=reset: self._on_loaded(items, lid, reset)
 		)
+		task.sigs.not_found.connect(
+			self.on_not_found
+		)
 		self._tasks[lid] = task
 		UThreadPool.start(task)
+
+	def on_not_found(self, words: list[str]):
+		if len(words) > 0 and len(words) != len(Dynamic.search_words_list):
+			print("надо показать окно")
 
 	def _on_loaded(self, items, load_id, reset):
 		self._tasks.pop(load_id, None)

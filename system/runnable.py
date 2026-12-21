@@ -182,6 +182,7 @@ class ThumbnailsLoader(URunnable):
 
 	class Sigs(QObject):
 		finished_ = pyqtSignal(list)
+		not_found = pyqtSignal(list)
 
 	def __init__(self):
 		super().__init__()
@@ -192,11 +193,30 @@ class ThumbnailsLoader(URunnable):
 		try:
 			with Dbase.main_engine.connect() as conn:
 				res = conn.execute(self.get_stmt()).fetchall()
+
+			if Dynamic.search_words_list and Dynamic.loaded_thumbs == 0:
+				self.sigs.not_found.emit(self.find_not_found(res))
+
 			self.sigs.finished_.emit(self.create_dict(res) if res else [])
 		except Exception:
 			print(traceback.format_exc())
 			self.sigs.finished_.emit([])
 
+	def find_not_found(self, res: list[tuple]) -> list[str]:
+		found_names = [Utils.make_name_key(row[0]) for row in res]
+		missing = []
+		for word in Dynamic.search_words_list:
+			key = Utils.search_key(word.strip().strip("\"'«»“”‘’"))
+			if not key:
+				continue
+			matched = any(
+				key in name or (len(name) >= self.MIN_REVERSE_KEY_LEN and name in key)
+				for name in found_names
+			)
+			if not matched:
+				missing.append(word)
+		return missing
+			
 	def create_dict(self, res: list[tuple]):
 		return build_data_items(res, self.readable_date)
 
