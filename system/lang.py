@@ -1084,3 +1084,11 @@ class Lng(metaclass=LngMeta):
 		"Новые изображения ({count})",
 		"New images ({count})",
 	)
+	not_found = (
+		"Не найдено",
+		"Not found"
+	)
+	not_found_descr = (
+		"Список ненайденных слов",
+		"Not found list"
+	)

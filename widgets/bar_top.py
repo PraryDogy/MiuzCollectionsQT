@@ -15,7 +15,7 @@ from ._base_widgets import (ActiveButton, DarkGroupBox, LightHoverGroupBox,
                             UPushButton, UScrollVerticalArea, WrapLabel)
 from .win_servers import ServersWin
 from .win_text_search import WinTextSearch
-
+from .win_text_search import WinTextSearch, enhance_text
 
 def count_unavailable() -> int:
 	return sum(1 for mf in Mf.items if not RootProbe.is_available(mf.mf_path))
@@ -30,7 +30,6 @@ class SearchWidLineEdit(ULineEdit):
 		self.setMinimumWidth(self.ww)
 		self.setMaximumWidth(self.ww * 2)
 
-		self.textChanged.connect(self.create_search)
 		self.cleared.connect(self.clear_search)
 
 		self.left_btn = QSvgWidget(str(gray("text_edit.svg")))
@@ -59,7 +58,6 @@ class SearchWidLineEdit(ULineEdit):
 	def win_text_search_cmd(self, text: str):
 		if text:
 			self.setText(text)
-			self.create_search(text)
 			self.delayed_search()
 		else:
 			self.clear_search()
@@ -73,12 +71,15 @@ class SearchWidLineEdit(ULineEdit):
 		left_y = (self.height() - self.left_btn.height()) // 2
 		self.left_btn.move(offset, left_y)
 
-	def create_search(self, new_text: str):
-		Dynamic.search_words_list = [
-			word for item in new_text.split(",") if (word := item.strip())
-		]
+	def apply_words(self) -> None:
+		"""Приводит текст поля к виду окна поиска и записывает список в Dynamic."""
+		words = enhance_text(self.text())
+		self.setText(", ".join(words))
+		Dynamic.search_words_list[:] = words
 
 	def delayed_search(self):
+		self.apply_words()
+		Dynamic.loaded_thumbs = 0
 		self.reload_thumbnails.emit()
 
 	def clear_search(self):

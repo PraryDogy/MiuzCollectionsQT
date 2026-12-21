@@ -12,6 +12,13 @@ from ._base_widgets import (ActiveButton, TitleWidget, TransparentWidget,
                             UMainWindow, UPushButton, UTextEdit, DarkGroupBox)
 
 
+def enhance_text(text: str) -> list[str]:
+	"""Разбивает текст по запятым и переносам строк, убирает пустые слова и повторы, сохраняет порядок."""
+	words = re.split(r"[,\n]+", text)
+	words = [w.strip() for w in words if w.strip()]
+	return list(dict.fromkeys(words))
+
+
 class WinTextSearch(UMainWindow):
 	ok_clicked = pyqtSignal(str)
 	reset_clicked = pyqtSignal()
@@ -33,7 +40,7 @@ class WinTextSearch(UMainWindow):
 		group_layout.setSpacing(7)
 
 		self.title_row = TitleWidget(
-			title=Lng.text_search, 
+			title=Lng.text_search,
 			descr=Lng.text_search_descr,
 			sep=True
 		)
@@ -80,15 +87,9 @@ class WinTextSearch(UMainWindow):
 
 		self.setFocus()
 
-	def _draft_words(self) -> list[str]:
-		# черновик в том же виде, что и при сохранении в Dynamic
-		text = self.text_edit.toPlainText()
-		words = re.split(r"[,\n]+", text)
-		words = [w.strip() for w in words if w.strip()]
-		return list(dict.fromkeys(words))
-
 	def format_input_text(self):
-		self.text_edit.setPlainText(", ".join(self._draft_words()))
+		words = enhance_text(self.text_edit.toPlainText())
+		self.text_edit.setPlainText(", ".join(words))
 
 	def reset_cmd(self):
 		# сброс: поле очищается всегда, сигнал только если было что-то применено
@@ -99,7 +100,7 @@ class WinTextSearch(UMainWindow):
 			self.reset_clicked.emit()
 
 	def search(self):
-		draft = self._draft_words()
+		draft = enhance_text(self.text_edit.toPlainText())
 		applied = Dynamic.search_words_list
 
 		# сигнал только если черновик отличается от применённого и есть что применять
