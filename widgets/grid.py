@@ -8,7 +8,7 @@ from PyQt6.QtGui import (QAction, QColor, QContextMenuEvent, QDrag, QFont,
 						 QPainter, QPixmap, QResizeEvent)
 from PyQt6.QtSvgWidgets import QSvgWidget
 from PyQt6.QtWidgets import (QApplication, QHBoxLayout, QLayout, QRubberBand,
-							 QVBoxLayout, QSizePolicy)
+							 QVBoxLayout)
 
 from cfg import Dynamic, JsonData, Static
 from system.icon_cache import gray, register

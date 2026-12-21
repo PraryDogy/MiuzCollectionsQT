@@ -24,7 +24,7 @@ from system.items import Mf, RootProbe
 from system.lang import Lng
 from system.themes import ThemeChanger
 from system.utils import Utils
-
+from system.icon_cache import gray, register
 
 class TransparentButton(QPushButton):
 	pass
@@ -1128,8 +1128,8 @@ class PleaseWaitWin(UMainWindow):
 		super().keyPressEvent(event)
 
 
-
-from system.icon_cache import gray, register
+class UPopupBg(UFrame):
+	pass
 
 
 class UPopup(TransparentWidget):
@@ -1147,7 +1147,7 @@ class UPopup(TransparentWidget):
 		outer.setContentsMargins(0, self.ARROW_H - 1, 0, 0)   # -1: основание хвостика заходит на рамку
 		outer.setSpacing(0)
 
-		self.popup_frame = UFrame()
+		self.popup_frame = UPopupBg()
 		outer.addWidget(self.popup_frame)
 
 		self.central_layout = QVBoxLayout(self.popup_frame)

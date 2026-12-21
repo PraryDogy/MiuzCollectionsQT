@@ -1,27 +1,11 @@
-import os
-from contextlib import contextmanager
 
-from PyQt6.QtCore import (QMimeData, QPoint, QRect, QRectF, QSize, Qt, QTimer,
-                          QUrl, pyqtSignal)
-from PyQt6.QtGui import (QAction, QColor, QContextMenuEvent, QDrag, QFont,
-                         QFontMetrics, QIcon, QImage, QKeyEvent, QMouseEvent,
-                         QPainter, QPixmap, QResizeEvent)
-from PyQt6.QtSvgWidgets import QSvgWidget
-from PyQt6.QtWidgets import (QApplication, QHBoxLayout, QLayout, QRubberBand,
-                             QSizePolicy, QVBoxLayout)
+from PyQt6.QtCore import (Qt)
+from PyQt6.QtWidgets import (QHBoxLayout, QVBoxLayout)
 
-from cfg import Dynamic, JsonData, Static
-from system.icon_cache import gray, register
-from system.items import DataItem, Mf, ReadableDateItem
 from system.lang import Lng
-from system.runnable import (AppsScanner, ThumbArrayTask, ThumbLoadTask,
-                             ThumbnailsLoader, ThumbSignals, UThreadPool)
-from system.utils import Utils
 
-from ._base_widgets import (ActiveButton, DarkGroupBox, FlowLayout, TagWidget,
-                            TransparentFrame, TransparentLabel,
-                            TransparentWidget, UMainWindow, UMenu, UPushButton,
-                            UScrollVerticalArea, USep, UTextEdit, WrapLabel)
+from ._base_widgets import (ActiveButton, DarkGroupBox, TransparentLabel,
+                            TransparentWidget, UMainWindow, USep, UTextEdit, WrapLabel)
 
 
 class NotFoundWin(UMainWindow):

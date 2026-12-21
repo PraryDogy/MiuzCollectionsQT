@@ -985,3 +985,7 @@ RightTagButton, RightTagButton:hover {
     background: #0c1319;
     border: 1px solid #364c66;
 } */
+
+/* UPopupBg {
+    border: 1px solid #314459;
+} */
