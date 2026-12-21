@@ -8,7 +8,7 @@ from PyQt6.QtGui import (QAction, QColor, QContextMenuEvent, QDrag, QFont,
                          QPainter, QPixmap, QResizeEvent)
 from PyQt6.QtSvgWidgets import QSvgWidget
 from PyQt6.QtWidgets import (QApplication, QHBoxLayout, QLayout, QRubberBand,
-                             QVBoxLayout)
+                             QVBoxLayout, QSizePolicy)
 
 from cfg import Dynamic, JsonData, Static
 from system.icon_cache import gray, register
@@ -630,7 +630,13 @@ class GridNoSubfoldersTag(GridTag):
 
 class GridTextSearchTag(GridTag):
 	def __init__(self):
-		super().__init__(", ".join(Dynamic.search_words_list), "text_edit.svg")
+		text = ", ".join(Dynamic.search_words_list)
+		if len(text) > 20:
+			short_text = f"{text[:8]}...{text[-8:]}"
+		else:
+			short_text = text
+		super().__init__(short_text, "text_edit.svg")
+		self.setToolTip(text)
 
 	def update_langs(self):
 		pass
