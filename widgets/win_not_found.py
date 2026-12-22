@@ -45,16 +45,6 @@ class NotFoundWin(UMainWindow):
         self.text_edit.setReadOnly(True)
         self.main_layout.addWidget(self.text_edit)
 
-        button_wrapper = TransparentWidget()
-        self.central_layout.addWidget(button_wrapper)
-        button_layout = QHBoxLayout(button_wrapper)
-        button_layout.setContentsMargins(0, 0, 0, 0)
-        button_layout.setSpacing(5)
-
-        close_button = ActiveButton(Lng.close)
-        close_button.clicked.connect(self.deleteLater)
-        button_layout.addWidget(close_button)
-
         self.resize(330, 330)
         self.setMinimumSize(330, 330)
 

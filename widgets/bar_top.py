@@ -361,18 +361,6 @@ class NoConnectionWin(UMainWindow):
 		self.scroll_layout.setContentsMargins(0, 5, 5, 10)
 		self.scroll_layout.setSpacing(5)
 
-		btn_wid = TransparentWidget()
-		self.central_layout.addWidget(btn_wid)
-		btn_lay = QHBoxLayout(btn_wid)
-		btn_lay.setContentsMargins(0, 0, 0, 0)
-		btn_lay.setSpacing(5)
-
-		btn_lay.addStretch()
-
-		smb_btn = ActiveButton(Lng.close)
-		smb_btn.clicked.connect(self.deleteLater)
-		btn_lay.addWidget(smb_btn)
-
 		self.update_list()
 		self.set_fixed_height_wraps()
 

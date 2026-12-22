@@ -267,6 +267,10 @@ class WrapLabel(TextMixin, QTextEdit):
 
 		self.document().contentsChanged.connect(self.updateGeometry)
 
+	def _selected_text(self) -> str:
+		selected_text = self.textCursor().selectedText()
+		return selected_text
+
 	def _text_height(self, width: int) -> int:
 		doc = self.document().clone()
 		doc.setDocumentMargin(0)  # клон может не унаследовать настройку

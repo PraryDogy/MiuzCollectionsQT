@@ -16,8 +16,9 @@ from system.multiprocess import OneFileInfo, ProcessWorker
 from system.runnable import BlurImgBgTask, UThreadPool
 from system.utils import Utils
 
-from ._base_widgets import (ActiveButton, TransparentLabel, TransparentWidget,
-                            UMainWindow, UMenu, UPushButton, DarkGroupBox)
+from ._base_widgets import (ActiveButton, DarkGroupBox, TransparentLabel,
+                            TransparentWidget, UMainWindow, UMenu, UPushButton,
+                            WrapLabel)
 
 
 class CopyPathButton(UPushButton):
@@ -101,7 +102,7 @@ class WinInfo(UMainWindow):
 		self.build_img_wid()
 		self.create_qimage()
 		self._build_info()
-		self._build_buttons()
+		# self._build_buttons()
 		self._load_info()
 
 		self.setMinimumWidth(400)
@@ -161,14 +162,12 @@ class WinInfo(UMainWindow):
 		for row, (key, caption, value) in enumerate(rows):
 			left_lbl = TransparentLabel(caption + ":")
 			left_lbl.set_style("gray", "small", "regular")
-			right_lbl = TransparentLabel(value)
+			right_lbl = WrapLabel(self, value)
 			right_lbl.set_style("regular", "small", "regular")
 			right_lbl.set_selectable(True)
 
 			left_lbl.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
 			right_lbl.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
-
-			right_lbl.set_elide(True, ignore_width=False)
 
 			self.grid_lay.addWidget(left_lbl, row, 0)
 			self.grid_lay.addItem(QSpacerItem(5, 0), row, 1)
