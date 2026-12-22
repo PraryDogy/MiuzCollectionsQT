@@ -79,7 +79,7 @@ class WinTextSearch(UMainWindow):
 		close_btn.clicked.connect(self.deleteLater)
 		btns_layout.addWidget(close_btn)
 
-		self.ok_btn = ActiveButton(Lng.search)
+		self.ok_btn = ActiveButton(Lng.start_search)
 		self.ok_btn.setIcon(self.magnifier_icon)
 		self.ok_btn.setIconSize(QSize(10, 10))
 		self.ok_btn.clicked.connect(self.search)

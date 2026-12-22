@@ -1096,3 +1096,7 @@ class Lng(metaclass=LngMeta):
 		"Не найдено ({count})",
 		"Not found ({count})"
 	)
+	start_search = (
+		"Начать поиск",
+		"Start searching"
+	)
