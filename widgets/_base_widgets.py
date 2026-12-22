@@ -579,10 +579,11 @@ class UTreeView(TransparentTreeView):
 
 
 class UPushButton(TransparentButton):
+	icon_size = (12, 12)
 	def __init__(self, text: str):
 		self._raw_text = ""      # Инициализируем переменную для хранения чистого текста
 		super().__init__("")
-		self.setIconSize(QSize(12, 12))
+		self.setIconSize(QSize(*self.icon_size))
 		self.setFixedHeight(28)
 		self.setText(text)       # Вызываем наш переопределенный setText
 		self.ensurePolished()
@@ -1174,10 +1175,13 @@ class UPopup(TransparentWidget):
 		register(self.arrow, "callout_up.svg")
 		self.arrow.raise_()
 
-	def show_below(self, anchor: QWidget, align: str = "left"):
+	def show_below(self, anchor: QWidget, align: Literal["right", "left"]):
 		self.adjustSize()
 		origin = anchor.mapToGlobal(QPoint(0, anchor.height() + 2))
-		x = origin.x() if align == "left" else origin.x() + anchor.width() - self.width()
+		if align == "right":
+			x = origin.x()
+		elif align == "left":
+			x = origin.x() + anchor.width() - self.width()
 		self.move(x, origin.y())
 
 		# острие хвостика по центру кнопки, но не дальше краёв попапа

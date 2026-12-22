@@ -122,12 +122,12 @@ class CatalogRowBase(TransparentHoverGroupBox):
 		super().__init__()
 
 		self.content_layout = QHBoxLayout(self)
-		self.content_layout.setContentsMargins(10, 5, 10, 5)
+		self.content_layout.setContentsMargins(5, 5, 5, 5)
 		self.content_layout.setSpacing(10)
 
 	def _add_icon(self, path) -> QSvgWidget:
 		icon = QSvgWidget(str(path))
-		icon.setFixedSize(self.ICON_SIZE, self.ICON_SIZE)
+		icon.setFixedSize(15, 15)
 		self.content_layout.addWidget(icon)
 		return icon
 
@@ -159,7 +159,7 @@ class CatalogItem(CatalogRowBase):
 		self.content_layout.addSpacing(15)
 		self.content_layout.addStretch()
 
-		self.edit_lbl = EditLabel(Lng.edit)
+		self.edit_lbl = EditLabel(Lng.edit_short)
 		self.edit_lbl.setFixedWidth(self.edit_lbl.sizeHint().width())
 
 		policy = self.edit_lbl.sizePolicy()

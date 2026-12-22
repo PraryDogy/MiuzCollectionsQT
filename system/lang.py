@@ -536,6 +536,10 @@ class Lng(metaclass=LngMeta):
 		"Редактировать",
 		"Edit",
 	)
+	edit_short = (
+		"Ред.",
+		"Edit",
+	)
 	edit_connection = (
 		"Редактировать подключение",
 		"Edit connection",
