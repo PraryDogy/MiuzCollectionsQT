@@ -248,7 +248,7 @@ class CatalogWidget(TransparentWidget):
 		self.popup.mf_open.connect(self.popup.deleteLater)
 		self.popup.mf_edit.connect(self.mf_edit_cmd)
 		self.popup.mf_new.connect(self.mf_new_cmd)
-		self.popup.show_below(self.button)
+		self.popup.show_below(self.button, align="right")
 
 	def mf_edit_cmd(self, mf):
 		self.popup.deleteLater()

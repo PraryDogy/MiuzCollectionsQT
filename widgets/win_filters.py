@@ -462,7 +462,7 @@ class UserTags(TransparentWidget):
 			description=Lng.choose_tag_name
 		)
 		self.text_win.setWindowTitle(Lng.new_tag)
-		self.text_win.show_below(self.new_tag)
+		self.text_win.show_below(self.new_tag, align="right")
 		self.text_win.ok_clicked.connect(ok_clicked)
 		self.text_win.show()
 
@@ -481,7 +481,7 @@ class UserTags(TransparentWidget):
 
 		self.confirm = RemoveTagWin(widget.text_widget.text())
 		self.confirm.confirm_clicked.connect(ok_clicked)
-		self.confirm.show_below(widget.right_svg_widget)
+		self.confirm.show_below(widget.right_svg_widget, align="right")
 		self.confirm.show()
 
 	def hasHeightForWidth(self):
