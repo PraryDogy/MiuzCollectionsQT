@@ -1175,14 +1175,14 @@ class UPopup(TransparentWidget):
 		self.arrow.raise_()
 
 	def show_below(self, anchor: QWidget, align: str = "left"):
+		self.adjustSize()
 		origin = anchor.mapToGlobal(QPoint(0, anchor.height() + 2))
 		x = origin.x() if align == "left" else origin.x() + anchor.width() - self.width()
 		self.move(x, origin.y())
-		self.adjustSize()
 
 		# острие хвостика по центру кнопки, но не дальше краёв попапа
 		btn_center_x = anchor.mapToGlobal(QPoint(anchor.width() // 2, 0)).x()
-		half = self.ARROW_W // 2 + 8   # 8 = радиус скругления UFrame
+		half = self.ARROW_W // 2 + 8
 		tip_x = max(half, min(self.width() - half, btn_center_x - x))
 		self.arrow.move(tip_x - self.ARROW_W // 2, 0)
 

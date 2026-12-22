@@ -165,7 +165,7 @@ class CalendarTag(UPushButton):
 	def _open_popup(self):
 		self._popup = self._popup_factory()
 		self._popup.closed.connect(self._on_popup_closed)
-		self._popup.show_below(self)
+		self._popup.show_below(self, align="right")
 
 	def _on_popup_closed(self):
 		self._popup = None
