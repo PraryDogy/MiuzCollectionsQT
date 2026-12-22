@@ -825,7 +825,7 @@ class NewBanner(TagWidget):
 
 	def set_count(self, count: int):
 		if count <= 0:
-			# self.hide()
+			self.hide()
 			return
 		self.text_widget.setText(Lng.new_images_count.format(count=count))
 		self.show()
