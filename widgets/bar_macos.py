@@ -41,13 +41,7 @@ class AboutWin(UMainWindow):
 		lbl.set_style("gray", "regular", "regular")
 		lbl.set_selectable(True)
 		self.central_layout.addWidget(lbl)
-
-		self.central_layout.addSpacing(5)
-
-		close_btn = UPushButton(Lng.close)
-		self.central_layout.addWidget(close_btn)
-		close_btn.clicked.connect(self.deleteLater)
-
+		
 		self.adjustSize()
 		self.setFixedHeight(self.height())
 
