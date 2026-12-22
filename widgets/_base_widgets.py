@@ -775,6 +775,10 @@ class TitleBar(TransparentWidget):
 		self.close_btn.installEventFilter(self)
 		self.min_btn.installEventFilter(self)
 		self.max_btn.installEventFilter(self)
+		self.set_right_spacer(False)
+
+	def set_right_spacer(self, value: bool):
+		self.right_spacer.show() if value else self.right_spacer.hide()
 
 	def set_custom_widget(self, widget: TransparentWidget):
 		# Прячем стандартный текст вместо его удаления
@@ -789,7 +793,6 @@ class TitleBar(TransparentWidget):
 				w.deleteLater()
 				
 		self.content_layout.addWidget(widget)
-		self.right_spacer.hide()
 
 	def set_title_text(self, text: str):
 		# Удаляем любые кастомные виджеты, если они были добавлены
@@ -900,11 +903,17 @@ class UMainWindow(QMainWindow):
 
 		self.register_window()
 
+	def set_titlebar_right_spacer(self, value: bool):
+		self.title_bar.set_right_spacer(value)
+
 	def set_titlebar_height(self, h: int):
 		self.title_bar.setFixedHeight(h)
 
 	def show_titlebar_sep(self):
 		self.sep_container.setVisible(True)
+
+	def set_titlebar_widget(self, widget):
+		self.title_bar.set_custom_widget(widget)
 
 	def register_window(self):
 		self.win_list.append(self)

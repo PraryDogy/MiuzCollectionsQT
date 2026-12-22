@@ -29,7 +29,7 @@ from ._base_widgets import (ActiveButton, AllertWin, ArrowActionWidget,
                             LightGroupBox, LightHoverGroupBox, MfPathWidget,
                             PleaseWaitWin, TitleWidget, TransparentFrame,
                             TransparentLabel, TransparentWidget, UListWidget, UListWidgetItem, UMainWindow, UMenu,
-                            UPushButton, UScrollVerticalArea, USep, USpinBox)
+                            UPushButton, UScrollVerticalArea, USep, USpinBox, UFrame)
 from .win_mf_edit import EditMfAliasWin, NewMfWin
 
 
@@ -1516,6 +1516,34 @@ class MfSettings(PageWrapper):
 		return super().mouseReleaseEvent(a0)
 
 
+class TitleWidget_(TransparentWidget):
+	new_catalog = pyqtSignal()
+
+	def __init__(self):
+		super().__init__()
+
+		self.content_layout = QHBoxLayout(self)
+		self.content_layout.setContentsMargins(0, 0, 0, 0)
+		self.content_layout.setSpacing(0)
+
+		self.new_catalog_btn = UPushButton(Lng.new_catalog)
+		self.new_catalog_btn.setIcon(QIcon(str(Static.COLOR_ICONS / "new_folder_pictogram.svg")))
+		self.new_catalog_btn.adjustSize()
+		self.new_catalog_btn.clicked.connect(self.new_catalog.emit)
+		self.content_layout.addWidget(self.new_catalog_btn)
+
+		self.content_layout.addStretch()
+
+		self.window_title = TransparentLabel(Lng.settings)
+		self.content_layout.addWidget(self.window_title)
+
+		self.content_layout.addStretch()
+
+	def update_langs(self):
+		self.new_catalog_btn.setText(Lng.new_catalog)
+		self.window_title.setText(Lng.settings)
+
+
 class WinSettings(UMainWindow):
 	closed = pyqtSignal()
 	mf_removed = pyqtSignal()
@@ -1535,8 +1563,14 @@ class WinSettings(UMainWindow):
 
 		self.set_always_on_top()
 		self.set_close_only()
-		self.setWindowTitle(Lng.settings)
 		self.setFixedWidth(self.WIDTH)
+
+		self.title_widget_ = TitleWidget_()
+		self.title_widget_.new_catalog.connect(self.open_new_catalog_win)
+		self.set_titlebar_widget(self.title_widget_)
+		self.set_titlebar_height(self.title_widget_.new_catalog_btn.height() + 14)
+		self.set_titlebar_right_spacer(True)
+
 		self.central_layout.setSpacing(0)
 		self.mf = mf
 
@@ -1569,36 +1603,12 @@ class WinSettings(UMainWindow):
 		self.left_menu.blockSignals(False)
 		self.init_right_side()
 
-		# кнопки внизу правой части: растяжка прижимает блок к низу
-		self.central_layout.addStretch(1)
-
-		btn_wrapper = TransparentWidget()
-		# self.central_layout.addWidget(btn_wrapper)
-		btn_lay = QHBoxLayout(btn_wrapper)
-		btn_lay.setContentsMargins(0, 10, 0, 0)
-		btn_lay.setSpacing(5)
-
-		self.new_catalog_btn = UPushButton(Lng.new_catalog)
-		self.new_catalog_btn.setIcon(QIcon(gray("add.svg")))
-		self.new_catalog_btn.clicked.connect(self.open_new_catalog_win)
-		btn_lay.addWidget(self.new_catalog_btn)
-		register(self.new_catalog_btn, "add.svg")
-
-		btn_lay.addStretch()
-
-		self.exit_btn = UPushButton(Lng.exit)
-		self.exit_btn.clicked.connect(self.exit_clicked.emit)
-		# btn_lay.addWidget(self.exit_btn)
-
-		self.close_btn = ActiveButton(Lng.close_settings)
-		self.close_btn.clicked.connect(self.deleteLater)
-		btn_lay.addWidget(self.close_btn)
-
 		Lng._register_callback(self.update_langs)
 
 		self.left_menu.setFixedHeight(605)
 		self.adjustSize()
 		self.setFixedHeight(self.height())
+
 
 	# --- Строки меню и выбор страницы ---
 
@@ -1626,10 +1636,8 @@ class WinSettings(UMainWindow):
 			self.left_menu.addItem(item)
 
 	def update_langs(self):
-		self.new_catalog_btn.setText(Lng.new_catalog)
-		self.close_btn.setText(Lng.close_settings)
+		self.title_widget_.update_langs()
 		self.left_menu.item(0).setText(Lng.general_settings)
-		self.setWindowTitle(Lng.settings)
 
 	def import_finished(self, mf: Mf):
 		self._build_left_menu()

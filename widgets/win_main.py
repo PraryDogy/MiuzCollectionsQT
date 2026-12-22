@@ -168,7 +168,7 @@ class WinMain(UMainWindow):
 		self.bar_top = BarTop()
 		# отступ справа в заголовке окна
 		self.bar_top.grid.setContentsMargins(0, 0, 10, 0)
-		self.title_bar.set_custom_widget(self.bar_top)
+		self.set_titlebar_widget(self.bar_top)
 		self.set_titlebar_height(self.bar_top.height() + 8)
 
 		self.bar_top.open_settings_win.connect(
