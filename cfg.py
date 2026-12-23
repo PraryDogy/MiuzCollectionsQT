@@ -125,6 +125,7 @@ class Dynamic:
     no_subfolders_tag_enabled: bool = False
     img_search_thumb_paths: set[str] = set()
     search_words_list: list[str] = []
+    show_together = []
 
     @classmethod
     def reset_filters(cls):

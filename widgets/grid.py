@@ -22,7 +22,7 @@ from ._base_widgets import (FlowLayout, TagWidget, TransparentFrame,
 							TransparentLabel,
 							TransparentWidget, UMenu, UPushButton,
 							UScrollVerticalArea, USep)
-from .actions import (CollageAction, CopyFiles, CopyPath, GoToThumbnail,
+from .actions import (ShowTogetherAction, CopyFiles, CopyPath, GoToThumbnail,
 					  OpenInView, PasteFiles, RemoveFiles, RevealInFinder,
 					  Save, SetFav, UpdateThumbAction, WinInfoAction)
 
@@ -671,6 +671,15 @@ class NotFoundTag(GridTag):
 		self.text_widget.setText(Lng.not_found_count.format(count=len(self._words)))
 
 
+class ShowTogetherTag(GridTag):
+	def __init__(self):
+		super().__init__(Lng.show_together, "any_icon.svg")
+
+	def update_langs(self):
+		self.text_widget.setText(Lng.show_together)
+
+
+
 class TagsWidget(ControlsWrapper):
 	load_st_grid = pyqtSignal()
 	open_filters_win = pyqtSignal()
@@ -854,7 +863,6 @@ class Grid(UScrollVerticalArea):
 	update_thumb = pyqtSignal(list)
 	go_to_thumbnail = pyqtSignal(str)
 	finished_ = pyqtSignal()
-	collage = pyqtSignal(list)
 	open_filters_win = pyqtSignal()
 	selection_count_changed = pyqtSignal(int)
 	thumb_cls = Thumb
@@ -1505,6 +1513,10 @@ class Grid(UScrollVerticalArea):
 			vp.height() - self.up_btn.height() - 20
 		)
 
+	def show_together_cmd(self, paths):
+		Dynamic.show_together.clear()
+
+
 	def wheelEvent(self, event) -> None:
 		# во время подгрузки гасим колёсико и трекпад, включая инерцию macOS
 		if self._loading_more:
@@ -1610,9 +1622,9 @@ class Grid(UScrollVerticalArea):
 			self.menu_.addAction(act)
 
 			if len(rel_paths) > 1:
-				collage = CollageAction(self.menu_)
-				collage.triggered.connect(lambda: self.collage.emit(data_items))
-				self.menu_.addAction(collage)
+				show_together = ShowTogetherAction(self.menu_)
+				show_together.triggered.connect(lambda: self.show_together_cmd(data_items))
+				self.menu_.addAction(show_together)
 
 			update_thumb = UpdateThumbAction(self.menu_, rel_paths)
 			update_thumb.triggered.connect(lambda: self.update_thumb.emit(rel_paths))

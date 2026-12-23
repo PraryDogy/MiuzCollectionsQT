@@ -25,7 +25,6 @@ from .bar_macos import BarMacos
 from .bar_top import BarTop
 from .grid import Grid, GridStandart
 from .menu_left import MenuLeft
-from .win_collage import WinCollage
 from .win_copy_files import WinCopyFiles
 from .win_filters import WinFilters
 from .win_image_view import ImgViewItem, WinImageView
@@ -849,9 +848,6 @@ class WinMain(UMainWindow):
 		self.grid.upload_files.connect(
 			lambda abs_paths: self.upload_files(abs_paths)
 		)
-		self.grid.collage.connect(
-			lambda data_items: self.open_collage_win(data_items)
-		)
 		self.grid.open_filters_win.connect(
 			lambda: self.open_filters_win()
 		)
@@ -1156,11 +1152,6 @@ class WinMain(UMainWindow):
 		Filters.write_json_data()
 		Mf.write_json_data()
 		os._exit(0)
-
-	def open_collage_win(self, data_items: list[DataItem]):
-		self.collage_win = WinCollage(data_items)
-		self.collage_win.center_to_parent(self)
-		self.collage_win.show()
 
 	def set_fav(self, data: tuple[str, int]):
 
