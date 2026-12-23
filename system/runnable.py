@@ -216,7 +216,7 @@ class ThumbnailsLoader(URunnable):
 			if not matched:
 				missing.append(word)
 		return missing
-			
+
 	def create_dict(self, res: list[tuple]):
 		return build_data_items(res, self.readable_date)
 
@@ -254,8 +254,6 @@ class ThumbnailsLoader(URunnable):
 			.where(Thumbs.mf_alias == Mf.current_mf.mf_alias)
 			.where(Thumbs.rel_img_path.ilike(f"{Utils.escape_like(rel_path)}/%", escape="\\"))
 			.order_by(-Thumbs.mod if Dynamic.sort_by_mod_enabled else -Thumbs.id)
-			.limit(Static.THUMBS_LOAD_LIMIT)
-			.offset(Dynamic.loaded_thumbs)
 		)
 
 		# стоп-папки и их поддерево не показываем, даже если миниатюры ещё не удалены сканером
@@ -310,6 +308,12 @@ class ThumbnailsLoader(URunnable):
 
 		if Dynamic.img_search_thumb_paths:
 			stmt = stmt.where(Thumbs.rel_thumb_path.in_(Dynamic.img_search_thumb_paths))
+
+		if Dynamic.show_together:
+			# режим «показать вместе»: только выбранные файлы, без пагинации
+			stmt = stmt.where(Thumbs.rel_img_path.in_(list(Dynamic.show_together)))
+		else:
+			stmt = stmt.limit(Static.THUMBS_LOAD_LIMIT).offset(Dynamic.loaded_thumbs)
 
 		return stmt
 

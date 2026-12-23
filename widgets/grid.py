@@ -673,7 +673,7 @@ class NotFoundTag(GridTag):
 
 class ShowTogetherTag(GridTag):
 	def __init__(self):
-		super().__init__(Lng.show_together, "any_icon.svg")
+		super().__init__(Lng.show_together, "restore.svg")
 
 	def update_langs(self):
 		self.text_widget.setText(Lng.show_together)
@@ -704,8 +704,13 @@ class TagsWidget(ControlsWrapper):
 			Dynamic.favs_tag_enabled,
 			Dynamic.no_subfolders_tag_enabled,
 			Dynamic.search_words_list,
-			Dynamic.img_search_thumb_paths
+			Dynamic.img_search_thumb_paths,
+			Dynamic.show_together,
 		))
+
+	def _clear_show_together(self):
+		Dynamic.show_together = set()
+		self.load_st_grid.emit()
 
 	def _create_tags(self):
 		if Dynamic.search_words_list:
@@ -737,6 +742,11 @@ class TagsWidget(ControlsWrapper):
 			tag.clicked.connect(self.open_filters_win.emit)
 			self.content_layout.addWidget(tag)
 
+		if Dynamic.show_together:
+			tag = ShowTogetherTag()
+			tag.right_svg_clicked.connect(self._clear_show_together)
+			self.content_layout.addWidget(tag)
+
 		if Dynamic.py_date_start or Dynamic.py_date_end:
 			tag = GridDatesTag()
 			tag.right_svg_clicked.connect(self.load_st_grid.emit)
@@ -752,7 +762,7 @@ class TagsWidget(ControlsWrapper):
 
 		if self._has_filters():
 			self.tag_reset = ResetTag()
-			self.tag_reset.set_qss_style(tag.qss_red)
+			self.tag_reset.set_qss_style(TagWidget.qss_red)
 			self.tag_reset.clicked.connect(self.reset_all_filters.emit)
 			self.content_layout.addWidget(self.tag_reset)
 			register(self.tag_reset.left_svg_widget, "restore.svg")
@@ -942,7 +952,6 @@ class Grid(UScrollVerticalArea):
 		self.grid_controls_widget.load_st_grid.connect(self.load_st_grid.emit)
 		self.scroll_layout.addWidget(self.grid_controls_widget)
 		self.scroll_layout.addSpacing(10)
-
 
 		self.tags_block = TransparentFrame()
 		tags_lay = QVBoxLayout(self.tags_block)
@@ -1513,9 +1522,9 @@ class Grid(UScrollVerticalArea):
 			vp.height() - self.up_btn.height() - 20
 		)
 
-	def show_together_cmd(self, paths):
-		Dynamic.show_together.clear()
-
+	def show_together_cmd(self, data_items: list[DataItem]):
+		Dynamic.show_together = {i.rel_path for i in data_items}
+		self.load_st_grid.emit()
 
 	def wheelEvent(self, event) -> None:
 		# во время подгрузки гасим колёсико и трекпад, включая инерцию macOS

@@ -136,6 +136,7 @@ class Dynamic:
         cls.no_subfolders_tag_enabled = False
         cls.img_search_thumb_paths = set()
         cls.search_words_list = []
+        cls.show_together = []
 
 class JsonData:
     app_ver = Static.APP_VERSION
