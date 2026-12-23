@@ -189,54 +189,81 @@ class CopyTask:
 			keep_all = False
 
 			for count, (src, dest) in enumerate(src_dst_urls, start=1):
-				if src.resolve() == dest.resolve():
-					dest = CopyTask.set_count_name(dest)
-
-				if dest.exists() and src.name == dest.name:
-					if keep_all:
-						dest = CopyTask.set_count_name(dest)
-
-					elif not replace_all:
-						copy_item.current_file_count = count
-						copy_item.msg = "need_replace"
-						process_queue.put(copy_item)
-
-						command = CopyTask.wait_command(gui_queue)
-
-						if command == CopyCommand.CANCEL:
-							return
-
-						if command == CopyCommand.SKIP:
-							continue
-
-						elif command == CopyCommand.REPLACE_ALL:
-							replace_all = True
-
-						elif command == CopyCommand.KEEP_ALL:
-							keep_all = True
-							dest = CopyTask.set_count_name(dest)
-
-						elif command == CopyCommand.KEEP_BOTH:
-							dest = CopyTask.set_count_name(dest)
-
-						elif command != CopyCommand.REPLACE_ONE:
-							return
-
 				copy_item.current_file_count = count
 				copy_item.msg = "none"
 				copy_item.error_traceback = ""
-				result = CopyTask.copy_file_with_progress(
-					process_queue,
-					gui_queue,
-					copy_item,
-					src,
-					dest,
-				)
 
-				if result == CopyCommand.CANCEL:
+				tmp = None
+				copied_before = copy_item.copied_bytes
+
+				try:
+					if not src.exists():
+						raise FileNotFoundError(f"Исходный файл не найден: {src!r}")
+
+					if src.resolve() == dest.resolve():
+						dest = CopyTask.set_count_name(dest)
+
+					if dest.exists() and src.name == dest.name:
+						if keep_all:
+							dest = CopyTask.set_count_name(dest)
+
+						elif not replace_all:
+							copy_item.msg = "need_replace"
+							process_queue.put(copy_item)
+
+							command = CopyTask.wait_command(gui_queue)
+
+							if command == CopyCommand.CANCEL:
+								return
+
+							if command == CopyCommand.SKIP:
+								continue
+
+							elif command == CopyCommand.REPLACE_ALL:
+								replace_all = True
+
+							elif command == CopyCommand.KEEP_ALL:
+								keep_all = True
+								dest = CopyTask.set_count_name(dest)
+
+							elif command == CopyCommand.KEEP_BOTH:
+								dest = CopyTask.set_count_name(dest)
+
+							elif command != CopyCommand.REPLACE_ONE:
+								return
+
+					copy_item.msg = "none"
+					tmp = CopyTask.tmp_path(dest)
+
+					CopyTask.copy_file_with_progress(
+						process_queue,
+						gui_queue,
+						copy_item,
+						src,
+						dest,
+						tmp,
+					)
+					copy_item.dst_urls.append(str(dest))
+
+				except InterruptedError:
+					# отмена пользователем: останавливаем всю задачу
+					if tmp is not None:
+						CopyTask.remove_tmp(tmp)
 					return
 
-				copy_item.dst_urls.append(str(dest))
+				except Exception:
+					# ошибка только этого файла: откатываем его байты и идём дальше
+					copy_item.copied_bytes = copied_before
+					if tmp is not None:
+						CopyTask.remove_tmp(tmp)
+
+					tb = traceback.format_exc()
+					print(f"[COPY ERROR] {src} -> {dest}\n{tb}", flush=True)
+
+					copy_item.msg = "file_error"
+					copy_item.error_traceback = f"Файл: {src}\n{tb}"
+					process_queue.put(copy_item)
+					continue
 
 			copy_item.current_percent = 100
 			copy_item.msg = "finished"
@@ -275,68 +302,46 @@ class CopyTask:
 			return None
 
 	@staticmethod
+	def tmp_path(dest: Path) -> Path:
+		# временный файл в той же папке: os.replace атомарен только в пределах одного тома
+		return dest.with_name(f".{dest.name}.part")
+
+	@staticmethod
 	def copy_file_with_progress(
 		process_queue: Queue,
 		gui_queue: Queue,
 		copy_item: CopyTaskItem,
 		src: Path,
 		dest: Path,
+		tmp: Path,
 	):
 		block = 4 * 1024 * 1024
-		# временный файл в той же папке: os.replace атомарен только в пределах одного тома
-		tmp = dest.with_name(f".{dest.name}.part")
-		written = 0  # сколько байт этого файла уже учтено в copied_bytes
 
-		try:
-			with open(src, "rb") as fsrc, open(tmp, "wb") as fdst:
-				while True:
-					command = CopyTask.check_command(gui_queue)
-					if command == CopyCommand.CANCEL:
-						raise InterruptedError("Копирование отменено")
+		with open(src, "rb") as fsrc, open(tmp, "wb") as fdst:
+			while True:
+				command = CopyTask.check_command(gui_queue)
+				if command == CopyCommand.CANCEL:
+					raise InterruptedError("Копирование отменено")
 
-					buf = fsrc.read(block)
-					if not buf:
-						break
+				buf = fsrc.read(block)
+				if not buf:
+					break
 
-					fdst.write(buf)
-					written += len(buf)
-					copy_item.copied_bytes += len(buf)
+				fdst.write(buf)
+				copy_item.copied_bytes += len(buf)
 
-					if copy_item.total_bytes:
-						percent = (copy_item.copied_bytes * 100) // copy_item.total_bytes
-						if percent > copy_item.current_percent:
-							copy_item.current_percent = percent
-							process_queue.put(copy_item)
+				if copy_item.total_bytes:
+					percent = (copy_item.copied_bytes * 100) // copy_item.total_bytes
+					if percent > copy_item.current_percent:
+						copy_item.current_percent = percent
+						process_queue.put(copy_item)
 
-				fdst.flush()
-				os.fsync(fdst.fileno())
+			fdst.flush()
+			os.fsync(fdst.fileno())
 
-			stat = src.stat()
-			os.utime(tmp, ns=(stat.st_atime_ns, stat.st_mtime_ns))
-			os.replace(tmp, dest)
-			return None  # успех
-
-		except InterruptedError:
-			# отмена пользователем: прерываем всю задачу
-			CopyTask.remove_tmp(tmp)
-			return CopyCommand.CANCEL
-
-		except Exception:
-			# ошибка только этого файла: откатываем его байты в прогрессе и идём дальше
-			copy_item.copied_bytes -= written
-			error = traceback.format_exc()
-			cleanup_error = CopyTask.remove_tmp(tmp)
-			if cleanup_error:
-				error += "\nОшибка удаления временного файла:\n" + cleanup_error
-
-			copy_item.msg = "file_error"
-			copy_item.error_traceback = f"Файл: {src}\n{error}"
-			process_queue.put(copy_item)
-
-			error = traceback.format_exc()
-			print(f"[COPY ERROR] {src} -> {tmp}\n{error}", flush=True)
-
-			return CopyCommand.FILE_ERROR
+		stat = src.stat()
+		os.utime(tmp, ns=(stat.st_atime_ns, stat.st_mtime_ns))
+		os.replace(tmp, dest)
 
 	@staticmethod
 	def remove_tmp(tmp: Path):
