@@ -88,6 +88,8 @@ class ReplaceWin(UMainWindow):
 		self.cancel_button.clicked.connect(self._cancel)
 		self.central_layout.addWidget(self.cancel_button)
 
+		self.central_layout.addSpacing(3)
+
 		self.replace_all_checkbox = UCheckBox(Lng.apply_to_all_files)
 		self.replace_all_checkbox.clicked.connect(self._checkbox_clicked)
 		self.replace_all_checkbox.setChecked(False)
