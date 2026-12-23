@@ -673,7 +673,7 @@ class NotFoundTag(GridTag):
 
 class ShowTogetherTag(GridTag):
 	def __init__(self):
-		super().__init__(Lng.show_together, "restore.svg")
+		super().__init__(Lng.show_together, "images.svg")
 
 	def update_langs(self):
 		self.text_widget.setText(Lng.show_together)
