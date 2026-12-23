@@ -1029,3 +1029,18 @@ RightTagButton, RightTagButton:hover {
     background: transparent;
     border: none;
 }
+
+BlackFrame {
+    background: #000000;
+    border-radius: 14px;
+    border: 1px solid #141414;
+}
+
+ImgViewMenu {
+    background: #161616;
+    border: 1px solid #1f1f1f;
+}
+
+ImgViewMenu::item:selected {
+    background: #232323;
+}

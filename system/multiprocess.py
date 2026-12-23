@@ -285,12 +285,12 @@ class CopyTask:
 		block = 4 * 1024 * 1024
 		# временный файл в той же папке: os.replace атомарен только в пределах одного тома
 		tmp = dest.with_name(f".{dest.name}.part")
+		written = 0  # сколько байт этого файла уже учтено в copied_bytes
 
 		try:
 			with open(src, "rb") as fsrc, open(tmp, "wb") as fdst:
 				while True:
 					command = CopyTask.check_command(gui_queue)
-
 					if command == CopyCommand.CANCEL:
 						raise InterruptedError("Копирование отменено")
 
@@ -299,13 +299,11 @@ class CopyTask:
 						break
 
 					fdst.write(buf)
+					written += len(buf)
 					copy_item.copied_bytes += len(buf)
 
 					if copy_item.total_bytes:
-						percent = (
-							copy_item.copied_bytes * 100
-						) // copy_item.total_bytes
-
+						percent = (copy_item.copied_bytes * 100) // copy_item.total_bytes
 						if percent > copy_item.current_percent:
 							copy_item.current_percent = percent
 							process_queue.put(copy_item)
@@ -313,33 +311,41 @@ class CopyTask:
 				fdst.flush()
 				os.fsync(fdst.fileno())
 
-			# Временные метки исходного файла
 			stat = src.stat()
 			os.utime(tmp, ns=(stat.st_atime_ns, stat.st_mtime_ns))
-
-			# Замена целевого файла только после полностью записанной копии.
-			# Если замена не удалась (например, файл занят), старый dest остаётся нетронутым.
 			os.replace(tmp, dest)
-			return None
+			return None  # успех
+
+		except InterruptedError:
+			# отмена пользователем: прерываем всю задачу
+			CopyTask.remove_tmp(tmp)
+			return CopyCommand.CANCEL
 
 		except Exception:
+			# ошибка только этого файла: откатываем его байты в прогрессе и идём дальше
+			copy_item.copied_bytes -= written
 			error = traceback.format_exc()
+			cleanup_error = CopyTask.remove_tmp(tmp)
+			if cleanup_error:
+				error += "\nОшибка удаления временного файла:\n" + cleanup_error
 
-			# Удаляем только временный файл, целевой не трогаем
-			try:
-				if tmp.exists():
-					tmp.unlink()
-			except OSError:
-				error += (
-					"\nОшибка удаления временного файла:\n"
-					+ traceback.format_exc()
-				)
-
-			copy_item.msg = "error"
-			copy_item.error_traceback = error
+			copy_item.msg = "file_error"
+			copy_item.error_traceback = f"Файл: {src}\n{error}"
 			process_queue.put(copy_item)
 
-			return CopyCommand.CANCEL
+			error = traceback.format_exc()
+			print(f"[COPY ERROR] {src} -> {tmp}\n{error}", flush=True)
+
+			return CopyCommand.FILE_ERROR
+
+	@staticmethod
+	def remove_tmp(tmp: Path):
+		try:
+			if tmp.exists():
+				tmp.unlink()
+		except OSError:
+			return traceback.format_exc()
+		return None
 
 	@staticmethod
 	def get_another_dir_urls(copy_item: CopyTaskItem):

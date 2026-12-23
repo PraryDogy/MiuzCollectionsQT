@@ -981,11 +981,17 @@ RightTagButton, RightTagButton:hover {
     border: none;
 }
 
-/* WinFilters UFrame {
-    background: #0c1319;
-    border: 1px solid #364c66;
-} */
+BlackFrame {
+    background: #000000;
+    border-radius: 14px;
+    border: 1px solid #141414;
+}
 
-/* UPopupBg {
-    border: 1px solid #314459;
-} */
+ImgViewMenu {
+    background: #161616;
+    border: 1px solid #1f1f1f;
+}
+
+ImgViewMenu::item:selected {
+    background: #232323;
+}

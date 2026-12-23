@@ -864,25 +864,31 @@ class TitleBar(TransparentWidget):
 
 
 class UFrame(TransparentFrame):
-	def __init__(self, parent=None):
-		super().__init__(parent)
+	pass
+
+
+class BlackFrame(TransparentFrame):
+	pass
 
 
 class UMainWindow(QMainWindow):
 	win_list: list["UMainWindow"] = []
 
-	def __init__(self, parent: QWidget | None = None):
+	def __init__(self, parent = None, black_mode = False):
 		super().__init__(parent)
 		self.setWindowFlags(Qt.WindowType.FramelessWindowHint)
 		self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
-		self.setup_window()
+		self.setup_window(black_mode)
 
 	def setWindowTitle(self, title: str):
 		self.title_bar.set_title_text(title)
 		return super().setWindowTitle(title)
 
-	def setup_window(self):
-		central_widget = UFrame()
+	def setup_window(self, black_mode):
+		if black_mode:
+			central_widget = BlackFrame()
+		else:
+			central_widget = UFrame()
 		self.setCentralWidget(central_widget)
 
 		self.window_layout = QVBoxLayout(central_widget)

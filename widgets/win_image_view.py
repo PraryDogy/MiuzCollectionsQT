@@ -20,7 +20,7 @@ from system.lang import Lng
 from system.multiprocess import ImageArrayItemLoader, ProcessWorker
 from system.runnable import FullToQImageTask, ThumbShowTask, UThreadPool
 
-from ._base_widgets import TransparentWidget, UMainWindow, UMenu
+from ._base_widgets import TransparentWidget, UMainWindow, UMenu, UFrame
 from .actions import CopyPath, RevealInFinder, Save, SetFav, WinInfoAction
 
 CACHE_MAX_ITEMS = 10
@@ -225,6 +225,10 @@ def _release_shm(item: ImageArrayItem):
 		pass
 
 
+class ImgViewMenu(UMenu):
+	pass
+
+
 class WinImageView(UMainWindow):
 	select_thumb = pyqtSignal(str)
 	open_win_info = pyqtSignal(DataItem)
@@ -241,7 +245,7 @@ class WinImageView(UMainWindow):
 	POLL_MS = 100   # процесс не даёт сигнала о готовности, поэтому опрашиваем очередь
 
 	def __init__(self, img_view_item: ImgViewItem):
-		super().__init__()
+		super().__init__(black_mode=True)
 
 		self.image_apps = img_view_item.image_apps
 		self.url_to_pixmap: OrderedDict[str, QPixmap] = OrderedDict()
@@ -262,8 +266,6 @@ class WinImageView(UMainWindow):
 
 		self.setMinimumSize(QSize(500, 400))
 		self.installEventFilter(self)
-
-		self.setStyleSheet("""background: black;""")
 
 		self.mouse_move_timer = QTimer(self)
 		self.mouse_move_timer.setSingleShot(True)
@@ -473,7 +475,6 @@ class WinImageView(UMainWindow):
 			self.current_data_item.filename
 		)
 
-
 # EVENTS EVENTS EVENTS EVENTS EVENTS EVENTS EVENTS EVENTS EVENTS EVENTS
 
 	def keyPressEvent(self, ev: QKeyEvent | None) -> None:
@@ -516,11 +517,11 @@ class WinImageView(UMainWindow):
 
 	def contextMenuEvent(self, ev: QContextMenuEvent | None) -> None:
 
-		self.menu_ = UMenu(parent=self)
+		self.menu_ = ImgViewMenu(parent=self)
 		rel_paths = [self.current_data_item.rel_path, ]
 		abs_paths = [self.current_data_item.abs_path, ]
 		# открыть в приложении
-		open_menu = UMenu(
+		open_menu = ImgViewMenu(
 			title=f"{Lng.open_in_app}",
 			parent=self.menu_
 		)
