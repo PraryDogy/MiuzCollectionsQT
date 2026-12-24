@@ -33,6 +33,8 @@ class ThumbImgWidget(TransparentLabel):
 	def __init__(self):
 		super().__init__()
 		self.setAlignment(Qt.AlignmentFlag.AlignCenter)
+		# клики не перехватываем: попадание считает Thumb по своим зонам
+		self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
 		self._saved_pixmap = None
 		self.badge_text = ""
 		self._is_new = False
@@ -117,6 +119,7 @@ class ThumbFilenameWid(TransparentLabel):
 		super().__init__(filename)
 		self.set_elide(True)
 		self.setAlignment(Qt.AlignmentFlag.AlignCenter)
+		self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
 
 
 class ThumbModWidget(TransparentLabel):
@@ -129,6 +132,7 @@ class ThumbModWidget(TransparentLabel):
 		self.set_elide(True)
 		self.setAlignment(Qt.AlignmentFlag.AlignCenter)
 		self.set_style("gray", "regular", "regular")
+		self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
 		self.set_text()
 
 	def _root_folder_name(self) -> str:
@@ -160,6 +164,8 @@ class Thumb(TransparentFrame):
 	def __init__(self, data_item: DataItem):
 		super().__init__()
 		self.setCursor(Qt.CursorShape.PointingHandCursor)
+		self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
+
 		self.row, self.col, self.idx = 0, 0, 0   # idx — линейный индекс в сетке
 		self.data_item = data_item
 		if self.data_item.fav:
@@ -172,6 +178,8 @@ class Thumb(TransparentFrame):
 		# запрос, который ждёт ответа: (req_id, idx размера)
 		self._req_id = 0
 		self._requested: tuple[int, int] | None = None
+		# зоны клика в координатах Thumb: реальная картинка и имя
+		self._hit_zones: list[QRect] = []
 
 		# --- Layout ---
 		self.v_lay = QVBoxLayout(self)
@@ -238,6 +246,31 @@ class Thumb(TransparentFrame):
 		self.mod_widget.set_text()
 		self.set_tooltip()
 
+	# --- Зоны клика ---
+
+	def _has_name_zone(self) -> bool:
+		return getattr(self, "filename_widget", None) is not None
+
+	def _update_hit_zones(self):
+		"""Зоны клика в координатах Thumb: только реально нарисованная картинка и имя."""
+		zones = []
+		pm = self.img_wid.pixmap()
+		if pm is not None and not pm.isNull():
+			# картинка центрируется внутри img_wid (AlignCenter)
+			dpr = pm.devicePixelRatio()
+			w = round(pm.width() / dpr)
+			h = round(pm.height() / dpr)
+			iw = self.img_wid
+			x = iw.x() + (iw.width() - w) // 2
+			y = iw.y() + (iw.height() - h) // 2
+			zones.append(QRect(x, y, w, h))
+		if self._has_name_zone():
+			zones.append(self.filename_widget.geometry())
+		self._hit_zones = zones
+
+	def is_hit(self, pos: QPoint) -> bool:
+		return any(z.contains(pos) for z in self._hit_zones)
+
 	# --- Стили ---
 
 	def _update_style(self):
@@ -288,6 +321,7 @@ class Thumb(TransparentFrame):
 		self._requested = None
 		self._shown_idx = idx
 		self.img_wid.setPixmap(QPixmap.fromImage(qimg))
+		self._update_hit_zones()
 		return True
 
 	def unload_pixmap(self):
@@ -295,6 +329,7 @@ class Thumb(TransparentFrame):
 		self.img_wid.clear()
 		self._shown_idx = None
 		self._requested = None
+		self._update_hit_zones()
 
 	def set_text_and_size(self):
 		# только геометрия, картинку не трогаем
@@ -303,6 +338,7 @@ class Thumb(TransparentFrame):
 			self._size_key = key
 			self.img_wid.setFixedSize(self.img_w, self.img_h)
 			self.setFixedWidth(self.frame_w)
+			self._update_hit_zones()
 
 	# --- Избранное ---
 
@@ -1221,10 +1257,19 @@ class Grid(UScrollVerticalArea):
 			return
 		if array is None:
 			wid.img_wid.restore_image()
+			wid._update_hit_zones()
 			return
 		idx = Dynamic.current_pixmap_size_index
 		req_id = wid.mark_requested(idx)
 		UThreadPool.start(ThumbArrayTask(rel_path, req_id, array, idx, self._thumb_signals))
+
+	def _hit_thumb(self, pos: QPoint) -> Thumb | None:
+		"""pos в координатах viewport. Возвращает миниатюру, если попали в pixmap или имя."""
+		p = self.grid_wid.mapFrom(self.viewport(), pos)
+		for wid in self._visible_widgets():
+			if wid.is_hit(wid.mapFrom(self.grid_wid, p)):
+				return wid
+		return None
 
 	def _request_pixmaps(self, widgets: list[Thumb]):
 		idx = Dynamic.current_pixmap_size_index
@@ -1451,15 +1496,12 @@ class Grid(UScrollVerticalArea):
 
 	# --- Мышь ---
 
-	def get_clicked_widget(self, a0) -> None | Thumb:
+	def get_clicked_widget(self, a0) -> Thumb | None:
 		if isinstance(a0, QMouseEvent):
-			pos = a0.globalPosition().toPoint()
+			pos = a0.pos()
 		else:
-			pos = a0.globalPos()
-		wid = QApplication.widgetAt(pos)
-		if isinstance(wid, (ThumbImgWidget, ThumbFilenameWid)):
-			return wid.parent()
-		return None
+			pos = self.viewport().mapFromGlobal(a0.globalPos())
+		return self._hit_thumb(pos)
 
 	def handle_rubber_band_selection(self, rect: QRect, ctrl: bool):
 		rect_g = QRect(self.grid_wid.mapFrom(self.viewport(), rect.topLeft()), rect.size())
