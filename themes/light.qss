@@ -1044,3 +1044,15 @@ ImgViewMenu {
 ImgViewMenu::item:selected {
     background: #232323;
 }
+
+ProgressWidget[status="ok"] {
+    color: #5c8f7e;
+}
+
+ProgressWidget[status="warning"] {
+    color: #9a8650;
+}
+
+ProgressWidget[status="loading"] {
+    color: #5a7796;
+}

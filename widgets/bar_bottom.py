@@ -126,6 +126,7 @@ class ProgressWidget(TransparentLabel):
 	set_warning = pyqtSignal()
 	set_green_checkmark = pyqtSignal()
 	set_arrow_terminal = pyqtSignal()
+	set_info = pyqtSignal()
 	path_visible_changed = pyqtSignal(bool)
 
 	def __init__(self):
@@ -137,6 +138,7 @@ class ProgressWidget(TransparentLabel):
 		self._last_progress: ScanProgress | None = None
 		self._active = False
 		self._path_visible = False
+		self._status = ""
 
 		self.total_seconds = JsonData.scaner_minutes * 60
 
@@ -155,11 +157,11 @@ class ProgressWidget(TransparentLabel):
 		self._last_progress = progress
 
 		alias, text = self.scan_progress_parts(progress)
-		self._show(alias, text, active=True)
-
 		if progress.kind == "indexing":
+			self._show(alias, text, active=True, status="ok")
 			self.set_green_checkmark.emit()
 		else:
+			self._show(alias, text, active=True, status="")
 			self.set_arrow_terminal.emit()
 
 	def show_loading(self):
@@ -167,15 +169,15 @@ class ProgressWidget(TransparentLabel):
 		self.timer.stop()
 		self._last_progress = None
 
-		self._show("", Lng.loading, active=False)
-		self.set_arrow_terminal.emit()
+		self._show("", Lng.loading, active=False, status="loading")
+		self.set_info.emit()
 
 	def show_timer(self):
 		"""Обратный отсчёт до следующего сканирования."""
 		self._last_progress = None
 		self.total_seconds = JsonData.scaner_minutes * 60
 
-		self._show("", self._timer_text(), active=False)
+		self._show("", self._timer_text(), active=False, status="")
 		self.set_arrow_terminal.emit()
 		self.timer.start(1000)
 
@@ -184,7 +186,7 @@ class ProgressWidget(TransparentLabel):
 		self.timer.stop()
 		self._last_progress = None
 
-		self._show("", "", active=False)
+		self._show("", "", active=False, status="")
 		self.set_arrow_terminal.emit()
 
 	# --- Локализация ---
@@ -192,25 +194,28 @@ class ProgressWidget(TransparentLabel):
 	def update_langs(self):
 		if self._last_progress is not None:
 			alias, text = self.scan_progress_parts(self._last_progress)
-			self._show(alias, text, active=True)
+			status = "ok" if self._last_progress.kind == "indexing" else ""
+			self._show(alias, text, active=True, status=status)
 
 		elif self.timer.isActive():
-			self._show("", self._timer_text(), active=False)
+			self._show("", self._timer_text(), active=False, status="")
 
 		elif self._last_text == Lng.loading:
-			self._show("", Lng.loading, active=False)
+			self._show("", Lng.loading, active=False, status="loading")
 
 	# --- Внутреннее ---
 
-	def _show(self, alias: str, text: str, active: bool):
+	def _show(self, alias: str, text: str, active: bool, status: str = ""):
 		full = f"{alias}{text}"
 
-		if full == self._last_text and active == self._active:
+		if full == self._last_text and active == self._active and status == self._status:
 			return
 
 		self._last_text = full
 		self._active = active
+		self._status = status
 
+		self.setProperty("status", status)
 		self.set_style(
 			"regular" if active else "gray",
 			"small",
@@ -230,7 +235,7 @@ class ProgressWidget(TransparentLabel):
 			self.timer.stop()
 			return
 
-		self._show("", self._timer_text(), active=False)
+		self._show("", self._timer_text(), active=False, status="")
 
 	def _timer_text(self) -> str:
 		minutes = self.total_seconds // 60
@@ -338,14 +343,20 @@ class BarBottom(TransparentWidget):
 
 		self.progress_svg = QSvgWidget()
 		self.progress_svg.setFixedSize(12, 12)
-		self._show_arrow()
 		progress_layout.addWidget(self.progress_svg)
 		progress_layout.addSpacing(5)
 
 		self.progress_widget = ProgressWidget()
 		self.progress_widget.set_arrow_terminal.connect(self._show_arrow)
-		self.progress_widget.set_warning.connect(lambda: self._show_color_icon("yellow_warning.svg"))
-		self.progress_widget.set_green_checkmark.connect(lambda: self._show_color_icon("green_checkmark.svg"))
+		self.progress_widget.set_warning.connect(
+			lambda: self._show_color_icon("yellow_warning.svg")
+		)
+		self.progress_widget.set_green_checkmark.connect(
+			lambda: self._show_color_icon("green_checkmark.svg")
+		)
+		self.progress_widget.set_info.connect(
+			lambda: self._show_color_icon("info.svg")
+		)
 		progress_layout.addWidget(self.progress_widget)
 
 		self.h_layout.addWidget(self.progress_block, stretch=1)
@@ -381,6 +392,7 @@ class BarBottom(TransparentWidget):
 		self.slider.clicked.connect(self.resize_thumbnails)
 		self.h_layout.addWidget(self.slider)
 
+		self._show_arrow()
 		self.set_selection_count(0)
 
 	def set_selection_count(self, selected: int, total: int = 0):

@@ -3,8 +3,8 @@
 <path d="M75 0.375C33.5775 0.375 0 33.955 0 75.375C0 116.795 33.58 150.375 75 150.375C116.42 150.375 150 116.795 150 75.375C150 33.955 116.42 0.375 75 0.375ZM57.5625 120.375L57.5125 120.325L57.47 120.375L22.5 84.375L40.0725 66.465L57.515 84.425L110.015 30.3775L127.5 48.3725L57.5625 120.375Z" fill="url(#paint0_linear_29104_21)"/>
 <defs>
 <linearGradient id="paint0_linear_29104_21" x1="75" y1="0.375" x2="75" y2="150.375" gradientUnits="userSpaceOnUse">
-<stop stop-color="#66C46A"/>
-<stop offset="1" stop-color="#338A37"/>
+<stop stop-color="#178B6B"/>
+<stop offset="1" stop-color="#065F46"/>
 </linearGradient>
 </defs>
 </svg>
