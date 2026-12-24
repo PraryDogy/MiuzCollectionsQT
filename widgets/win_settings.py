@@ -984,17 +984,6 @@ class MfRepairWin(UMainWindow):
 
 		self.central_layout.setSpacing(5)
 
-		close_wrapper = TransparentWidget()
-		close_layout = QHBoxLayout(close_wrapper)
-		close_layout.setContentsMargins(0, 0, 0, 0)
-		close_layout.setSpacing(0)
-
-		close_btn = ActiveButton(Lng.close)
-		close_btn.clicked.connect(self.deleteLater)
-		close_layout.addWidget(close_btn)
-
-		self.central_layout.addWidget(close_wrapper)
-
 		self.setFixedWidth(300)
 		self.set_fixed_height_wraps()
 
