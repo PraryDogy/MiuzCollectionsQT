@@ -1,13 +1,16 @@
 from collections import OrderedDict
 from dataclasses import dataclass
 from multiprocessing import shared_memory
+from queue import Empty
+import traceback
 
 import numpy as np
-from PyQt6.QtCore import (QEvent, QPointF, QSize, Qt, QTimer,
+from PyQt6 import sip
+from PyQt6.QtCore import (QEvent, QObject, QPointF, QSize, Qt, QTimer,
                           pyqtSignal)
 from PyQt6.QtGui import (QAction, QContextMenuEvent, QCursor, QImage,
-                         QKeyEvent, QMouseEvent, QPixmap, QResizeEvent,
-                         QTransform)
+                         QKeyEvent, QMouseEvent, QPainter, QPixmap,
+                         QResizeEvent, QTransform)
 from PyQt6.QtSvgWidgets import QSvgWidget
 from PyQt6.QtWidgets import (QApplication, QGraphicsOpacityEffect,
                              QGraphicsPixmapItem, QGraphicsScene,
@@ -18,7 +21,7 @@ from cfg import Static
 from system.items import DataItem, ImageArrayItem, Mf, RootProbe
 from system.lang import Lng
 from system.multiprocess import ImageArrayItemLoader, ProcessWorker
-from system.runnable import FullToQImageTask, ThumbShowTask, UThreadPool
+from system.runnable import ThumbShowTask, UThreadPool, URunnable
 
 from ._base_widgets import TransparentWidget, UMainWindow, UMenu, UFrame
 from .actions import CopyPath, RevealInFinder, Save, SetFav, WinInfoAction
@@ -59,12 +62,26 @@ class WinImgViewGraphics(QGraphicsView):
 			self.horizontalScrollBar().setValue(0)
 			self.verticalScrollBar().setValue(0)
 
+	def set_pixmap(self, pixmap: QPixmap):
+		if self.pixmap_item is None:
+			self.pixmap_item = QGraphicsPixmapItem(pixmap)
+			self.scene_.addItem(self.pixmap_item)
+		else:
+			self.pixmap_item.setPixmap(pixmap)
+		self.scene_.setSceneRect(self.pixmap_item.boundingRect())
+		self.zoom_fit()
+		self.horizontalScrollBar().setValue(0)
+		self.verticalScrollBar().setValue(0)
+
 	def zoom_in(self):
+		# при интерактивном зуме сглаживание выключено, чтобы не тормозить
+		self.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform, False)
 		self.scale(1.1, 1.1)
 		self.setCursor(Qt.CursorShape.OpenHandCursor)
 		self.is_zoomed = True
 
 	def zoom_out(self):
+		self.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform, False)
 		self.scale(0.9, 0.9)
 		self.setCursor(Qt.CursorShape.OpenHandCursor)
 		self.is_zoomed = True
@@ -72,6 +89,8 @@ class WinImgViewGraphics(QGraphicsView):
 	def zoom_fit(self):
 		if self.pixmap_item:
 			self.resetTransform()
+			# в режиме «вписать» сглаживание включаем: качество важнее при даунскейле
+			self.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform, True)
 			self.fitInView(self.pixmap_item, Qt.AspectRatioMode.KeepAspectRatio)
 			self.is_zoomed = False
 			self.setCursor(Qt.CursorShape.ArrowCursor)
@@ -225,6 +244,71 @@ def _release_shm(item: ImageArrayItem):
 		pass
 
 
+class ReapTask(URunnable):
+	"""Гасит процесс и освобождает shared memory в фоне, не блокируя GUI."""
+
+	def __init__(self, worker: ProcessWorker):
+		super().__init__()
+		self.worker = worker
+
+	def task(self):
+		try:
+			self.worker.process.terminate()
+			# забираем результат, который успел попасть в очередь
+			while True:
+				try:
+					_release_shm(self.worker.process_queue.get(timeout=0.05))
+				except Empty:
+					break
+		except Exception:
+			print("reap error:\n", traceback.format_exc())
+		self.worker.terminate_join()
+
+
+class ShmToQImageTask(URunnable):
+	"""Копирует массив из shared memory в QImage в фоне и освобождает shm."""
+
+	class Sigs(QObject):
+		ready = pyqtSignal(int, str, QImage)
+
+	def __init__(self, req: int, rel: str, item: ImageArrayItem):
+		super().__init__()
+		self.sigs = ShmToQImageTask.Sigs()
+		self.req = req
+		self.rel = rel
+		self.item = item
+
+	def task(self):
+		shm = None
+		arr = None
+		try:
+			shm = shared_memory.SharedMemory(name=self.item.shm_name)
+			arr = np.ndarray(
+				self.item.shape,
+				dtype=np.dtype(self.item.dtype),
+				buffer=shm.buf,
+			)
+			h, w = arr.shape[:2]
+			c = arr.shape[2] if arr.ndim == 3 else 1
+			fmt = {
+				1: QImage.Format.Format_Grayscale8,
+				3: QImage.Format.Format_RGB888,
+				4: QImage.Format.Format_RGBA8888,
+			}[c]
+			# QImage смотрит на память shm без копии, сразу делаем отвязанную копию
+			ptr = sip.voidptr(arr.ctypes.data, arr.nbytes)
+			qimg = QImage(ptr, w, h, arr.strides[0], fmt).copy()
+			self.sigs.ready.emit(self.req, self.rel, qimg)
+		except Exception:
+			print("full image copy error:\n", traceback.format_exc())
+		finally:
+			# view должен быть отпущен до close, иначе shm не закроется
+			arr = None
+			if shm is not None:
+				shm.close()
+				shm.unlink()
+
+
 class ImgViewMenu(UMenu):
 	pass
 
@@ -249,8 +333,10 @@ class WinImageView(UMainWindow):
 
 		self.image_apps = img_view_item.image_apps
 		self.url_to_pixmap: OrderedDict[str, QPixmap] = OrderedDict()
+		self._cache_total = 0
 		self.img_view_item = img_view_item
 		self.current_data_item = img_view_item.start_data_item
+		self._index = img_view_item.data_items.index(img_view_item.start_data_item)
 
 		# номер текущего запроса: результаты других запросов отбрасываются
 		self._req_id = 0
@@ -274,6 +360,7 @@ class WinImageView(UMainWindow):
 		pixmap = QPixmap(10, 10)
 		pixmap.fill(Qt.GlobalColor.black)
 		self.img_wid = WinImgViewGraphics(pixmap)
+		self.img_wid.mouse_moved.connect(self.show_all_buttons)
 		self.central_layout.addWidget(self.img_wid)
 
 		self.prev_image_btn = PrevButton(self)
@@ -302,17 +389,8 @@ class WinImageView(UMainWindow):
 		actions[flag]()
 
 	def restart_img_wid(self, pixmap: QPixmap):
-		self.img_wid.hide()  # скрываем старый
-		new_wid = WinImgViewGraphics(pixmap)
-		new_wid.mouse_moved.connect(self.show_all_buttons)
-		self.central_layout.addWidget(new_wid)
-
-		self.img_wid.deleteLater()
-		self.img_wid = new_wid
-		self.img_wid.show()
-
-		btns = (self.zoom_btns, self.prev_image_btn, self.next_image_btn)
-		for i in btns:
+		self.img_wid.set_pixmap(pixmap)
+		for i in (self.zoom_btns, self.prev_image_btn, self.next_image_btn):
 			i.raise_()
 
 	# --- загрузка: миниатюра сразу, полный размер в процессе ---
@@ -364,14 +442,7 @@ class WinImageView(UMainWindow):
 		if task is None:
 			return
 		self.read_img_task = None
-		task.terminate_join()
-		# если процесс успел положить результат в очередь, но мы его не забрали,
-		# shared memory иначе останется в системе; очистка best effort
-		try:
-			while not task.process_queue.empty():
-				_release_shm(task.process_queue.get_nowait())
-		except Exception:
-			pass
+		UThreadPool.start(ReapTask(task))
 
 	def _poll_full(self):
 		self.read_img_timer.stop()
@@ -394,19 +465,11 @@ class WinImageView(UMainWindow):
 		req = self._req_id
 		rel = self.current_data_item.rel_path
 
-		shm = shared_memory.SharedMemory(name=item.shm_name)
-		try:
-			if item.image_path != self.current_data_item.abs_path:
-				return
-			# копируем до освобождения shm: иначе QImage будет ссылаться на память, которой уже нет
-			view = np.ndarray(item.shape, dtype=np.dtype(item.dtype), buffer=shm.buf)
-			arr = view.copy()
-			del view
-		finally:
-			shm.close()
-			shm.unlink()
+		if item.image_path != self.current_data_item.abs_path:
+			_release_shm(item)   # чужой результат: только освобождаем shm
+			return
 
-		task = FullToQImageTask(req, rel, arr)
+		task = ShmToQImageTask(req, rel, item)
 		task.sigs.ready.connect(self._on_full_ready)
 		UThreadPool.start(task)
 
@@ -424,22 +487,26 @@ class WinImageView(UMainWindow):
 			self.url_to_pixmap.move_to_end(rel)   # недавно использованный — в конец
 		return pixmap
 
-	def _cache_put(self, rel: str, pixmap: QPixmap):
-		self.url_to_pixmap[rel] = pixmap
-		self.url_to_pixmap.move_to_end(rel)
-		self._cache_evict(keep=rel)
+	@staticmethod
+	def _pix_bytes(pixmap: QPixmap) -> int:
+		# 4 байта на пиксель: оценка для лимита, не точный размер
+		return pixmap.width() * pixmap.height() * 4
 
-	def _cache_bytes(self) -> int:
-		# 4 байта на пиксель: ARGB, оценка для лимита, не точный размер
-		return sum(p.width() * p.height() * 4 for p in self.url_to_pixmap.values())
+	def _cache_put(self, rel: str, pixmap: QPixmap):
+		old = self.url_to_pixmap.pop(rel, None)
+		if old is not None:
+			self._cache_total -= self._pix_bytes(old)
+		self.url_to_pixmap[rel] = pixmap
+		self._cache_total += self._pix_bytes(pixmap)
+		self._cache_evict(keep=rel)
 
 	def _cache_evict(self, keep: str):
 		# вытесняем самый давний, но текущий файл не трогаем
-		while len(self.url_to_pixmap) > CACHE_MAX_ITEMS or self._cache_bytes() > CACHE_MAX_BYTES:
+		while len(self.url_to_pixmap) > CACHE_MAX_ITEMS or self._cache_total > CACHE_MAX_BYTES:
 			victim = next((k for k in self.url_to_pixmap if k != keep), None)
 			if victim is None:
 				break
-			del self.url_to_pixmap[victim]
+			self._cache_total -= self._pix_bytes(self.url_to_pixmap.pop(victim))
 
 	def rotate(self, value: int):
 		pixmap = self.img_wid.get_pixmap()
@@ -458,14 +525,14 @@ class WinImageView(UMainWindow):
 			i.hide()
 
 	def show_all_buttons(self):
-		btns = (self.prev_image_btn, self.next_image_btn, self.zoom_btns)
-		for i in btns:
-			i.show()
+		for i in (self.prev_image_btn, self.next_image_btn, self.zoom_btns):
+			if not i.isVisible():
+				i.show()
 
 	def switch_image(self, offset):
 		items = self.img_view_item.data_items
-		current_index = items.index(self.current_data_item)
-		self.current_data_item = items[(current_index + offset) % len(items)]
+		self._index = (self._index + offset) % len(items)
+		self.current_data_item = items[self._index]
 		self.show_current()
 		if not self.img_view_item.is_selection:
 			self.select_thumb.emit(self.current_data_item.rel_path)
