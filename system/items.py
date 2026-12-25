@@ -13,7 +13,7 @@ from PyQt6.QtCore import QDate, QLocale
 
 from cfg import JsonData, Static
 
-from .image_reader import ImageReader
+from .image_reader import ImageReader, ThumbReader
 from .lang import Lng
 from .utils import Utils
 
@@ -437,6 +437,9 @@ class ImageArrayItem:
 
 	def load(self):
 		self.image_array = ImageReader.read_img(self.image_path)
+
+	def read_thumbnail(self):
+		self.image_array = ThumbReader.read_thumb(self.image_path, Static.THUMB_MAX_SIZE)
 
 	def load_shared_memory(self):
 		self.shm = shared_memory.SharedMemory(create=True, size=self.image_array.nbytes)

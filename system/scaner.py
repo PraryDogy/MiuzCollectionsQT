@@ -28,6 +28,7 @@ BATCH_SIZE = 5
 # mod = PENDING_MOD (-1): папка найдена, но её изображения ещё не проверены.
 #   Такая папка всегда считается изменённой, пока скан не дойдёт до неё.
 PENDING_MOD = -1
+FAST_READ = True
 
 
 # ==========================================
@@ -768,11 +769,18 @@ class MfScan:
 		self.progress.tick(img.abs_img_path)
 
 		array_item = ImageArrayItem(img.abs_img_path)
-		array_item.load()
-		if array_item.image_array is None:
-			thumbnail = Utils.get_broken_thumbnail()
+		if FAST_READ:
+			array_item.read_thumbnail()
+			if array_item.image_array is None:
+				thumbnail = Utils.get_broken_thumbnail()
+			else:
+				thumbnail = array_item.image_array
 		else:
-			thumbnail = array_item.resize(Static.THUMB_MAX_SIZE)
+			array_item.load()
+			if array_item.image_array is None:
+				thumbnail = Utils.get_broken_thumbnail()
+			else:
+				thumbnail = array_item.resize(Static.THUMB_MAX_SIZE)	
 
 		rel_img_path = self.mf.create_rel_path(img.abs_img_path)
 		thumb_path = self.mf.create_abs_thumb_path(rel_img_path)

@@ -370,3 +370,88 @@ class ImageReader:
 			return cls._read_pil(path)
 
 		return None
+
+
+class ThumbReader:
+	"""
+	Быстрое чтение миниатюр: встроенный эскиз, если он есть, иначе декодирование
+	с уменьшением на уровне декодера. Полный размер не декодируется.
+	Возвращает np.ndarray (H, W, 3) uint8 в sRGB или None.
+	"""
+
+	DEFAULT_MAX_SIZE = 512
+
+	@classmethod
+	def read_thumb(cls, path: str, max_size: int = DEFAULT_MAX_SIZE) -> np.ndarray | None:
+		ext = os.path.splitext(path)[1].lower()
+
+		try:
+			if ext in ImageReader.ext_raw:
+				arr = cls._raw_embedded(path, max_size)
+			elif ext in ImageReader.ext_tiff or ImageReader._sniff(path) == "tiff":
+				arr = cls._pil_draft(path, max_size)
+			elif ext in ImageReader.ext_jpeg or ext in ImageReader.ext_png:
+				arr = cls._pil_draft(path, max_size)
+			else:
+				# PSD, SVG, GIF, видео и прочее: быстрого пути нет
+				return None
+		except Exception as e:
+			_log("thumb read error", path, e)
+			return None
+
+		if arr is None:
+			return None
+		return cls._fit(arr, max_size)
+
+	@classmethod
+	def _pil_draft(cls, path: str, max_size: int):
+		"""
+		JPEG умеет декодировать с уменьшением в 1/2, 1/4, 1/8 прямо в декодере.
+		Для остальных форматов это просто полное чтение с последующим ресайзом.
+		"""
+		with Image.open(path) as img:
+			if img.format == "JPEG":
+				# draft выбирает масштаб не меньше запрошенного размера
+				img.draft("RGB", (max_size, max_size))
+			return ImageReader._pil_to_srgb(img, path)
+
+	@classmethod
+	def _raw_embedded(cls, path: str, max_size: int):
+		"""Встроенный JPEG-эскиз камеры: быстрее всего, декодируется на несколько порядков легче RAW."""
+		import rawpy
+		with rawpy.imread(path) as raw:
+			thumb = raw.extract_thumb()
+
+		if thumb.format != rawpy.ThumbFormat.JPEG:
+			return None
+
+		with Image.open(io.BytesIO(thumb.data)) as img:
+			img.draft("RGB", (max_size, max_size))
+			return ImageReader._pil_to_srgb(img, path)
+
+	@staticmethod
+	def _fit(arr: np.ndarray, max_size: int) -> np.ndarray:
+		"""Гарантирует, что наибольшая сторона не больше max_size."""
+		h, w = arr.shape[:2]
+		if max(h, w) <= max_size:
+			return arr
+		scale = max_size / max(h, w)
+		img = Image.fromarray(arr)
+		img = img.resize((max(1, round(w * scale)), max(1, round(h * scale))), Image.Resampling.BILINEAR)
+		return np.asarray(img, dtype=np.uint8)
+
+
+class ImageReaderDispatcher:
+	"""
+	Единая точка входа. is_fast_read=True: миниатюра через ThumbReader,
+	при неудаче или неподдерживаемом формате — полное чтение.
+	is_fast_read=False: всегда полное чтение через ImageReader.
+	"""
+
+	@staticmethod
+	def read(path: str, is_fast_read: bool = False, max_size: int = ThumbReader.DEFAULT_MAX_SIZE) -> np.ndarray | None:
+		if is_fast_read:
+			arr = ThumbReader.read_thumb(path, max_size)
+			if arr is not None:
+				return arr
+		return ImageReader.read_img(path)
