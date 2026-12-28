@@ -954,6 +954,8 @@ class Grid(UScrollVerticalArea):
 		self._sel_notify_enabled = True
 		self._last_sel_count = 0
 
+		self._sel_on_release: Thumb | None = None   # выделение, которое сузим при release, если не было drag
+
 		# --- Приложения для «Открыть в…» ---
 		self._image_apps: dict[str, str] = {}
 		self._apps_task = AppsScanner(Static.IMAGE_APPS)
@@ -1542,20 +1544,12 @@ class Grid(UScrollVerticalArea):
 			self.handle_rubber_band_selection(rect, a0.modifiers() == Qt.KeyboardModifier.ControlModifier)
 			return
 
-		self.wid_under_mouse = self.get_clicked_widget(a0)
-
-		if not self.wid_under_mouse:
+		# клик без drag по одной из группы: оставляем только нажатую миниатюру
+		if self._sel_on_release is not None:
+			w = self._sel_on_release
+			self._sel_on_release = None
 			self.clear_selected_widgets()
-			return
-
-		modifiers = a0.modifiers()
-		if modifiers == Qt.KeyboardModifier.ShiftModifier and self._sel:
-			self.handle_shift_click()
-		elif modifiers == Qt.KeyboardModifier.ControlModifier:
-			self.handle_control_click()
-		else:
-			self.clear_selected_widgets()
-			self._add_sel(self.wid_under_mouse)
+			self._add_sel(w)
 
 	def position_up_btn(self):
 		vp = self.viewport()
@@ -1721,12 +1715,40 @@ class Grid(UScrollVerticalArea):
 	def mousePressEvent(self, a0):
 		self.origin_pos = a0.pos()
 		self.wid_under_mouse = self.get_clicked_widget(a0)
+		self._sel_on_release = None
+
 		if self.wid_under_mouse:
 			self.path_bar_update.emit(self.wid_under_mouse.data_item.abs_path)
 		else:
 			self.path_bar_update.emit(Mf.current_mf.create_abs_path(Dynamic.current_dir))
+
+		if a0.button() == Qt.MouseButton.LeftButton:
+			self._select_on_press(a0.modifiers())
+
 		return super().mousePressEvent(a0)
 
+	def _select_on_press(self, modifiers: Qt.KeyboardModifier):
+		w = self.wid_under_mouse
+		ctrl = modifiers == Qt.KeyboardModifier.ControlModifier
+		shift = modifiers == Qt.KeyboardModifier.ShiftModifier
+
+		if w is None:
+			# Ctrl+рамка должна сохранять выделение, поэтому не сбрасываем
+			if not ctrl and not shift:
+				self.clear_selected_widgets()
+			return
+
+		if shift and self._sel:
+			self.handle_shift_click()
+		elif ctrl:
+			self.handle_control_click()
+		elif w in self._sel:
+			# уже выделен в группе: не сбрасываем, чтобы drag тащил всю группу
+			self._sel_on_release = w
+		else:
+			self.clear_selected_widgets()
+			self._add_sel(w)
+			
 	def mouseMoveEvent(self, a0):
 		try:
 			distance = (a0.pos() - self.origin_pos).manhattanLength()
