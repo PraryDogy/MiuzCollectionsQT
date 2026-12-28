@@ -1048,7 +1048,7 @@ class Grid(UScrollVerticalArea):
 
 		self.new_banner.set_count(pending)
 		self.up_btn.set_pending(pending)
-		self.up_btn.setVisible(not at_top and pending > 0)
+		self.up_btn.setVisible(not at_top)
 
 	# --- Приложения и теги ---
 
