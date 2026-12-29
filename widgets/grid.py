@@ -124,6 +124,14 @@ class ThumbFilenameWid(TransparentLabel):
 		self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
 
 
+class ThumbFilenameWrap(WrapLabel):
+	def __init__(self, parent, text):
+		super().__init__(parent, text)
+
+		# self.set_style("regular", "small", "regular")
+		self.setAlignment(Qt.AlignmentFlag.AlignCenter)
+
+
 class ThumbModWidget(TransparentLabel):
 	"""Подпись даты изменения. При show_root добавляется вторая строка с каталогом."""
 
@@ -272,9 +280,7 @@ class Thumb(TransparentFrame):
 		self.v_lay.addSpacing(2)
 
 		if self.wrap_names:
-			self.filename_widget = WrapLabel(self, self._caption_text())
-			self.filename_widget.set_style("regular", "small", "regular")
-			self.filename_widget.setAlignment(Qt.AlignmentFlag.AlignCenter)
+			self.filename_widget = ThumbFilenameWrap(self, self._caption_text())
 		else:
 			self.filename_widget = ThumbFilenameWid(self.data_item.filename)
 

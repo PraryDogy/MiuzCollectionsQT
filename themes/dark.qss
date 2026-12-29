@@ -189,7 +189,7 @@ ThumbImgWidget {
 }
 
 /* PY: размер шрифта 11px — QFont в коде. */
-ThumbFilenameWid {
+ThumbFilenameWid, ThumbFilenameWrap {
     font-size: 11px;
 }
 
