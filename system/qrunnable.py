@@ -1872,6 +1872,8 @@ class HddListLoaderSigs(QObject):
 
 
 class HddListLoader(URunnable):
+	THUMB_RADIUS = 6  # логический радиус скругления, px
+
 	def __init__(self, generation: int, rows_items: list[tuple[int, DataItem]]):
 		"""
 		Загружает миниатюры в фоне.
@@ -1884,14 +1886,51 @@ class HddListLoader(URunnable):
 		self.size = Static.THUMB_WIDTHS[Dynamic.current_pixmap_size_index] // 2
 		self.sigs = HddListLoaderSigs()
 
+	@staticmethod
+	def make_blur_bg_qimage(src: QImage, logic_size: int, radius: float = 0.0, dim_alpha: int = 60) -> QImage:
+		dpr = Static.DPR
+		phys = QSize(int(logic_size * dpr), int(logic_size * dpr))
+
+		# Фон: заполнить квадрат, размыть трюком downscale -> upscale
+		bg = src.scaled(phys, Qt.AspectRatioMode.KeepAspectRatioByExpanding, Qt.TransformationMode.SmoothTransformation)
+		bg = bg.scaled(QSize(15, 15), Qt.AspectRatioMode.IgnoreAspectRatio, Qt.TransformationMode.SmoothTransformation)
+		bg = bg.scaled(phys, Qt.AspectRatioMode.IgnoreAspectRatio, Qt.TransformationMode.SmoothTransformation)
+
+		# Передний план: вписать целиком
+		fg = src.scaled(phys, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)
+
+		canvas = QImage(phys, QImage.Format.Format_ARGB32_Premultiplied)
+		canvas.fill(Qt.GlobalColor.transparent)
+
+		painter = QPainter(canvas)
+		painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+		painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+
+		if radius > 0:
+			path = QPainterPath()
+			r = radius * dpr
+			path.addRoundedRect(QRectF(canvas.rect()), r, r)
+			painter.setClipPath(path)
+
+		painter.drawImage(0, 0, bg)
+		painter.fillRect(canvas.rect(), QColor(0, 0, 0, dim_alpha))
+
+		x = (phys.width() - fg.width()) // 2
+		y = (phys.height() - fg.height()) // 2
+		painter.drawImage(x, y, fg)
+		painter.end()
+
+		canvas.setDevicePixelRatio(dpr)
+		return canvas
+
 	def task(self):
-		result: list[tuple[int, object]] = []
+		result: list[tuple[int, QImage]] = []
 		for row, data_item in self.rows_items:
 			try:
 				abs_path = Mf.get_abs_thumb_path(data_item.rel_thumb_path)
 				nd_array = Utils.load_thumbnail(abs_path)
 				base = Utils.display_qimage(nd_array)
-				result.append((row, Utils.scale_qimage_dpr(base, self.size)))
+				result.append((row, self.make_blur_bg_qimage(base, self.size, radius=self.THUMB_RADIUS)))
 			except Exception:
 				continue  # одна битая миниатюра не должна ронять всю порцию
 
