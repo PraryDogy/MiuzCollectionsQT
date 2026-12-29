@@ -968,7 +968,7 @@ class ThumbSignals(QObject):
     done = pyqtSignal(str, int, int, object)   # rel_path, req_id, idx, QImage
 
 
-class ThumbLoadTask(URunnable):
+class ThumbHddLoader(URunnable):
     """Читает миниатюру с диска через Utils и масштабирует. QPixmap здесь не создаётся."""
 
     def __init__(self, jobs: list[tuple[str, int, str, int]], signals: ThumbSignals):

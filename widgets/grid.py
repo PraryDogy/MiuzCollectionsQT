@@ -14,7 +14,7 @@ from cfg import Dynamic, JsonData, Static
 from system.icon_cache import gray, register
 from system.items import DataItem, Mf, ReadableDateItem
 from system.lang import Lng
-from system.qrunnable import (AppsScanner, ThumbArrayTask, ThumbLoadTask,
+from system.qrunnable import (AppsScanner, ThumbArrayTask, ThumbHddLoader,
                               ThumbnailsLoader, ThumbSignals, UThreadPool)
 from system.utils import Utils
 
@@ -1342,7 +1342,7 @@ class Grid(UScrollVerticalArea):
 					idx,
 				))
 		if jobs:
-			UThreadPool.start(ThumbLoadTask(jobs, self._thumb_signals))
+			UThreadPool.start(ThumbHddLoader(jobs, self._thumb_signals))
 
 	def _on_thumb_loaded(self, rel_path: str, req_id: int, idx: int, qimg: QImage):
 		wid = self.url_to_wid.get(rel_path)
