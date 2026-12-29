@@ -24,7 +24,9 @@ from ._base_widgets import (FlowLayout, TagWidget, TransparentFrame,
 from .actions import (CopyFiles, CopyPath, GoToThumbnail, OpenInView,
                       PasteFiles, RemoveFiles, RevealInFinder, Save, SetFav,
                       ShowTogetherAction, UpdateThumbAction, WinInfoAction)
-
+from ._base_widgets import (FlowLayout, TagWidget, TransparentFrame,
+                            TransparentLabel, TransparentWidget, UMenu,
+                            UPushButton, UScrollVerticalArea, USep, WrapLabel)
 
 class ThumbImgWidget(TransparentLabel):
 	_badge_font = None  # общий для всех миниатюр, создаётся лениво
@@ -158,6 +160,8 @@ class Thumb(TransparentFrame):
 	frame_h = 0     # полная высота виджета Thumb
 	show_root_folder = False   # решается один раз в calculate_size, общее для всей сетки
 	BORDER_W = 2  # должна совпадать с border в QSS для Thumb и SquareThumb
+	NAME_MAX_LINES = 3      # при поиске имя переносится не больше чем на 3 строки
+	wrap_names = False      # решается в calculate_size: один раз на сборку сетки
 
 	# не передавай PARENT в Thumb, иначе не отображаются
 
@@ -206,11 +210,10 @@ class Thumb(TransparentFrame):
 
 	@classmethod
 	def _captions_height(cls) -> int:
-		# Оценка по метрикам шрифта: имя файла + строки даты,
-		# плюс spacing и addSpacing(5) между элементами лейаута
 		fm = QFontMetrics(QApplication.font())
-		lines = 2 if cls.show_root_folder else 1
-		return fm.height() * (1 + lines) + 5 + 3 * 3
+		name_lines = cls.NAME_MAX_LINES if cls.wrap_names else 1
+		extra = 2 if cls.show_root_folder else 1   # дата (и каталог)
+		return fm.height() * (name_lines + extra) + 5 + 3 * 3
 
 	@classmethod
 	def calculate_size(cls):
@@ -218,6 +221,7 @@ class Thumb(TransparentFrame):
 		cls.thumb_width = Static.THUMB_WIDTHS[ind]
 		cls.thumb_offset = Static.THUMB_OFFSETS[ind]
 		cls.show_root_folder = bool(JsonData.root_folder_name)
+		cls.wrap_names = bool(Dynamic.search_words_list)	
 
 		cls.img_w, cls.img_h = cls._img_box_size()
 		left, top, right, bottom = cls._margins()
@@ -226,6 +230,34 @@ class Thumb(TransparentFrame):
 		cls.frame_h = cls.img_h + top + bottom + cls._captions_height() + b
 
 	# --- Построение лейаута ---
+
+	@classmethod
+	def _wrap_name(cls, name: str) -> str:
+		"""Имя по строкам шириной миниатюры. Больше NAME_MAX_LINES: хвост третьей строки с «…»."""
+		fm = QFontMetrics(QApplication.font())
+		width = cls.img_w
+		lines: list[str] = []
+		line = ""
+		for ch in name:
+			if line and fm.horizontalAdvance(line + ch) > width:
+				lines.append(line)
+				line = ch
+			else:
+				line += ch
+		lines.append(line)
+
+		if len(lines) <= cls.NAME_MAX_LINES:
+			return "\n".join(lines)
+
+		kept = lines[:cls.NAME_MAX_LINES - 1]
+		rest = lines[cls.NAME_MAX_LINES - 1] + "".join(lines[cls.NAME_MAX_LINES:])
+		kept.append(fm.elidedText(rest, Qt.TextElideMode.ElideRight, width))
+		return "\n".join(kept)
+
+	def _caption_text(self) -> str:
+		if self.wrap_names:
+			return self._wrap_name(self.data_item.filename)
+		return self.data_item.filename
 
 	def set_tooltip(self):
 		ext = f"{Lng.type_}: {self.data_item.ext}"
@@ -237,7 +269,14 @@ class Thumb(TransparentFrame):
 	def _add_captions(self):
 		self.v_lay.setContentsMargins(*self._margins())
 		self.v_lay.addSpacing(2)
-		self.filename_widget = ThumbFilenameWid(self.data_item.filename)
+
+		if self.wrap_names:
+			self.filename_widget = WrapLabel(self, self._caption_text())
+			self.filename_widget.set_style("regular", "small", "regular")
+			self.filename_widget.setAlignment(Qt.AlignmentFlag.AlignCenter)
+		else:
+			self.filename_widget = ThumbFilenameWid(self.data_item.filename)
+
 		self.v_lay.addWidget(self.filename_widget, alignment=Qt.AlignmentFlag.AlignCenter)
 		self.mod_widget = ThumbModWidget(self.data_item, self.show_root_folder)
 		self.v_lay.addWidget(self.mod_widget, alignment=Qt.AlignmentFlag.AlignCenter)
@@ -348,7 +387,7 @@ class Thumb(TransparentFrame):
 		self.data_item.filename = f"{self.sym_star} {base}" if value else base
 
 	def _update_caption(self):
-		self.filename_widget.setText(self.data_item.filename)
+		self.filename_widget.setText(self._caption_text())
 
 	def set_fav(self, value: int):
 		self._set_fav_data(value)
