@@ -1893,7 +1893,6 @@ class HddListLoader(URunnable):
 				base = Utils.display_qimage(nd_array)
 				result.append((row, Utils.scale_qimage_dpr(base, self.size)))
 			except Exception:
-				# logger.exception("Не удалось загрузить миниатюру: %s", getattr(data_item, "filename", data_item))
-				...
+				continue  # одна битая миниатюра не должна ронять всю порцию
 
 		self.sigs.finished.emit(self.generation, result)

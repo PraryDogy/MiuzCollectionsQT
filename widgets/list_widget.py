@@ -1,6 +1,6 @@
 from functools import partial
 
-from PyQt6.QtCore import QTimer
+from PyQt6.QtCore import QSize, QTimer
 from PyQt6.QtGui import QIcon, QPixmap
 
 from cfg import Dynamic, Static
@@ -12,14 +12,38 @@ from ._base_widgets import UListWidget, UListWidgetItem
 
 class ListWidget(UListWidget):
 	PREFETCH_PAGES = 1.0  # за сколько страниц до низа начинать подгрузку
+	ITEM_PADDING = 10      # отступ сверху и снизу у каждого элемента, px
 
 	def __init__(self, *args):
 		super().__init__()
 		self._generation = 0     # увеличивается при сбросе; устаревшие ответы отбрасываются
 		self._loading = False    # запрошена порция текстовых элементов
 		self._exhausted = False  # в БД больше нет записей
+		self.apply_icon_size()   # до загрузки первых элементов
 		self.verticalScrollBar().valueChanged.connect(self.checkScrollValue)
 		self.load_db_items()
+
+	# ---------- размер иконок и строк ----------
+
+	def thumb_size(self) -> int:
+		return Static.THUMB_WIDTHS[Dynamic.current_pixmap_size_index] // 2
+
+	def item_height(self) -> int:
+		return self.thumb_size() + self.ITEM_PADDING * 2
+
+	def apply_icon_size(self):
+		size = self.thumb_size()
+		self.setIconSize(QSize(size, size))
+
+	def resize_thumbnails(self):
+		"""Вызывать после смены Dynamic.current_pixmap_size_index: меняет iconSize и перезагружает список."""
+		self.apply_icon_size()
+		self.load_db_items()
+
+	def _make_item(self, filename: str) -> UListWidgetItem:
+		item = UListWidgetItem(self, filename)
+		item.setSizeHint(QSize(self.iconSize().width(), self.item_height()))
+		return item
 
 	# ---------- скролл и подгрузка ----------
 
@@ -72,17 +96,15 @@ class ListWidget(UListWidget):
 
 		start_row = self.count()
 		for data_item in data_items:
-			self.addItem(UListWidgetItem(self, data_item.filename))
+			self.addItem(self._make_item(data_item.filename))
 
 		self._load_icons(generation, start_row, data_items)
 		# maximum() обновляется только после layout, поэтому проверяем с задержкой
 		QTimer.singleShot(0, self._maybe_load_more)
 
 	def _load_icons(self, generation: int, start_row: int, data_items: list[DataItem]):
-		size = Static.THUMB_WIDTHS[Dynamic.current_pixmap_size_index] // 2
 		rows_items = [(start_row + i, item) for i, item in enumerate(data_items)]
-
-		task = HddListLoader(generation, rows_items, size)
+		task = HddListLoader(generation, rows_items)
 		task.sigs.finished.connect(self._on_icons_ready)
 		UThreadPool.start(task)
 
@@ -95,6 +117,3 @@ class ListWidget(UListWidget):
 
 	def _update_up_btn(self, value: int | None = None):
 		return
-
-	def resize_thumbnails(self):
-		print("resize thumbnails list widget")
