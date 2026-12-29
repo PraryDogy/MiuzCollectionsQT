@@ -759,9 +759,17 @@ class WinMain(UMainWindow):
 	# Сетка
 	# -------------------------------------------------------------------------
 
+	def load_list_grid(self):
+		from .list_widget import ListWidget
+		self.grid = ListWidget()
+		self.right_layout.addWidget(self.grid)
+
 	def load_st_grid(self):
-		"""Пользовательская навигация: перестраивает сетку без сохранения выделения."""
-		self._load_grid(keep_view=False)
+		if isinstance(JsonData.square_thumbs, bool):
+			"""Пользовательская навигация: перестраивает сетку без сохранения выделения."""
+			self._load_grid(keep_view=False)
+		else:
+			self.load_list_grid()
 
 	def _load_grid(self, keep_view: bool):
 		if keep_view:

@@ -492,7 +492,8 @@ class GridModeWidget(UPushButton):
 	def __init__(self):
 		self.MODES = {
 			False: Lng.captions_on,
-			True: Lng.captions_off
+			True: Lng.captions_off,
+			None: "Списком (LNG)"
 		}
 
 		current = JsonData.square_thumbs
@@ -522,10 +523,15 @@ class GridModeWidget(UPushButton):
 		self.setFixedWidth(text_width + 55 + self.iconSize().width())
 
 	def change_mode(self, square: bool):
-		JsonData.square_thumbs = square
-		self.setText(self.MODES[square])
-		self.load_st_grid.emit()
-		JsonData.write_json_data()
+		if isinstance(square, bool):
+			JsonData.square_thumbs = square
+			self.setText(self.MODES[square])
+			self.load_st_grid.emit()
+			JsonData.write_json_data()
+		else:
+			JsonData.square_thumbs = square
+			self.setText("СПИСКОМ LNG")
+			self.load_st_grid.emit()
 
 
 class GridSortWidget(TransparentWidget):
