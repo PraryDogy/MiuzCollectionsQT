@@ -39,7 +39,7 @@ class Themes:
 
 
 class Static:
-    APP_VERSION = 7.2
+    APP_VERSION = 7.3
     APP_NAME = "Collections"
     THUMBS_LOAD_LIMIT = 100
     
