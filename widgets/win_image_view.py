@@ -21,7 +21,7 @@ from cfg import Static
 from system.items import DataItem, ImageArrayItem, Mf, RootProbe
 from system.lang import Lng
 from system.multiprocess import ImageArrayItemLoader, ProcessWorker
-from system.runnable import ThumbShowTask, UThreadPool, URunnable
+from system.qrunnable import ThumbShowTask, UThreadPool, URunnable
 
 from ._base_widgets import TransparentWidget, UMainWindow, UMenu, UFrame
 from .actions import CopyPath, RevealInFinder, Save, SetFav, WinInfoAction

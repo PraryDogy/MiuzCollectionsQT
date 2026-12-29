@@ -13,7 +13,7 @@ from cfg import JsonData, Static
 from system.icon_cache import gray
 from system.items import Mf
 from system.lang import Lng
-from system.runnable import (CatalogImporter, CatalogPreparer, ImportSession,
+from system.qrunnable import (CatalogImporter, CatalogPreparer, ImportSession,
 							 MfRenamer, UThreadPool)
 
 from ._base_widgets import (AllertWin, ConfirmWin, DarkGroupBox, LightGroupBox,

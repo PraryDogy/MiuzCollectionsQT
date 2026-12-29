@@ -17,7 +17,7 @@ from PyQt6.QtWidgets import (QCheckBox, QFileDialog, QFrame, QGroupBox,
                              QStyleOptionViewItem, QTableWidget, QTextEdit,
                              QTreeView, QTreeWidget, QTreeWidgetItem,
                              QVBoxLayout, QWidget)
-from system.runnable import MfRelinker, UThreadPool
+from system.qrunnable import MfRelinker, UThreadPool
 from cfg import Static
 from system.icon_cache import gray
 from system.items import Mf, RootProbe
@@ -1539,7 +1539,7 @@ class SvgBg(TransparentLabel):
 
 class MfPathWidget(LightHoverGroupBox):
 	changed = pyqtSignal()
-	path_chosen = pyqtSignal(str)   # путь выбран и существует, можно применять
+	path_chosen = pyqtSignal(str)   # путь стал доступен, можно применять
 	user_busy = pyqtSignal(bool)
 
 	ACCENT_WIDTH = 8
@@ -1552,6 +1552,10 @@ class MfPathWidget(LightHoverGroupBox):
 		self._relink_task = None
 		self.mf = mf
 		self.draft_mf_path = mf.mf_path if mf else None
+
+		# результат фоновой проверки: путь, для которого он получен, и доступность
+		self._avail_path: str | None = None
+		self._avail = False
 
 		self.main_lay = QVBoxLayout(self)
 		self.main_lay.setContentsMargins(10, 10, 10, 10)
@@ -1615,6 +1619,23 @@ class MfPathWidget(LightHoverGroupBox):
 		self.title_wid.raise_()
 		self.update_ui()
 
+	# --- Результат фоновой проверки ---
+
+	def set_availability(self, path: str, ok: bool):
+		"""Принимает результат фоновой проверки и обновляет вид виджета."""
+		was_ok = self._avail and self._avail_path == path
+		self._avail_path = path
+		self._avail = ok
+		self.update_ui()
+		if ok and not was_ok:
+			self.path_chosen.emit(path)
+
+	def _path_exists(self) -> bool:
+		# без обращения к диску: только результат фоновой проверки
+		return self._avail and self._avail_path == self.draft_mf_path
+
+	# --- Relink ---
+
 	@staticmethod
 	def apply_relink(mf: Mf, old_path: str, new_path: str) -> bool:
 		"""
@@ -1628,8 +1649,8 @@ class MfPathWidget(LightHoverGroupBox):
 		return True
 
 	def relink_silently(self):
-		"""Существующий каталог с недоступным путём: тихо ищем другой том. Без алерта."""
-		if self.mf is None or not self.draft_mf_path or RootProbe.is_available(self.draft_mf_path):
+		"""Вызывать после того, как фоновая проверка сообщила о недоступном пути."""
+		if self.mf is None or not self.draft_mf_path or self._relink_task is not None:
 			return
 		task = MfRelinker([(self.mf.mf_alias, self.draft_mf_path)])
 		self._relink_task = task
@@ -1644,8 +1665,11 @@ class MfPathWidget(LightHoverGroupBox):
 				continue
 			if self.mf is not None:
 				MfPathWidget.apply_relink(self.mf, old, new)
-			self.set_path(new)   # без changed, статус обновится на зелёный
-			
+			self.set_path(new)                 # без changed
+			self.set_availability(new, True)   # новый путь найден, сразу зелёный статус
+
+	# --- Отображение ---
+
 	def _set_accent_state(self, state: str):
 		if self.accent.property("state") == state:
 			return
@@ -1653,9 +1677,6 @@ class MfPathWidget(LightHoverGroupBox):
 		self.accent.style().unpolish(self.accent)
 		self.accent.style().polish(self.accent)
 		self.accent.update()
-
-	def _path_exists(self) -> bool:
-		return bool(self.draft_mf_path) and RootProbe.is_available(self.draft_mf_path)
 
 	def update_ui(self):
 		if self._path_exists():
@@ -1674,13 +1695,14 @@ class MfPathWidget(LightHoverGroupBox):
 			self.setToolTip(self.mf.mf_path if self.mf else Lng.new_catalog)
 			self._set_accent_state("warn")
 
+	# --- Смена пути ---
+
 	def update_path(self, new_path: str):
-		"""Единый метод обновления пути из любых событий (обзор или drop)."""
+		"""Единый метод обновления пути из любых событий (обзор или drop).
+		До результата проверки путь считается недоступным, WinSmb запускает PathProbe."""
 		self.draft_mf_path = new_path.rstrip(os.sep)
 		self.changed.emit()
 		self.update_ui()
-		if self._path_exists():
-			self.path_chosen.emit(self.draft_mf_path)
 
 	@staticmethod
 	def apply_path(mf: Mf, new_path: str) -> None:
@@ -1700,7 +1722,7 @@ class MfPathWidget(LightHoverGroupBox):
 		QTimer.singleShot(300, self.allert.show)
 
 	def set_path(self, path: str | None):
-		"""Восстанавливает путь без сигнала changed (не считается изменением пользователя)"""
+		"""Восстанавливает путь без сигнала changed (не считается изменением пользователя)."""
 		self.draft_mf_path = path.rstrip(os.sep) if path else None
 		self.update_ui()
 
@@ -1712,19 +1734,26 @@ class MfPathWidget(LightHoverGroupBox):
 			return None
 		return self.draft_mf_path
 
+	# --- Диалог выбора папки ---
+
+	def _initial_dialog_dir(self) -> str:
+		"""Папка для старта диалога: путь каталога, если он доступен, иначе Загрузки."""
+		if self.draft_mf_path and os.path.isdir(self.draft_mf_path):
+			return self.draft_mf_path
+		downloads = os.path.expanduser("~/Downloads")
+		return downloads if os.path.isdir(downloads) else os.path.expanduser("~")
+
 	def dialog_dir(self):
-		if not self.draft_mf_path:
-			directory = os.path.expanduser("~/Downloads")
-		else:
-			directory = self.draft_mf_path
+		directory = self._initial_dialog_dir()
 		self.user_busy.emit(True)
 		try:
-			dialog = QFileDialog(directory=directory)
-			url = dialog.getExistingDirectory()
+			url = QFileDialog.getExistingDirectory(self.window(), "", directory)
 		finally:
 			self.user_busy.emit(False)
 		if url and os.path.isdir(url):
 			self.update_path(url)
+
+	# --- События мыши и drag-n-drop ---
 
 	def mouseReleaseEvent(self, event):
 		if event.button() == Qt.MouseButton.LeftButton and self.rect().contains(event.pos()):

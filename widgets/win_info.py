@@ -13,7 +13,7 @@ from system.icon_cache import gray
 from system.items import DataItem, Mf, ReadableDateItem
 from system.lang import Lng
 from system.multiprocess import OneFileInfo, ProcessWorker
-from system.runnable import BlurImgBgTask, UThreadPool
+from system.qrunnable import BlurImgBgTask, UThreadPool
 from system.utils import Utils
 
 from ._base_widgets import (ActiveButton, DarkGroupBox, TransparentLabel,

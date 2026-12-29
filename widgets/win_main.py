@@ -11,7 +11,7 @@ from system.image_reader import ImageReader
 from system.items import DataItem, Filters, Mf, RootProbe
 from system.lang import Lng
 from system.multiprocess import FilesRemover, ProcessWorker, UpdateThumb
-from system.runnable import (MfRelinker, NewThumbnailsLoader, SetFav,
+from system.qrunnable import (MfRelinker, NewThumbnailsLoader, SetFav,
                              UThreadPool, Utils)
 from system.scaner import (BaseScaner, DirsReady, ForcedScaner,
                            PathCheckPassed, PathMismatch, PathRelinked,

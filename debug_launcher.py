@@ -83,7 +83,7 @@ def init_app(root: Path):
     from system.database import Dbase
     from system.items import Filters, Mf
     from system.lang import Lng
-    from system.runnable import UThreadPool
+    from system.qrunnable import UThreadPool
 
     Static.APP_DATA_DIR.mkdir(parents=True, exist_ok=True)
     Static.HASHDIR.mkdir(parents=True, exist_ok=True)
@@ -182,7 +182,7 @@ def _img_view_item(items):
 
 
 def _size_items(mf):
-    from system.runnable import HashDirSizeItem
+    from system.qrunnable import HashDirSizeItem
     return [HashDirSizeItem(mf=mf, size=12_345_678, total_images=3)]
 
 

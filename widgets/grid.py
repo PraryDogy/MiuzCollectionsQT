@@ -14,7 +14,7 @@ from cfg import Dynamic, JsonData, Static
 from system.icon_cache import gray, register
 from system.items import DataItem, Mf, ReadableDateItem
 from system.lang import Lng
-from system.runnable import (AppsScanner, ThumbArrayTask, ThumbLoadTask,
+from system.qrunnable import (AppsScanner, ThumbArrayTask, ThumbLoadTask,
 							 ThumbnailsLoader, ThumbSignals, UThreadPool)
 from system.utils import Utils
 

@@ -18,7 +18,7 @@ from system.icon_cache import gray, refresh, register
 from system.items import Mf
 from system.lang import Lng
 from system.multiprocess import ProcessWorker
-from system.runnable import (CatalogExporter, HashDirSize, HashDirSizeItem,
+from system.qrunnable import (CatalogExporter, HashDirSize, HashDirSizeItem,
                              MfCleaner, OrphanCleaner, OrphanThumbsSize,
                              UThreadPool)
 from system.themes import ThemeChanger

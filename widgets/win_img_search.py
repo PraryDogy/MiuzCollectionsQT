@@ -14,7 +14,7 @@ from system.image_reader import ImageReader
 from system.items import ImageArrayItem, Mf
 from system.lang import Lng
 from system.multiprocess import ProcessWorker, ImageArrayItemLoader
-from system.runnable import BlurImgBgTask, ImageSearcher, UThreadPool
+from system.qrunnable import BlurImgBgTask, ImageSearcher, UThreadPool
 
 from ._base_widgets import (ActiveButton, TitleWidget,
                             TransparentFrame, TransparentLabel,
