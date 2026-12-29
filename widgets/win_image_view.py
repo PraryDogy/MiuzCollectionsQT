@@ -1,13 +1,7 @@
 from collections import OrderedDict
 from dataclasses import dataclass
-from multiprocessing import shared_memory
-from queue import Empty
-import traceback
 
-import numpy as np
-from PyQt6 import sip
-from PyQt6.QtCore import (QEvent, QObject, QPointF, QSize, Qt, QTimer,
-                          pyqtSignal)
+from PyQt6.QtCore import QEvent, QPointF, QSize, Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import (QAction, QContextMenuEvent, QCursor, QImage,
                          QKeyEvent, QMouseEvent, QPainter, QPixmap,
                          QResizeEvent, QTransform)
@@ -21,7 +15,8 @@ from cfg import Static
 from system.items import DataItem, ImageArrayItem, Mf, RootProbe
 from system.lang import Lng
 from system.multiprocess import ImageArrayItemLoader, ProcessWorker
-from system.qrunnable import ThumbShowTask, UThreadPool, URunnable
+from system.qrunnable import (ReapTask, ShmToQImageTask, ThumbShowTask,
+							 UThreadPool, release_shm)
 
 from ._base_widgets import TransparentWidget, UMainWindow, UMenu, UFrame
 from .actions import CopyPath, RevealInFinder, Save, SetFav, WinInfoAction
@@ -234,81 +229,6 @@ class NextButton(ImgViewSvg):
 		self.load(str(Static.COLOR_ICONS / "arrow_right.svg"))
 
 
-def _release_shm(item: ImageArrayItem):
-	"""Удаляет shared memory, которую процесс создал, но которую мы не забрали."""
-	try:
-		shm = shared_memory.SharedMemory(name=item.shm_name)
-		shm.close()
-		shm.unlink()
-	except FileNotFoundError:
-		pass
-
-
-class ReapTask(URunnable):
-	"""Гасит процесс и освобождает shared memory в фоне, не блокируя GUI."""
-
-	def __init__(self, worker: ProcessWorker):
-		super().__init__()
-		self.worker = worker
-
-	def task(self):
-		try:
-			self.worker.process.terminate()
-			# забираем результат, который успел попасть в очередь
-			while True:
-				try:
-					_release_shm(self.worker.process_queue.get(timeout=0.05))
-				except Empty:
-					break
-		except Exception:
-			print("reap error:\n", traceback.format_exc())
-		self.worker.terminate_join()
-
-
-class ShmToQImageTask(URunnable):
-	"""Копирует массив из shared memory в QImage в фоне и освобождает shm."""
-
-	class Sigs(QObject):
-		ready = pyqtSignal(int, str, QImage)
-
-	def __init__(self, req: int, rel: str, item: ImageArrayItem):
-		super().__init__()
-		self.sigs = ShmToQImageTask.Sigs()
-		self.req = req
-		self.rel = rel
-		self.item = item
-
-	def task(self):
-		shm = None
-		arr = None
-		try:
-			shm = shared_memory.SharedMemory(name=self.item.shm_name)
-			arr = np.ndarray(
-				self.item.shape,
-				dtype=np.dtype(self.item.dtype),
-				buffer=shm.buf,
-			)
-			h, w = arr.shape[:2]
-			c = arr.shape[2] if arr.ndim == 3 else 1
-			fmt = {
-				1: QImage.Format.Format_Grayscale8,
-				3: QImage.Format.Format_RGB888,
-				4: QImage.Format.Format_RGBA8888,
-			}[c]
-			# QImage смотрит на память shm без копии, сразу делаем отвязанную копию
-			ptr = sip.voidptr(arr.ctypes.data, arr.nbytes)
-			qimg = QImage(ptr, w, h, arr.strides[0], fmt).copy()
-			self.sigs.ready.emit(self.req, self.rel, qimg)
-		except Exception:
-			print("full image copy error:\n", traceback.format_exc())
-		finally:
-			# view должен быть отпущен до close, иначе shm не закроется
-			arr = None
-			if shm is not None:
-				shm.close()
-				shm.unlink()
-
-
 class ImgViewMenu(UMenu):
 	pass
 
@@ -466,7 +386,7 @@ class WinImageView(UMainWindow):
 		rel = self.current_data_item.rel_path
 
 		if item.image_path != self.current_data_item.abs_path:
-			_release_shm(item)   # чужой результат: только освобождаем shm
+			release_shm(item)   # чужой результат: только освобождаем shm
 			return
 
 		task = ShmToQImageTask(req, rel, item)

@@ -7,7 +7,9 @@ import traceback
 import zipfile
 from dataclasses import dataclass
 from datetime import date, datetime
+from multiprocessing import shared_memory
 from pathlib import Path
+from queue import Empty
 from typing import Literal
 
 import cv2
@@ -1789,3 +1791,77 @@ class PathProbe(URunnable):
         except Exception:
             ok = False
         self.sigs.done.emit(self.path, ok)
+
+
+
+def release_shm(item: ImageArrayItem):
+    """Удаляет shared memory, которую процесс создал, но которую никто не забрал."""
+    try:
+        shm = shared_memory.SharedMemory(name=item.shm_name)
+        shm.close()
+        shm.unlink()
+    except FileNotFoundError:
+        pass
+
+
+class ShmToQImageSignals(QObject):
+    ready = pyqtSignal(int, str, object)   # req_id, rel_path, QImage
+
+
+class ShmToQImageTask(URunnable):
+    """Копирует массив из shared memory в QImage и освобождает сегмент."""
+
+    def __init__(self, req_id: int, rel_path: str, item: ImageArrayItem):
+        super().__init__()
+        self.req_id = req_id
+        self.rel_path = rel_path
+        self.item = item
+        self.sigs = ShmToQImageSignals()
+
+    def task(self):
+        # предположение: ImageArrayItem хранит shape и dtype массива
+        shm = shared_memory.SharedMemory(name=self.item.shm_name)
+        try:
+            # copy обязателен: после close() буфер shm недоступен
+            array = np.ndarray(
+                self.item.shape, dtype=self.item.dtype, buffer=shm.buf
+            ).copy()
+        finally:
+            shm.close()
+            shm.unlink()
+
+        qimg = Utils.qimage_from_array(array)
+        self.sigs.ready.emit(self.req_id, self.rel_path, qimg)
+
+
+class ReapTaskSignals(QObject):
+    pass   # сигналов нет, задача только завершает процесс и чистит ресурсы
+
+
+class ReapTask(URunnable):
+    """
+    Дожидается завершения процесса загрузки (или принудительно останавливает его)
+    и освобождает результаты, которые никто не забрал.
+    """
+
+    JOIN_TIMEOUT_S = 5
+
+    def __init__(self, worker):
+        super().__init__()
+        self.worker = worker   # ProcessWorker
+
+    def task(self):
+        # предположение: ProcessWorker наследует multiprocessing.Process
+        self.worker.join(self.JOIN_TIMEOUT_S)
+        if self.worker.is_alive():
+            self.worker.terminate()
+            self.worker.join()
+
+        queue = self.worker.process_queue
+        while True:
+            try:
+                item = queue.get_nowait()
+            except Empty:
+                break
+            if isinstance(item, ImageArrayItem):
+                release_shm(item)
