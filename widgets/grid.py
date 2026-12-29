@@ -1,30 +1,30 @@
 import os
 from contextlib import contextmanager
 
-from PyQt6.QtCore import (QMimeData, QPoint, QRect, QRectF, QSize, Qt, QTimer,
-						  QUrl, pyqtSignal)
+from PyQt6.QtCore import (QEvent, QMimeData, QPoint, QRect, QRectF, QSize, Qt,
+                          QTimer, QUrl, pyqtSignal)
 from PyQt6.QtGui import (QAction, QColor, QContextMenuEvent, QDrag, QFont,
-						 QFontMetrics, QIcon, QImage, QKeyEvent, QMouseEvent,
-						 QPainter, QPixmap, QResizeEvent)
+                         QFontMetrics, QHelpEvent, QIcon, QImage, QKeyEvent,
+                         QMouseEvent, QPainter, QPixmap, QResizeEvent)
 from PyQt6.QtSvgWidgets import QSvgWidget
 from PyQt6.QtWidgets import (QApplication, QHBoxLayout, QLayout, QRubberBand,
-							 QVBoxLayout)
+                             QToolTip, QVBoxLayout)
 
 from cfg import Dynamic, JsonData, Static
 from system.icon_cache import gray, register
 from system.items import DataItem, Mf, ReadableDateItem
 from system.lang import Lng
 from system.qrunnable import (AppsScanner, ThumbArrayTask, ThumbLoadTask,
-							 ThumbnailsLoader, ThumbSignals, UThreadPool)
+                              ThumbnailsLoader, ThumbSignals, UThreadPool)
 from system.utils import Utils
 
 from ._base_widgets import (FlowLayout, TagWidget, TransparentFrame,
-							TransparentLabel,
-							TransparentWidget, UMenu, UPushButton,
-							UScrollVerticalArea, USep)
-from .actions import (ShowTogetherAction, CopyFiles, CopyPath, GoToThumbnail,
-					  OpenInView, PasteFiles, RemoveFiles, RevealInFinder,
-					  Save, SetFav, UpdateThumbAction, WinInfoAction)
+                            TransparentLabel, TransparentWidget, UMenu,
+                            UPushButton, UScrollVerticalArea, USep)
+from .actions import (CopyFiles, CopyPath, GoToThumbnail, OpenInView,
+                      PasteFiles, RemoveFiles, RevealInFinder, Save, SetFav,
+                      ShowTogetherAction, UpdateThumbAction, WinInfoAction)
+
 
 class ThumbImgWidget(TransparentLabel):
 	_badge_font = None  # общий для всех миниатюр, создаётся лениво
@@ -976,6 +976,10 @@ class Grid(UScrollVerticalArea):
 		# --- Вкладка прокрутки ---
 		self.scroll_wid = TransparentFrame()
 		self.setWidget(self.scroll_wid)
+		self.setMouseTracking(True)                  # hover без нажатой кнопки
+		self.viewport().setMouseTracking(True)
+		self._tooltip_wid: Thumb | None = None       # миниатюра, для которой показана подсказка
+
 		self.scroll_layout = QVBoxLayout(self.scroll_wid)
 		self.scroll_layout.setContentsMargins(0, 10, 0, 10)
 		self.scroll_layout.setSpacing(0)
@@ -1795,6 +1799,25 @@ class Grid(UScrollVerticalArea):
 			start_drag()
 
 		return super().mouseMoveEvent(a0)
+
+	def event(self, e: QEvent) -> bool:
+		if e.type() == QEvent.Type.ToolTip:
+			self._show_thumb_tooltip(e)
+			return True
+		return super().event(e)
+
+	def _show_thumb_tooltip(self, e: QHelpEvent):
+		wid = self._hit_thumb(e.pos())
+		text = wid.toolTip() if wid is not None else ""
+
+		if not text:
+			self._tooltip_wid = None
+			QToolTip.hideText()
+			return
+
+		# подсказка одна на всю миниатюру: показываем текст Thumb, даже если курсор над подписью
+		self._tooltip_wid = wid
+		QToolTip.showText(e.globalPos(), text, self.viewport())
 
 
 class GridStandart(Grid):
