@@ -168,7 +168,7 @@ class Thumb(TransparentFrame):
 	frame_h = 0     # полная высота виджета Thumb
 	show_root_folder = False   # решается один раз в calculate_size, общее для всей сетки
 	BORDER_W = 2  # должна совпадать с border в QSS для Thumb и SquareThumb
-	NAME_MAX_LINES = 3      # при поиске имя переносится не больше чем на 3 строки
+	NAME_MAX_LINES = 2      # при поиске имя переносится не больше чем на 3 строки
 	wrap_names = False      # решается в calculate_size: один раз на сборку сетки
 
 	# не передавай PARENT в Thumb, иначе не отображаются
