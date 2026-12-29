@@ -227,7 +227,8 @@ class Thumb(TransparentFrame):
 		left, top, right, bottom = cls._margins()
 		b = cls.BORDER_W * 2
 		cls.frame_w = cls.img_w + left + right + b
-		cls.frame_h = cls.img_h + top + bottom + cls._captions_height() + b
+		# cls.frame_h = cls.img_h + top + bottom + cls._captions_height() + b
+		cls.frame_h = cls.img_h + cls._captions_height() + b
 
 	# --- Построение лейаута ---
 
