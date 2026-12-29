@@ -1865,3 +1865,36 @@ class ReapTask(URunnable):
                 break
             if isinstance(item, ImageArrayItem):
                 release_shm(item)
+
+
+class HddListLoaderSigs(QObject):
+	finished = pyqtSignal(int, list)  # generation, [(row, QImage), ...]
+
+
+class HddListLoader(URunnable):
+	def __init__(self, generation: int, rows_items: list[tuple[int, DataItem]], size: int):
+		"""
+		Загружает миниатюры в фоне.
+		rows_items: пары (номер строки в списке, DataItem).
+		size: целевой размер, вычисляется в GUI-потоке.
+		Результат — пары (row, QImage); QPixmap создаётся уже в GUI-потоке.
+		"""
+		super().__init__()
+		self.generation = generation
+		self.rows_items = rows_items
+		self.size = size
+		self.sigs = HddListLoaderSigs()
+
+	def task(self):
+		result: list[tuple[int, object]] = []
+		for row, data_item in self.rows_items:
+			try:
+				abs_path = Mf.get_abs_thumb_path(data_item.rel_thumb_path)
+				nd_array = Utils.load_thumbnail(abs_path)
+				base = Utils.display_qimage(nd_array)
+				result.append((row, Utils.scale_qimage_dpr(base, self.size)))
+			except Exception:
+				# одна битая миниатюра не должна ронять всю порцию
+				print("Не удалось загрузить миниатюру: %s", getattr(data_item, "filename", data_item))
+
+		self.sigs.finished.emit(self.generation, result)
