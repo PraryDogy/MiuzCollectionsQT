@@ -21,7 +21,7 @@ from system.utils import Utils
 from ._base_widgets import (TransparentFrame, TransparentLabel,
                             TransparentWidget, UMenu, UScrollVerticalArea,
                             USep, WrapLabel)
-from ._grid_controls import GridControlsWidget, NewBanner, TagsWidget, UpBtn
+from ._grid_controls import GridToolBar, UpBtn
 from .actions import (CopyFiles, CopyPath, GoToThumbnail, OpenInView,
                       PasteFiles, RemoveFiles, RevealInFinder, Save, SetFav,
                       ShowTogetherAction, UpdateThumbAction, WinInfoAction)

@@ -10,7 +10,7 @@ from system.items import ReadableDateItem
 from system.lang import Lng
 
 from ._base_widgets import (FlowLayout, TagWidget, TransparentFrame,
-                            TransparentWidget, UMenu, UPushButton)
+                            TransparentWidget, UMenu, UPushButton, USep)
 
 
 class NewBanner(TagWidget):
@@ -497,3 +497,45 @@ class TagsWidget(ControlsWrapper):
 	def sizeHint(self):
 		width = self.parentWidget().width() if self.parentWidget() else 500
 		return QSize(width, self.heightForWidth(width))
+
+
+class GridToolBar(TransparentWidget):
+	open_filters_win = pyqtSignal()
+	load_st_grid = pyqtSignal()
+	open_img_search = pyqtSignal()
+	open_word_search = pyqtSignal()
+	clear_img_search = pyqtSignal()
+	clear_word_search = pyqtSignal()
+	reset_all_filters = pyqtSignal()
+	open_not_found = pyqtSignal()
+
+	def __init__(self):
+		super().__init__()
+		self.content_layout = QVBoxLayout(self)
+		self.content_layout.setContentsMargins(0, 0, 0, 0)
+		self.content_layout.setSpacing(10)
+
+		self.grid_controls_widget = GridControlsWidget()
+		self.grid_controls_widget.open_filters_win.connect(self.open_filters_win.emit)
+		self.grid_controls_widget.load_st_grid.connect(self.load_st_grid.emit)
+		self.content_layout.addWidget(self.grid_controls_widget)
+
+
+		if TagsWidget._has_filters():
+
+			self.content_layout.addWidget(USep())
+
+			self.tags_widget = TagsWidget()
+			self.tags_widget.open_filters_win.connect(self.open_filters_win.emit)
+			self.tags_widget.load_st_grid.connect(self.load_st_grid.emit)
+			self.tags_widget.open_img_search.connect(self.open_img_search.emit)
+			self.tags_widget.open_word_search.connect(self.open_word_search.emit)
+			self.tags_widget.clear_img_search.connect(self.clear_img_search.emit)
+			self.tags_widget.clear_word_search.connect(self.clear_word_search.emit)
+			self.tags_widget.reset_all_filters.connect(self.reset_all_filters.emit)
+			self.tags_widget.open_not_found.connect(self.open_not_found.emit)
+			self.content_layout.addWidget(self.tags_widget)
+
+		self.new_banner = NewBanner()
+		self.new_banner.clicked.connect(self._show_pending)
+		self.scroll_layout.addWidget(self.new_banner, alignment=Qt.AlignmentFlag.AlignCenter)
