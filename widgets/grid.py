@@ -19,8 +19,7 @@ from system.qrunnable import (ThumbArrayTask, ThumbHddLoader, ThumbnailsLoader,
 from system.utils import Utils
 
 from ._base_widgets import (TransparentFrame, TransparentLabel,
-                            TransparentWidget, UMenu, UScrollVerticalArea,
-                            WrapLabel)
+                            TransparentWidget, UMenu, UScrollVerticalArea)
 from ._grid_controls import GridToolBar, UpBtn
 from .actions import (CopyFiles, CopyPath, GoToThumbnail, OpenInView,
                       PasteFiles, RemoveFiles, RevealInFinder, Save, SetFav,
@@ -124,12 +123,6 @@ class ThumbFilenameWid(TransparentLabel):
 		self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
 
 
-class ThumbFilenameWrap(WrapLabel):
-	def __init__(self, parent, text):
-		super().__init__(parent, text)
-		self.setAlignment(Qt.AlignmentFlag.AlignCenter)
-
-
 class ThumbModWidget(TransparentLabel):
 	"""Подпись даты изменения. При show_root добавляется вторая строка с каталогом."""
 
@@ -166,8 +159,6 @@ class Thumb(TransparentFrame):
 	frame_h = 0     # полная высота виджета Thumb
 	show_root_folder = False   # решается один раз в calculate_size, общее для всей сетки
 	BORDER_W = 2  # должна совпадать с border в QSS для Thumb и SquareThumb
-	NAME_MAX_LINES = 2      # при поиске имя переносится не больше чем на 3 строки
-	wrap_names = False      # решается в calculate_size: один раз на сборку сетки
 
 	# не передавай PARENT в Thumb, иначе не отображаются
 
@@ -217,7 +208,7 @@ class Thumb(TransparentFrame):
 	@classmethod
 	def _captions_height(cls) -> int:
 		fm = QFontMetrics(QApplication.font())
-		name_lines = cls.NAME_MAX_LINES if cls.wrap_names else 1
+		name_lines = 1
 		extra = 2 if cls.show_root_folder else 1   # дата (и каталог)
 		return fm.height() * (name_lines + extra) + 5 + 3 * 3
 
@@ -227,7 +218,6 @@ class Thumb(TransparentFrame):
 		cls.thumb_width = Static.THUMB_WIDTHS[ind]
 		cls.thumb_offset = Static.THUMB_OFFSETS[ind]
 		cls.show_root_folder = bool(JsonData.root_folder_name)
-		cls.wrap_names = bool(Dynamic.search_words_list)
 
 		cls.img_w, cls.img_h = cls._img_box_size()
 		left, top, right, bottom = cls._margins()
@@ -237,32 +227,7 @@ class Thumb(TransparentFrame):
 
 	# --- Построение лейаута ---
 
-	@classmethod
-	def _wrap_name(cls, name: str) -> str:
-		"""Имя по строкам шириной миниатюры. Больше NAME_MAX_LINES: хвост третьей строки с «…»."""
-		fm = QFontMetrics(QApplication.font())
-		width = cls.img_w
-		lines: list[str] = []
-		line = ""
-		for ch in name:
-			if line and fm.horizontalAdvance(line + ch) > width:
-				lines.append(line)
-				line = ch
-			else:
-				line += ch
-		lines.append(line)
-
-		if len(lines) <= cls.NAME_MAX_LINES:
-			return "\n".join(lines)
-
-		kept = lines[:cls.NAME_MAX_LINES - 1]
-		rest = lines[cls.NAME_MAX_LINES - 1] + "".join(lines[cls.NAME_MAX_LINES:])
-		kept.append(fm.elidedText(rest, Qt.TextElideMode.ElideRight, width))
-		return "\n".join(kept)
-
 	def _caption_text(self) -> str:
-		if self.wrap_names:
-			return self._wrap_name(self.data_item.filename)
 		return self.data_item.filename
 
 	def set_tooltip(self):
@@ -275,12 +240,7 @@ class Thumb(TransparentFrame):
 	def _add_captions(self):
 		self.v_lay.setContentsMargins(*self._margins())
 		self.v_lay.addSpacing(2)
-
-		if self.wrap_names:
-			self.filename_widget = ThumbFilenameWrap(self, self._caption_text())
-		else:
-			self.filename_widget = ThumbFilenameWid(self.data_item.filename)
-
+		self.filename_widget = ThumbFilenameWid(self.data_item.filename)
 		self.v_lay.addWidget(self.filename_widget, alignment=Qt.AlignmentFlag.AlignCenter)
 		self.mod_widget = ThumbModWidget(self.data_item, self.show_root_folder)
 		self.v_lay.addWidget(self.mod_widget, alignment=Qt.AlignmentFlag.AlignCenter)
