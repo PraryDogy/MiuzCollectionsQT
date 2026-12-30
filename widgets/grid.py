@@ -525,6 +525,8 @@ class Grid(ViewContract, UScrollVerticalArea):
 		self.grid_toolbar = GridToolBar()
 		bind_toolbar(self, self.grid_toolbar)
 		self.grid_toolbar.show_pending.connect(self._show_pending)
+		self.grid_toolbar.empty_clicked.connect(self.clear_selected_widgets)
+		self.grid_toolbar.context_requested.connect(self._show_empty_menu)
 		self.scroll_layout.addWidget(self.grid_toolbar)
 
 		# виджеты миниатюр лежат прямо в grid_wid, раскладка ручная (без QGridLayout)
@@ -1098,34 +1100,43 @@ class Grid(ViewContract, UScrollVerticalArea):
 		self._kick_settle()
 		QTimer.singleShot(0, self.position_up_btn)
 
-	def contextMenuEvent(self, a0: QContextMenuEvent | None) -> None:
+	def _show_empty_menu(self, event):
+		"""Меню пустой области: используется и для правого клика по сетке, и для тулбара."""
+		self.clear_selected_widgets()
 		self.menu_ = UMenu(parent=self)
-		clicked_wid = self.get_clicked_widget(a0)
 
-		def menu_empty():
-			self.clear_selected_widgets()
-
-			# это костыль, может сломаться если мы переименуем buffer в main_win
-			if self.files_to_copy:
-				self.menu_.addSeparator()
-				paste = PasteFiles(self.menu_)
-				paste.triggered.connect(lambda: self.paste_files.emit())
-				self.menu_.addAction(paste)
-				self.menu_.addSeparator()
-
-			update_grid = QAction(Lng.update_grid, self.menu_)
-			update_grid.triggered.connect(lambda: self.load_st_grid.emit())
-			self.menu_.addAction(update_grid)
-
-			scan_current = QAction(Lng.scan_current_catalog, self.menu_)
-			scan_current.triggered.connect(lambda: self.scan_current_forced.emit())
-			self.menu_.addAction(scan_current)
-
+		# это костыль, может сломаться если мы переименуем buffer в main_win
+		if self.files_to_copy:
+			self.menu_.addSeparator()
+			paste = PasteFiles(self.menu_)
+			paste.triggered.connect(lambda: self.paste_files.emit())
+			self.menu_.addAction(paste)
 			self.menu_.addSeparator()
 
-			scan_all = QAction(Lng.scan_all_catalogs, self.menu_)
-			scan_all.triggered.connect(lambda: self.scan_all_forced.emit())
-			self.menu_.addAction(scan_all)
+		update_grid = QAction(Lng.update_grid, self.menu_)
+		update_grid.triggered.connect(lambda: self.load_st_grid.emit())
+		self.menu_.addAction(update_grid)
+
+		scan_current = QAction(Lng.scan_current_catalog, self.menu_)
+		scan_current.triggered.connect(lambda: self.scan_current_forced.emit())
+		self.menu_.addAction(scan_current)
+
+		self.menu_.addSeparator()
+
+		scan_all = QAction(Lng.scan_all_catalogs, self.menu_)
+		scan_all.triggered.connect(lambda: self.scan_all_forced.emit())
+		self.menu_.addAction(scan_all)
+
+		self.menu_.show_menu_under_cursor(event)
+
+	def contextMenuEvent(self, a0: QContextMenuEvent | None) -> None:
+		clicked_wid = self.get_clicked_widget(a0)
+
+		if not clicked_wid:
+			self._show_empty_menu(a0)
+			return
+
+		self.menu_ = UMenu(parent=self)
 
 		def menu_widget(clicked: Thumb):
 			if not self._sel:
@@ -1215,11 +1226,7 @@ class Grid(ViewContract, UScrollVerticalArea):
 
 			self.menu_.addSeparator()
 
-		if not clicked_wid:
-			menu_empty()
-		else:
-			menu_widget(clicked_wid)
-
+		menu_widget(clicked_wid)
 		self.menu_.show_menu_under_cursor(a0)
 
 	def mouseDoubleClickEvent(self, a0):
