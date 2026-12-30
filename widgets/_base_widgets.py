@@ -6,8 +6,7 @@ from typing import Literal
 from PyQt6.QtCore import (QEvent, QPoint, QRect, QRectF, QSize, Qt, QTimer,
                           pyqtSignal)
 from PyQt6.QtGui import (QAction, QCloseEvent, QColor, QContextMenuEvent,
-                         QFontMetrics, QIcon, QPainter,
-                         QPainterPath, QPalette)
+                         QFontMetrics, QIcon, QPainter, QPainterPath, QPalette)
 from PyQt6.QtSvgWidgets import QSvgWidget
 from PyQt6.QtWidgets import (QCheckBox, QFileDialog, QFrame, QGroupBox,
                              QHBoxLayout, QLabel, QLayout, QLineEdit,
@@ -17,14 +16,15 @@ from PyQt6.QtWidgets import (QCheckBox, QFileDialog, QFrame, QGroupBox,
                              QStyleOptionViewItem, QTableWidget, QTextEdit,
                              QTreeView, QTreeWidget, QTreeWidgetItem,
                              QVBoxLayout, QWidget)
-from system.qrunnable import MfRelinker, UThreadPool
+
 from cfg import Static
-from system.icon_cache import gray
+from system.icon_cache import gray, register
 from system.items import Mf
 from system.lang import Lng
+from system.qrunnable import MfRelinker, PathProbe, UThreadPool
 from system.themes import ThemeChanger
 from system.utils import Utils
-from system.icon_cache import gray, register
+
 
 class TransparentButton(QPushButton):
 	pass
@@ -1550,6 +1550,7 @@ class MfPathWidget(LightHoverGroupBox):
 		self.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Maximum)
 		self.setAcceptDrops(True)
 		self._relink_task = None
+		self._probes: set = set()
 		self.mf = mf
 		self.draft_mf_path = mf.mf_path if mf else None
 
@@ -1618,11 +1619,31 @@ class MfPathWidget(LightHoverGroupBox):
 
 		self.title_wid.raise_()
 		self.update_ui()
+		self._probe_path()
 
-	# --- Результат фоновой проверки ---
+	# --- Фоновая проверка доступности ---
+
+	def _probe_path(self):
+		"""Фоновая проверка текущего draft_mf_path. Результат придёт в _on_probe_done."""
+		path = self.draft_mf_path
+		if not path:
+			self._avail_path = None
+			self._avail = False
+			self.update_ui()
+			return
+		task = PathProbe(path)
+		self._probes.add(task)
+		task.sigs.done.connect(self._on_probe_done)
+		task.sigs.done.connect(lambda *_, t=task: self._probes.discard(t))
+		UThreadPool.start(task)
+
+	def _on_probe_done(self, path: str, ok: bool):
+		self.set_availability(path, ok)
 
 	def set_availability(self, path: str, ok: bool):
-		"""Принимает результат фоновой проверки и обновляет вид виджета."""
+		"""Результат фоновой проверки. Ответ для старого пути отбрасывается."""
+		if path != self.draft_mf_path:
+			return
 		was_ok = self._avail and self._avail_path == path
 		self._avail_path = path
 		self._avail = ok
@@ -1698,11 +1719,11 @@ class MfPathWidget(LightHoverGroupBox):
 	# --- Смена пути ---
 
 	def update_path(self, new_path: str):
-		"""Единый метод обновления пути из любых событий (обзор или drop).
-		До результата проверки путь считается недоступным, WinSmb запускает PathProbe."""
+		"""Единый метод обновления пути из любых событий (обзор или drop)."""
 		self.draft_mf_path = new_path.rstrip(os.sep)
 		self.changed.emit()
 		self.update_ui()
+		self._probe_path()
 
 	@staticmethod
 	def apply_path(mf: Mf, new_path: str) -> None:
@@ -1725,6 +1746,7 @@ class MfPathWidget(LightHoverGroupBox):
 		"""Восстанавливает путь без сигнала changed (не считается изменением пользователя)."""
 		self.draft_mf_path = path.rstrip(os.sep) if path else None
 		self.update_ui()
+		self._probe_path()
 
 	def validate_and_show_win(self):
 		if not self._path_exists():
