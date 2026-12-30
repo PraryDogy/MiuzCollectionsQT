@@ -1,16 +1,35 @@
+import os
+from contextlib import contextmanager
 from functools import partial
 
-from PyQt6.QtCore import QSize, QTimer
-from PyQt6.QtGui import QIcon, QPixmap
+from PyQt6.QtCore import (QEvent, QMimeData, QPoint, QRect, QRectF, QSize, Qt,
+                          QTimer, QUrl, pyqtSignal)
+from PyQt6.QtGui import (QAction, QColor, QContextMenuEvent, QDrag, QFont,
+                         QFontMetrics, QHelpEvent, QIcon, QImage, QKeyEvent,
+                         QMouseEvent, QPainter, QPixmap, QResizeEvent)
+from PyQt6.QtSvgWidgets import QSvgWidget
+from PyQt6.QtWidgets import (QApplication, QHBoxLayout, QRubberBand, QToolTip,
+                             QVBoxLayout)
 
-from cfg import Dynamic, Static
-from system.items import DataItem
-from system.qrunnable import HddListLoader, ThumbnailsLoader, UThreadPool
+from cfg import Dynamic, JsonData, Static
+from system.icon_cache import gray
+from system.items import DataItem, Mf
+from system.lang import Lng
+from system.qrunnable import (AppsScanner, HddListLoader, ThumbArrayTask,
+                              ThumbHddLoader, ThumbnailsLoader, ThumbSignals,
+                              UThreadPool)
+from system.utils import Utils
 
-from ._base_widgets import UListWidget, UListWidgetItem
+from ._base_widgets import (TransparentFrame, TransparentLabel,
+                            TransparentWidget, UListWidget, UListWidgetItem,
+                            UMenu, UScrollVerticalArea, USep, WrapLabel)
+from ._grid_controls import GridControlsWidget, NewBanner, TagsWidget, UpBtn
+from .actions import (CopyFiles, CopyPath, GoToThumbnail, OpenInView,
+                      PasteFiles, RemoveFiles, RevealInFinder, Save, SetFav,
+                      ShowTogetherAction, UpdateThumbAction, WinInfoAction)
 
 
-class ListWidget(UListWidget):
+class _ListWidget(UListWidget):
 	PREFETCH_PAGES = 1.0  # за сколько страниц до низа начинать подгрузку
 	ITEM_PADDING = 10      # отступ сверху и снизу у каждого элемента, px
 
@@ -117,3 +136,46 @@ class ListWidget(UListWidget):
 
 	def _update_up_btn(self, value: int | None = None):
 		return
+
+
+class ListWidget(TransparentWidget):
+	load_st_grid = pyqtSignal()
+	scan_all_forced = pyqtSignal()
+	scan_current_forced = pyqtSignal()
+	remove_files = pyqtSignal(list)
+	save_files = pyqtSignal(list)
+	path_bar_update = pyqtSignal(str)
+	open_img_view = pyqtSignal()
+	open_info_win = pyqtSignal(DataItem)
+	copy_path = pyqtSignal(list)
+	reveal_in_finder = pyqtSignal(list)
+	set_fav = pyqtSignal(tuple)
+	open_in_app = pyqtSignal(tuple)
+	paste_files = pyqtSignal()
+	set_files_to_copy = pyqtSignal(list)
+	update_thumb = pyqtSignal(list)
+	go_to_thumbnail = pyqtSignal(str)
+	finished_ = pyqtSignal()
+	open_filters_win = pyqtSignal()
+	selection_count_changed = pyqtSignal(int)
+	clear_word_search = pyqtSignal()
+	open_word_search = pyqtSignal()
+	clear_img_search = pyqtSignal()
+	open_img_search = pyqtSignal()
+	reset_all_filters = pyqtSignal()
+	open_not_found = pyqtSignal()
+	not_found_list = pyqtSignal(list)
+
+
+	def __init__(self):
+		super().__init__()
+
+		self.content_layout = QVBoxLayout(self)
+		self.content_layout.setContentsMargins(0, 0, 0, 0)
+		self.content_layout.setSpacing(5)
+
+		self.grid_controls = GridControlsWidget()
+		self.content_layout.addWidget(self.grid_controls)
+
+		self.list_widget = _ListWidget()
+		self.content_layout.addWidget(self.list_widget)
