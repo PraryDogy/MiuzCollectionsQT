@@ -508,6 +508,7 @@ class GridToolBar(TransparentWidget):
 	clear_word_search = pyqtSignal()
 	reset_all_filters = pyqtSignal()
 	open_not_found = pyqtSignal()
+	show_pending = pyqtSignal()
 
 	def __init__(self):
 		super().__init__()
@@ -520,11 +521,8 @@ class GridToolBar(TransparentWidget):
 		self.grid_controls_widget.load_st_grid.connect(self.load_st_grid.emit)
 		self.content_layout.addWidget(self.grid_controls_widget)
 
-
 		if TagsWidget._has_filters():
-
 			self.content_layout.addWidget(USep())
-
 			self.tags_widget = TagsWidget()
 			self.tags_widget.open_filters_win.connect(self.open_filters_win.emit)
 			self.tags_widget.load_st_grid.connect(self.load_st_grid.emit)
@@ -537,5 +535,21 @@ class GridToolBar(TransparentWidget):
 			self.content_layout.addWidget(self.tags_widget)
 
 		self.new_banner = NewBanner()
-		self.new_banner.clicked.connect(self._show_pending)
-		self.scroll_layout.addWidget(self.new_banner, alignment=Qt.AlignmentFlag.AlignCenter)
+		self.new_banner.clicked.connect(self.show_pending.emit)
+		self.content_layout.addWidget(self.new_banner, alignment=Qt.AlignmentFlag.AlignCenter)
+
+	def update_langs(self):
+		self.grid_controls_widget.grid_mode_widget.setText(
+			Lng.captions_off if JsonData.square_thumbs else Lng.captions_on
+		)
+		self.grid_controls_widget.sort_widget.update_langs()
+		self.grid_controls_widget.filters_widget.button.setText(Lng.filters)
+		if hasattr(self, "tags_widget"):
+			self.tags_widget.update_langs()
+
+	def get_filter_widget(self):
+		widget = self.grid_controls_widget.filters_widget
+		return widget
+
+	def set_banner_count(self, pending: int):
+		self.new_banner.set_count(pending)

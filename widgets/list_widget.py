@@ -1,32 +1,15 @@
-import os
-from contextlib import contextmanager
 from functools import partial
 
-from PyQt6.QtCore import (QEvent, QMimeData, QPoint, QRect, QRectF, QSize, Qt,
-                          QTimer, QUrl, pyqtSignal)
-from PyQt6.QtGui import (QAction, QColor, QContextMenuEvent, QDrag, QFont,
-                         QFontMetrics, QHelpEvent, QIcon, QImage, QKeyEvent,
-                         QMouseEvent, QPainter, QPixmap, QResizeEvent)
-from PyQt6.QtSvgWidgets import QSvgWidget
-from PyQt6.QtWidgets import (QApplication, QHBoxLayout, QRubberBand, QToolTip,
-                             QVBoxLayout)
+from PyQt6.QtCore import QSize, QTimer, pyqtSignal
+from PyQt6.QtGui import QIcon, QPixmap
+from PyQt6.QtWidgets import QVBoxLayout
 
-from cfg import Dynamic, JsonData, Static
-from system.icon_cache import gray
-from system.items import DataItem, Mf
-from system.lang import Lng
-from system.qrunnable import (AppsScanner, HddListLoader, ThumbArrayTask,
-                              ThumbHddLoader, ThumbnailsLoader, ThumbSignals,
-                              UThreadPool)
-from system.utils import Utils
+from cfg import Dynamic, Static
+from system.items import DataItem
+from system.qrunnable import HddListLoader, ThumbnailsLoader, UThreadPool
 
-from ._base_widgets import (TransparentFrame, TransparentLabel,
-                            TransparentWidget, UListWidget, UListWidgetItem,
-                            UMenu, UScrollVerticalArea, USep, WrapLabel)
-from ._grid_controls import GridControlsWidget, NewBanner, TagsWidget, UpBtn
-from .actions import (CopyFiles, CopyPath, GoToThumbnail, OpenInView,
-                      PasteFiles, RemoveFiles, RevealInFinder, Save, SetFav,
-                      ShowTogetherAction, UpdateThumbAction, WinInfoAction)
+from ._base_widgets import TransparentWidget, UListWidget, UListWidgetItem
+from ._grid_controls import GridToolBar
 
 
 class _ListWidget(UListWidget):
@@ -166,7 +149,6 @@ class ListWidget(TransparentWidget):
 	open_not_found = pyqtSignal()
 	not_found_list = pyqtSignal(list)
 
-
 	def __init__(self):
 		super().__init__()
 
@@ -174,8 +156,19 @@ class ListWidget(TransparentWidget):
 		self.content_layout.setContentsMargins(0, 0, 0, 0)
 		self.content_layout.setSpacing(5)
 
-		self.grid_controls = GridControlsWidget()
-		self.content_layout.addWidget(self.grid_controls)
+		self.grid_toolbar = GridToolBar()
+
+		self.grid_toolbar.open_filters_win.connect(self.open_filters_win.emit)
+		self.grid_toolbar.load_st_grid.connect(self.load_st_grid.emit)
+		self.grid_toolbar.open_img_search.connect(self.open_img_search.emit)
+		self.grid_toolbar.open_word_search.connect(self.open_word_search.emit)
+		self.grid_toolbar.clear_img_search.connect(self.clear_img_search.emit)
+		self.grid_toolbar.clear_word_search.connect(self.clear_word_search.emit)
+		self.grid_toolbar.reset_all_filters.connect(self.reset_all_filters.emit)
+		self.grid_toolbar.open_not_found.connect(self.open_not_found.emit)
+		# self.grid_toolbar.show_pending.connect(self._show_pending)
+
+		self.content_layout.addWidget(self.grid_toolbar)
 
 		self.list_widget = _ListWidget()
 		self.content_layout.addWidget(self.list_widget)

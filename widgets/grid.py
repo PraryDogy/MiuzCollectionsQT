@@ -555,36 +555,19 @@ class Grid(UScrollVerticalArea):
 		self.up_btn.scroll_to_top.connect(self._show_pending)
 		self.up_btn.hide()
 
-		self.grid_controls_widget = GridControlsWidget()
-		self.grid_controls_widget.open_filters_win.connect(self.open_filters_win.emit)
-		self.grid_controls_widget.load_st_grid.connect(self.load_st_grid.emit)
-		self.scroll_layout.addWidget(self.grid_controls_widget)
-		self.scroll_layout.addSpacing(10)
+		self.grid_toolbar = GridToolBar()
 
-		self.tags_block = TransparentFrame()
-		tags_lay = QVBoxLayout(self.tags_block)
-		tags_lay.setContentsMargins(0, 0, 0, 0)
-		tags_lay.setSpacing(0)
-		tags_lay.addWidget(USep())
-		tags_lay.addSpacing(10)
+		self.grid_toolbar.open_filters_win.connect(self.open_filters_win.emit)
+		self.grid_toolbar.load_st_grid.connect(self.load_st_grid.emit)
+		self.grid_toolbar.open_img_search.connect(self.open_img_search.emit)
+		self.grid_toolbar.open_word_search.connect(self.open_word_search.emit)
+		self.grid_toolbar.clear_img_search.connect(self.clear_img_search.emit)
+		self.grid_toolbar.clear_word_search.connect(self.clear_word_search.emit)
+		self.grid_toolbar.reset_all_filters.connect(self.reset_all_filters.emit)
+		self.grid_toolbar.open_not_found.connect(self.open_not_found.emit)
+		self.grid_toolbar.show_pending.connect(self._show_pending)
 
-		self.tags_widget = TagsWidget()
-		self.tags_widget.open_filters_win.connect(self.open_filters_win.emit)
-		self.tags_widget.load_st_grid.connect(self.load_st_grid.emit)
-		self.tags_widget.open_img_search.connect(self.open_img_search.emit)
-		self.tags_widget.open_word_search.connect(self.open_word_search.emit)
-		self.tags_widget.clear_img_search.connect(self.clear_img_search.emit)
-		self.tags_widget.clear_word_search.connect(self.clear_word_search.emit)
-		self.tags_widget.reset_all_filters.connect(self.reset_all_filters.emit)
-		self.tags_widget.open_not_found.connect(self.open_not_found.emit)
-		tags_lay.addWidget(self.tags_widget)
-
-		self.scroll_layout.addWidget(self.tags_block)
-		self._update_tags_visibility()
-
-		self.new_banner = NewBanner()
-		self.new_banner.clicked.connect(self._show_pending)
-		self.scroll_layout.addWidget(self.new_banner, alignment=Qt.AlignmentFlag.AlignCenter)
+		self.scroll_layout.addWidget(self.grid_toolbar)
 
 		# виджеты миниатюр лежат прямо в grid_wid, раскладка ручная (без QGridLayout)
 		self.grid_wid = TransparentFrame()
@@ -593,22 +576,13 @@ class Grid(UScrollVerticalArea):
 		self.rubberBand = QRubberBand(QRubberBand.Shape.Rectangle, self.viewport())
 
 		self.verticalScrollBar().valueChanged.connect(self.checkScrollValue)
-		Lng._register_callback(self.update_langs)
+		Lng._register_callback(self.grid_toolbar.update_langs)
 
-	def update_langs(self):
-		self.grid_controls_widget.grid_mode_widget.setText(
-			Lng.captions_off if JsonData.square_thumbs else Lng.captions_on
-		)
-		self.grid_controls_widget.sort_widget.update_langs()
-		self.grid_controls_widget.filters_widget.button.setText(Lng.filters)
 
+		self.grid_toolbar.update_langs()
 		for url, thumb in self.url_to_wid.items():
 			thumb.update_langs()
-
 		self.up_btn.update_langs()
-
-		if hasattr(self, "tags_widget"):
-			self.tags_widget.update_langs()
 
 	# --- Кнопка «наверх» и счётчик новых ---
 
@@ -618,14 +592,11 @@ class Grid(UScrollVerticalArea):
 		pending = len(self._pending_new)
 		at_top = value == 0
 
-		self.new_banner.set_count(pending)
+		self.grid_toolbar.set_banner_count(pending)
 		self.up_btn.set_pending(pending)
 		self.up_btn.setVisible(not at_top)
 
 	# --- Приложения и теги ---
-
-	def _update_tags_visibility(self):
-		self.tags_block.setVisible(TagsWidget._has_filters())
 
 	def _on_apps_found(self, apps: dict[str, str]):
 		self._image_apps = apps
@@ -668,13 +639,7 @@ class Grid(UScrollVerticalArea):
 			self._notify_selection()
 
 	def on_not_found(self, words: list[str]):
-		self.set_not_found(words)
 		self.not_found_list.emit(words)
-
-	def set_not_found(self, words: list[str]):
-		# тег виден при активном поиске, даже если не найдено ни одно слово
-		show = bool(Dynamic.search_words_list) and len(words) > 0
-		self.tags_widget.set_not_found(words if show else [])
 
 	def clear_selected_widgets(self):
 		for w in self._sel:
