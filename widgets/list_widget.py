@@ -1,12 +1,13 @@
 from functools import partial
 
 from PyQt6.QtCore import QRectF, QSize, Qt, QTimer, pyqtSignal
-from PyQt6.QtGui import QColor, QIcon, QPainter, QPixmap
+from PyQt6.QtGui import QColor, QIcon, QImage, QPainter, QPixmap
 from PyQt6.QtWidgets import QVBoxLayout
 
 from cfg import Dynamic, Static
 from system.items import DataItem
-from system.qrunnable import HddListLoader, ThumbnailsLoader, UThreadPool
+from system.qrunnable import (BlurImgBgTask, HddListLoader, ThumbnailsLoader,
+                              UThreadPool)
 
 from ._base_widgets import TransparentWidget, UListWidget, UListWidgetItem
 from ._grid_controls import GridToolBar
@@ -15,11 +16,10 @@ from ._grid_controls import GridToolBar
 class _ListWidget(UListWidget):
 	PREFETCH_PAGES = 1.0  # за сколько страниц до низа начинать подгрузку
 	ITEM_PADDING = 10      # отступ сверху и снизу у каждого элемента, px
-	PLACEHOLDER_COLOR = QColor(128, 128, 128, 40)
-	PLACEHOLDER_RADIUS = HddListLoader.THUMB_RADIUS  # радиус в логических px, как у миниатюр
-	PLACEHOLDER_SOURCE_SIZE = 512  # один серый пиксмап на все размеры
+	PLACEHOLDER_GRAY = QColor(128, 128, 128)
+	PLACEHOLDER_SRC_SIZE = 256  # исходный серый квадрат, создаётся один раз на класс
 
-	_placeholder_pixmap: QPixmap | None = None  # создаётся один раз на весь класс
+	_src_placeholder: QImage | None = None  # общий серый QImage
 
 	def __init__(self, *args):
 		super().__init__()
@@ -31,9 +31,11 @@ class _ListWidget(UListWidget):
 		self._data_items: list[DataItem] = []   # данные по строкам, порядок = порядок строк
 		self._sources: dict[int, QPixmap] = {}  # исходные загруженные иконки по строке
 
-		self._placeholder_icon_cache: QIcon | None = None
+		self._placeholder_icons: dict[int, QIcon] = {}  # готовая заглушка по размеру
+		self._placeholder_pending: set[int] = set()     # размеры, для которых идёт расчёт
 
 		self.apply_icon_size()   # до загрузки первых элементов
+		self._ensure_placeholder()
 		self.verticalScrollBar().valueChanged.connect(self.checkScrollValue)
 		self.load_db_items()
 
@@ -56,39 +58,52 @@ class _ListWidget(UListWidget):
 		"""
 		self.apply_icon_size()
 		self._icon_gen += 1  # ответы старого размера больше не применяются
+		self._ensure_placeholder()
 		self._rescale_loaded_icons()
 		self._reload_all_icons()
 
 	# ---------- заглушка ----------
 
 	@classmethod
-	def _get_placeholder_pixmap(cls) -> QPixmap:
-		"""Серый скруглённый квадрат создаётся один раз и далее переиспользуется."""
-		if cls._placeholder_pixmap is None:
-			dpr = Static.DPR
-			src = cls.PLACEHOLDER_SOURCE_SIZE
-			phys = int(src * dpr)
+	def _source_placeholder(cls) -> QImage:
+		"""Серый QImage создаётся один раз на весь класс."""
+		if cls._src_placeholder is None:
+			img = QImage(cls.PLACEHOLDER_SRC_SIZE, cls.PLACEHOLDER_SRC_SIZE,
+						 QImage.Format.Format_ARGB32_Premultiplied)
+			img.fill(cls.PLACEHOLDER_GRAY)
+			cls._src_placeholder = img
+		return cls._src_placeholder
 
-			pix = QPixmap(phys, phys)
-			pix.fill(Qt.GlobalColor.transparent)
+	def _ensure_placeholder(self):
+		"""Если заглушка для текущего размера готова, раздаём её; иначе запускаем расчёт."""
+		size = self.thumb_size()
+		if size in self._placeholder_icons:
+			self._apply_placeholders()
+		elif size not in self._placeholder_pending:
+			self._placeholder_pending.add(size)
+			task = BlurImgBgTask(
+				self._source_placeholder(),
+				size=(size, size),
+				radius=HddListLoader.THUMB_RADIUS,
+			)
+			task.sigs.finished_.connect(partial(self._on_placeholder_ready, size))
+			UThreadPool.start(task)
 
-			painter = QPainter(pix)
-			painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-			painter.setPen(Qt.PenStyle.NoPen)
-			painter.setBrush(cls.PLACEHOLDER_COLOR)
-			# радиус пропорционален размеру исходника, чтобы после масштабирования угол совпадал
-			r = cls.PLACEHOLDER_RADIUS * dpr * (src / 1.0) / (src / 1.0)
-			painter.drawRoundedRect(QRectF(0, 0, phys, phys), r, r)
-			painter.end()
-
-			pix.setDevicePixelRatio(dpr)
-			cls._placeholder_pixmap = pix
-		return cls._placeholder_pixmap
+	def _on_placeholder_ready(self, size: int, qimg: QImage):
+		self._placeholder_pending.discard(size)
+		self._placeholder_icons[size] = QIcon(QPixmap.fromImage(qimg))
+		if size == self.thumb_size():
+			self._apply_placeholders()
 
 	def _placeholder_icon(self) -> QIcon:
-		if self._placeholder_icon_cache is None:
-			self._placeholder_icon_cache = QIcon(self._get_placeholder_pixmap())
-		return self._placeholder_icon_cache
+		return self._placeholder_icons.get(self.thumb_size(), QIcon())
+
+	def _apply_placeholders(self):
+		"""Ставит заглушку всем строкам, у которых ещё нет настоящей иконки."""
+		icon = self._placeholder_icon()
+		for row in range(self.count()):
+			if row not in self._sources:
+				self.item(row).setIcon(icon)
 
 	def _make_item(self, filename: str) -> UListWidgetItem:
 		item = UListWidgetItem(self, filename)
