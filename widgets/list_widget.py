@@ -1,16 +1,18 @@
 import os
 from functools import partial
 
-from PyQt6.QtCore import QRectF, QSize, Qt, QTimer, pyqtSignal
+from PyQt6.QtCore import QEvent, QRectF, QSize, Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import (QAction, QColor, QIcon, QImage, QPainter,
                          QPainterPath, QPixmap)
 from PyQt6.QtWidgets import QVBoxLayout
 
 from cfg import Dynamic, Static
-from system.items import DataItem
+from system.items import DataItem, Mf
 from system.lang import Lng
+from system.multiprocess import ProcessWorker, UpdateThumb
 from system.qrunnable import (BlurImgBgTask, HddListLoader, ThumbnailsLoader,
                               UThreadPool)
+from system.utils import Utils
 
 from ._base_widgets import (TransparentWidget, UListWidget, UListWidgetItem,
                             UMenu)
@@ -19,12 +21,6 @@ from .actions import (CopyFiles, CopyPath, GoToThumbnail, OpenInView,
                       PasteFiles, RemoveFiles, RevealInFinder, Save, SetFav,
                       UpdateThumbAction, WinInfoAction)
 from .view_base import ViewContract, bind_toolbar
-from system.items import DataItem, Mf
-from system.multiprocess import ProcessWorker, UpdateThumb
-from system.qrunnable import (BlurImgBgTask, HddListLoader, ThumbnailsLoader,
-                              UThreadPool)
-from system.utils import Utils
-
 
 STAR = "\u2605"
 
@@ -39,6 +35,8 @@ class _ListWidget(UListWidget):
 	open_img_view = pyqtSignal()
 	page_loaded = pyqtSignal()                 # после каждой порции из БД
 	context_requested = pyqtSignal(object, object)   # (QContextMenuEvent, DataItem | None)
+	copy_requested = pyqtSignal(list)   # список abs_path для Ctrl+C
+	paste_requested = pyqtSignal()      # Ctrl+V, решение принимает ListWidget
 
 	PREFETCH_PAGES = 1.0
 	ITEM_PADDING = 10
@@ -67,6 +65,11 @@ class _ListWidget(UListWidget):
 		self.load_db_items()
 
 	# ---------- размер ----------
+
+	def clear_all_selection(self):
+		"""Снимает выделение и текущий элемент, чтобы клавиши не действовали на старую строку."""
+		self.clearSelection()
+		self.setCurrentRow(-1)
 
 	def thumb_size(self) -> int:
 		return Static.THUMB_WIDTHS[Dynamic.current_pixmap_size_index] // 2
@@ -266,7 +269,7 @@ class _ListWidget(UListWidget):
 				self.setCurrentItem(item)
 				item.setSelected(True)
 		else:
-			self.clearSelection()
+			self.clear_all_selection()
 
 		self.context_requested.emit(e, clicked)
 
@@ -351,10 +354,23 @@ class _ListWidget(UListWidget):
 		self.item(row).setIcon(self._round_icon(src, size))
 
 	def keyPressEvent(self, e):
+		ctrl = e.modifiers() == Qt.KeyboardModifier.ControlModifier
+
+		if ctrl and e.key() == Qt.Key.Key_C:
+			paths = [d.abs_path for d in self.selected_data_items()]
+			if paths:
+				self.copy_requested.emit(paths)
+			return
+
+		if ctrl and e.key() == Qt.Key.Key_V:
+			self.paste_requested.emit()
+			return
+
 		if e.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Space):
 			if not e.isAutoRepeat() and self.currentItem() is not None:
 				self.open_img_view.emit()
 				return
+
 		super().keyPressEvent(e)
 
 	def mouseDoubleClickEvent(self, e):
@@ -408,6 +424,9 @@ class ListWidget(ViewContract, TransparentWidget):
 		self.content_layout.addWidget(self.grid_toolbar)
 
 		self.list_widget = _ListWidget()
+		self.list_widget.copy_requested.connect(self.set_files_to_copy.emit)
+		self.list_widget.paste_requested.connect(self._on_paste_requested)
+		self.grid_toolbar.installEventFilter(self)
 		self.list_widget.page_loaded.connect(self.finished_.emit)
 		self.list_widget.open_img_view.connect(self.open_img_view.emit)
 		self.list_widget.context_requested.connect(self._on_context_requested)
@@ -593,3 +612,16 @@ class ListWidget(ViewContract, TransparentWidget):
 
 	def resize_thumbnails(self):
 		self.list_widget.resize_thumbnails()
+
+	def _on_paste_requested(self):
+		# как в WinMain: вставка только при наличии буфера
+		if self.files_to_copy:
+			self.paste_files.emit()
+
+	def eventFilter(self, obj, event):
+		# левый клик по пустому месту тулбара снимает выделение, как клик по пустой области списка
+		if (obj is self.grid_toolbar
+				and event.type() == QEvent.Type.MouseButtonPress
+				and event.button() == Qt.MouseButton.LeftButton):
+			self.list_widget.clear_all_selection()
+		return super().eventFilter(obj, event)
