@@ -22,6 +22,9 @@ class _ListWidget(UListWidget):
 	_src_placeholder: QImage | None = None  # общий серый QImage
 
 	def __init__(self, *args):
+
+		# HddListLoader.THUMB_RADIUS = 0
+
 		super().__init__()
 		self._generation = 0     # увеличивается при сбросе списка из БД
 		self._icon_gen = 0       # увеличивается при сбросе или смене размера иконок
