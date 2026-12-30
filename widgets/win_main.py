@@ -44,7 +44,11 @@ from .win_upload import UploadWin
 
 SUPPORTED_EXT_LOWER = tuple(ext.lower() for ext in ImageReader.ext_all)
 AUTO_RELOAD_MS = 800   # сканер шлёт пакеты подряд: одна перерисовка на серию
-
+VIEW_MODE_KEYS = {
+	Qt.Key.Key_1: 0,   # сетка с подписями
+	Qt.Key.Key_2: 1,   # сетка без подписей
+	Qt.Key.Key_3: 2,   # список
+}
 
 def destination_dir(mf_current_path: str, current_dir: str) -> str:
 	"""Каталог, куда вставляются файлы из буфера."""
@@ -1129,6 +1133,14 @@ class WinMain(UMainWindow):
 		self.server_win.center_to_parent(self)
 		self.server_win.show()
 
+	def set_view_mode(self, mode: int):
+		if JsonData.view_mode == mode:
+			return
+		JsonData.view_mode = mode
+		JsonData.write_json_data()
+		# выделение и прокрутка сохраняются при переключении
+		self._replace_view(keep_view=True)
+
 	def closeEvent(self, a0: QCloseEvent | None) -> None:
 		self.hide()
 		a0.ignore()
@@ -1169,3 +1181,7 @@ class WinMain(UMainWindow):
 				if new_index != Dynamic.current_pixmap_size_index:
 					Dynamic.current_pixmap_size_index = new_index
 					self.bar_bottom.slider._on_value_changed(new_index)
+
+		elif a0.key() in VIEW_MODE_KEYS:
+			if a0.modifiers() == Qt.KeyboardModifier.ControlModifier:
+				self.set_view_mode(VIEW_MODE_KEYS[a0.key()])
