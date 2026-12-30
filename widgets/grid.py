@@ -223,13 +223,18 @@ class Thumb(TransparentFrame):
 		left, top, right, bottom = cls._margins()
 		b = cls.BORDER_W * 2
 		cls.frame_w = cls.img_w + left + right + b
-		cls.frame_h = cls.img_h + cls._captions_height() + b
+		cls.frame_h = cls.img_h + cls._captions_height() + b + cls._vertical_pad()
+
+	@classmethod
+	def _vertical_pad(cls) -> int:
+		"""Вертикальные поля, которые должны входить в высоту виджета."""
+		return 0
 
 	# --- Построение лейаута ---
 
 	def _caption_text(self) -> str:
 		return self.data_item.filename
-
+	
 	def set_tooltip(self):
 		ext = f"{Lng.type_}: {self.data_item.ext}"
 		filename = f"{Lng.file_name}: {self.data_item.filename}"
@@ -362,6 +367,11 @@ class Thumb(TransparentFrame):
 
 
 class SquareThumb(Thumb):
+	@classmethod
+	def _vertical_pad(cls) -> int:
+		_, top, _, bottom = cls._margins()
+		return top + bottom
+
 	@classmethod
 	def _img_box_size(cls) -> tuple[int, int]:
 		return (cls.thumb_width, cls.thumb_width)

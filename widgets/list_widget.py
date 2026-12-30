@@ -19,6 +19,12 @@ from .actions import (CopyFiles, CopyPath, GoToThumbnail, OpenInView,
                       PasteFiles, RemoveFiles, RevealInFinder, Save, SetFav,
                       UpdateThumbAction, WinInfoAction)
 from .view_base import ViewContract, bind_toolbar
+from system.items import DataItem, Mf
+from system.multiprocess import ProcessWorker, UpdateThumb
+from system.qrunnable import (BlurImgBgTask, HddListLoader, ThumbnailsLoader,
+                              UThreadPool)
+from system.utils import Utils
+
 
 STAR = "\u2605"
 
@@ -321,10 +327,40 @@ class _ListWidget(UListWidget):
 		pass
 
 	def mark_updating(self, rel_paths: list[str]):
-		pass
+		"""Выбранные строки становятся серыми, пока не придёт новая миниатюра."""
+		icon = self._placeholder_icon()
+		for rel in rel_paths:
+			row = self._rows.get(rel)
+			if row is None:
+				continue
+			self._sources.pop(row, None)   # старый композит больше не нужен
+			self.item(row).setIcon(icon)
+
+	def apply_thumb_array(self, rel_path: str, array):
+		row = self._rows.get(rel_path)
+		if row is None:
+			return
+		if array is None:
+			# обновление не удалось: вернуть иконку из файла
+			self._load_icons(row, [self._data_items[row]])
+			return
+		size = self.thumb_size()
+		base = Utils.display_qimage(array)
+		src = HddListLoader.make_blur_bg_qimage(base, size, radius=0.0)
+		self._sources[row] = src
+		self.item(row).setIcon(self._round_icon(src, size))
+
+	def keyPressEvent(self, e):
+		if e.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Space):
+			if not e.isAutoRepeat() and self.currentItem() is not None:
+				self.open_img_view.emit()
+				return
+		super().keyPressEvent(e)
 
 	def mouseDoubleClickEvent(self, e):
-		self.open_img_view.emit()
+		# открываем только если двойной клик пришёлся на элемент, а не на пустое место
+		if self.itemAt(e.pos()) is not None:
+			self.open_img_view.emit()
 		return super().mouseDoubleClickEvent(e)
 
 
@@ -361,6 +397,7 @@ class ListWidget(ViewContract, TransparentWidget):
 		super().__init__()
 		self.files_to_copy = set()
 		self._image_apps: dict[str, str] = {}
+		self._update_tasks: set = set()
 
 		self.content_layout = QVBoxLayout(self)
 		self.content_layout.setContentsMargins(0, 0, 0, 0)
@@ -375,6 +412,8 @@ class ListWidget(ViewContract, TransparentWidget):
 		self.list_widget.open_img_view.connect(self.open_img_view.emit)
 		self.list_widget.context_requested.connect(self._on_context_requested)
 		self.content_layout.addWidget(self.list_widget)
+
+		self.setFocusProxy(self.list_widget)
 
 	# ---------- контекстное меню ----------
 
@@ -460,7 +499,7 @@ class ListWidget(ViewContract, TransparentWidget):
 		self.menu_.addAction(act)
 
 		update_thumb = UpdateThumbAction(self.menu_, rel_paths)
-		update_thumb.triggered.connect(lambda: self.update_thumb.emit(rel_paths))
+		update_thumb.triggered.connect(lambda: self.update_thumbs(rel_paths))
 		self.menu_.addAction(update_thumb)
 
 		self.menu_.addSeparator()
@@ -484,6 +523,28 @@ class ListWidget(ViewContract, TransparentWidget):
 		self.menu_.addAction(act)
 
 		self.menu_.addSeparator()
+
+	def update_thumbs(self, rel_paths: list[str]):
+		"""Перегенерация миниатюр выбранных файлов: серый квадрат, затем новые иконки."""
+		if not rel_paths:
+			return
+		self.list_widget.mark_updating(rel_paths)
+		task = ProcessWorker(target=UpdateThumb.start, args=(Mf.current_mf, rel_paths))
+		self._update_tasks.add(task)
+		task.start()
+		QTimer.singleShot(300, lambda: self._poll_update(task))
+
+	def _poll_update(self, task):
+		alive = task.is_alive()
+		queue = task.process_queue
+		while not queue.empty():
+			rel_img_path, array = queue.get()
+			self.list_widget.apply_thumb_array(rel_img_path, array)
+		if alive:
+			QTimer.singleShot(700, lambda: self._poll_update(task))
+		else:
+			task.terminate_join()
+			self._update_tasks.discard(task)
 
 	def set_image_apps(self, apps: dict[str, str]):
 		self._image_apps = apps
