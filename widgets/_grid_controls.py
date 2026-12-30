@@ -1,4 +1,3 @@
-
 from PyQt6.QtCore import QRect, QSize, Qt, pyqtSignal
 from PyQt6.QtGui import QAction, QColor, QFont, QFontMetrics, QIcon, QPainter
 from PyQt6.QtSvgWidgets import QSvgWidget
@@ -18,6 +17,7 @@ class NewBanner(TagWidget):
 
 	def __init__(self):
 		super().__init__("")
+		self._count = 0
 		self.text_widget.set_elide(False)
 		self.text_widget.setMaximumWidth(400)
 		self.set_qss_style(TagWidget.qss_green)
@@ -27,17 +27,21 @@ class NewBanner(TagWidget):
 		self.hide()
 
 	def set_count(self, count: int):
+		self._count = count
 		if count <= 0:
 			self.hide()
 			return
 		self.text_widget.setText(Lng.new_images_count.format(count=count))
 		self.show()
 
+	def update_langs(self):
+		if self._count > 0:
+			self.text_widget.setText(Lng.new_images_count.format(count=self._count))
+
 	def mouseReleaseEvent(self, event):
 		if event.button() == Qt.MouseButton.LeftButton:
 			self.clicked.emit()
 		super().mouseReleaseEvent(event)
-
 
 
 class UpBtn(TransparentFrame):
@@ -104,11 +108,7 @@ class GridModeWidget(UPushButton):
 	load_st_grid = pyqtSignal()
 
 	def __init__(self):
-		self.MODES = {
-			0: Lng.captions_on,
-			1: Lng.captions_off,
-			2: Lng.list_view
-		}
+		self.MODES = self._mode_texts()
 
 		current = JsonData.view_mode
 		super().__init__(self.MODES[current])
@@ -120,23 +120,37 @@ class GridModeWidget(UPushButton):
 		self.setMenu(self.menu_)
 
 		self.actions_ = {}
-		for square, text in self.MODES.items():
+		for mode, text in self.MODES.items():
 			act = QAction(text, self.menu_)
-			# act.setCheckable(True)
-			act.triggered.connect(lambda _, s=square: self.change_mode(s))
+			act.triggered.connect(lambda _, m=mode: self.change_mode(m))
 			self.menu_.addAction(act)
-			self.actions_[square] = act
+			self.actions_[mode] = act
 
 		self.actions_[current].setChecked(True)
 
 		self._fix_width()
+
+	@staticmethod
+	def _mode_texts() -> dict[int, str]:
+		return {
+			0: Lng.captions_on,
+			1: Lng.captions_off,
+			2: Lng.list_view,
+		}
 
 	def _fix_width(self):
 		metrics = QFontMetrics(self.font())
 		text_width = max(metrics.horizontalAdvance(text) for text in self.MODES.values())
 		self.setFixedWidth(text_width + 55 + self.iconSize().width())
 
-	def change_mode(self, value: bool):
+	def update_langs(self):
+		self.MODES = self._mode_texts()
+		for mode, act in self.actions_.items():
+			act.setText(self.MODES[mode])
+		self.setText(self.MODES[JsonData.view_mode])
+		self._fix_width()
+
+	def change_mode(self, value: int):
 		JsonData.view_mode = value
 		self.setText(self.MODES[value])
 		self.load_st_grid.emit()
@@ -252,6 +266,11 @@ class GridControlsWidget(ControlsWrapper):
 
 		self.content_layout.addStretch()
 
+	def update_langs(self):
+		self.grid_mode_widget.update_langs()
+		self.sort_widget.update_langs()
+		self.filters_widget.button.setText(Lng.filters)
+
 
 class GridTag(TagWidget):
 	RIGHT_ICON = "cancel_solid_offset.svg"
@@ -267,7 +286,7 @@ class GridTag(TagWidget):
 		register(self.right_svg_widget, self.RIGHT_ICON)
 
 	def update_lang(self):
-		raise Exception ("забыл переназначить update lang")
+		raise Exception("забыл переназначить update lang")
 
 
 class GridDatesTag(GridTag):
@@ -287,6 +306,7 @@ class GridDatesTag(GridTag):
 	def update_langs(self):
 		date = self.get_date()
 		self.text_widget.setText(date)
+
 
 class GridWordTag(GridTag):
 	def __init__(self, text: str):
@@ -374,7 +394,6 @@ class ShowTogetherTag(GridTag):
 
 	def update_langs(self):
 		self.text_widget.setText(Lng.show_together)
-
 
 
 class TagsWidget(ControlsWrapper):
@@ -517,7 +536,13 @@ class GridToolBar(TransparentWidget):
 		self.content_layout.addWidget(self.grid_controls_widget)
 
 		if TagsWidget._has_filters():
-			self.content_layout.addWidget(USep())
+			sep_wid = TransparentFrame()
+			self.content_layout.addWidget(sep_wid)
+			sep_lay = QVBoxLayout(sep_wid)
+			sep_lay.setContentsMargins(10, 0, 10, 0)
+			sep_lay.setSpacing(0)
+			sep_lay.addWidget(USep())
+
 			self.tags_widget = TagsWidget()
 			self.tags_widget.open_filters_win.connect(self.open_filters_win.emit)
 			self.tags_widget.load_st_grid.connect(self.load_st_grid.emit)
@@ -533,22 +558,16 @@ class GridToolBar(TransparentWidget):
 		self.new_banner.clicked.connect(self.show_pending.emit)
 		self.content_layout.addWidget(self.new_banner, alignment=Qt.AlignmentFlag.AlignCenter)
 
+		Lng._register_callback(self.update_langs)
+
 	def update_langs(self):
-		wid = self.grid_controls_widget.grid_mode_widget
-		if JsonData.view_mode == 0:
-			wid.setText(Lng.captions_on)
-		elif JsonData.view_mode == 1:
-			wid.setText(Lng.captions_off)
-		elif JsonData.view_mode == 2:
-			wid.setText(Lng.list_view)
-		self.grid_controls_widget.sort_widget.update_langs()
-		self.grid_controls_widget.filters_widget.button.setText(Lng.filters)
+		self.grid_controls_widget.update_langs()
 		if hasattr(self, "tags_widget"):
 			self.tags_widget.update_langs()
+		self.new_banner.update_langs()
 
 	def get_filter_widget(self):
-		widget = self.grid_controls_widget.filters_widget
-		return widget
+		return self.grid_controls_widget.filters_widget
 
 	def set_banner_count(self, pending: int):
 		self.new_banner.set_count(pending)

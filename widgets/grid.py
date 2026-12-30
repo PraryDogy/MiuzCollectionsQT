@@ -578,8 +578,6 @@ class Grid(UScrollVerticalArea):
 		self.verticalScrollBar().valueChanged.connect(self.checkScrollValue)
 		Lng._register_callback(self.grid_toolbar.update_langs)
 
-
-		self.grid_toolbar.update_langs()
 		for url, thumb in self.url_to_wid.items():
 			thumb.update_langs()
 		self.up_btn.update_langs()
