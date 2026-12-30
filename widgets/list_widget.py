@@ -172,3 +172,6 @@ class ListWidget(TransparentWidget):
 
 		self.list_widget = _ListWidget()
 		self.content_layout.addWidget(self.list_widget)
+
+	def resize_thumbnails(self):
+		self.list_widget.resize_thumbnails()
