@@ -18,7 +18,7 @@ from system.multiprocess import ImageArrayItemLoader, ProcessWorker
 from system.qrunnable import (ReapTask, ShmToQImageTask, ThumbShowTask,
 							 UThreadPool, release_shm)
 
-from ._base_widgets import TransparentWidget, UMainWindow, UMenu, UFrame
+from ._base_widgets import TransparentWidget, UMainWindow, UMenu
 from .actions import CopyPath, RevealInFinder, Save, SetFav, WinInfoAction
 
 CACHE_MAX_ITEMS = 10

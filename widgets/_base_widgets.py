@@ -20,7 +20,7 @@ from PyQt6.QtWidgets import (QCheckBox, QFileDialog, QFrame, QGroupBox,
 from system.qrunnable import MfRelinker, UThreadPool
 from cfg import Static
 from system.icon_cache import gray
-from system.items import Mf, RootProbe
+from system.items import Mf
 from system.lang import Lng
 from system.themes import ThemeChanger
 from system.utils import Utils

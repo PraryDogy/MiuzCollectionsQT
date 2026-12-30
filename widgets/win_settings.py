@@ -29,7 +29,7 @@ from ._base_widgets import (ActiveButton, AllertWin, ArrowActionWidget,
                             LightGroupBox, LightHoverGroupBox, MfPathWidget,
                             PleaseWaitWin, TitleWidget, TransparentFrame,
                             TransparentLabel, TransparentWidget, UListWidget, UListWidgetItem, UMainWindow, UMenu,
-                            UPushButton, UScrollVerticalArea, USep, USpinBox, UFrame)
+                            UPushButton, UScrollVerticalArea, USep, USpinBox)
 from .win_mf_edit import EditMfAliasWin, NewMfWin
 
 

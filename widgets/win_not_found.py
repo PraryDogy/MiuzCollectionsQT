@@ -1,10 +1,10 @@
 
 from PyQt6.QtCore import (Qt)
-from PyQt6.QtWidgets import (QHBoxLayout, QVBoxLayout)
+from PyQt6.QtWidgets import (QVBoxLayout)
 
 from system.lang import Lng
 
-from ._base_widgets import (ActiveButton, DarkGroupBox, TransparentLabel,
+from ._base_widgets import (DarkGroupBox, TransparentLabel,
                             TransparentWidget, UMainWindow, USep, UTextEdit, WrapLabel)
 
 

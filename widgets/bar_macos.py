@@ -6,7 +6,7 @@ from cfg import Static
 from system.lang import Lng
 from system.utils import Utils
 
-from ._base_widgets import UMenu, UPushButton, UMainWindow, TransparentLabel
+from ._base_widgets import UMenu, UMainWindow, TransparentLabel
 from .win_servers import ServersWin
 from .win_settings import WinSettings
 

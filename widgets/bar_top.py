@@ -8,7 +8,7 @@ from system.icon_cache import gray, register
 from system.items import Mf, RootProbe
 from system.lang import Lng
 
-from ._base_widgets import (ActiveButton, DarkGroupBox, LightHoverGroupBox,
+from ._base_widgets import (DarkGroupBox, LightHoverGroupBox,
                             SvgBg, TitleWidget, TransparentFrame,
                             TransparentHoverGroupBox, TransparentLabel,
                             TransparentWidget, ULineEdit, UMainWindow, UPopup,

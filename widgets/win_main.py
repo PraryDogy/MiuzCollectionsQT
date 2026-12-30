@@ -17,6 +17,7 @@ from system.scaner import (BaseScaner, DirsReady, ForcedScaner,
                            PathCheckPassed, PathMismatch, PathRelinked,
                            ScanerWorker, ScanProgress, ScanUnavailable,
                            ThumbsAdded, ThumbsRemoved)
+from .list_widget import ListWidget
 
 from ._base_widgets import (AllertWin, ConfirmWin, DarkGroupBox, MfPathWidget,
                             UMainWindow)
@@ -760,7 +761,7 @@ class WinMain(UMainWindow):
 	# -------------------------------------------------------------------------
 
 	def load_list_grid(self):
-		from .list_widget import ListWidget
+		self.grid.deleteLater()
 		self.grid = ListWidget()
 		self.right_layout.addWidget(self.grid)
 
