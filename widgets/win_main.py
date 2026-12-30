@@ -761,6 +761,63 @@ class WinMain(UMainWindow):
 	def load_list_grid(self):
 		self.grid.deleteLater()
 		self.grid = ListWidget()
+
+		self.grid.load_st_grid.connect(self.load_st_grid)
+		self.grid.scan_all_forced.connect(self.scan_all_forced)
+		self.grid.scan_current_forced.connect(self.scan_current_forced)
+		self.grid.remove_files.connect(
+			lambda abs_paths: self.remove_files(abs_paths)
+		)
+		self.grid.save_files.connect(
+			lambda abs_paths: self.save_to_downloads(abs_paths)
+		)
+		self.grid.path_bar_update.connect(
+			lambda abs_path: self.path_bar_update(abs_path)
+		)
+		self.grid.open_img_view.connect(
+			lambda: self.open_view_win(Mf.current_mf)
+		)
+		self.grid.open_info_win.connect(
+			lambda data_item: self.open_info_win(data_item)
+		)
+		self.grid.copy_path.connect(
+			lambda abs_paths: self.copy_path(abs_paths)
+		)
+		self.grid.reveal_in_finder.connect(
+			lambda abs_paths: self.reveal_in_finder(abs_paths)
+		)
+		self.grid.set_fav.connect(
+			lambda data: self.set_fav(data)
+		)
+		self.grid.open_in_app.connect(
+			lambda data: self.open_in_app(*data)
+		)
+		self.grid.paste_files.connect(
+			lambda: self.paste_files(
+				self.files_to_copy,
+				destination_dir(Mf.current_mf.mf_path, Dynamic.current_dir)
+			)
+		)
+		self.grid.set_files_to_copy.connect(
+			lambda abs_paths: self.set_files_to_copy(abs_paths)
+		)
+		self.grid.update_thumb.connect(
+			lambda rel_paths: self.start_update_thumb(rel_paths)
+		)
+		self.grid.go_to_thumbnail.connect(
+			self.go_to_thumbnail
+		)
+		# self.grid.finished_.connect()
+		self.grid.open_filters_win.connect(self.open_filters_win)
+		self.grid.selection_count_changed.connect(lambda x: self.bar_bottom.set_selection_count(x))
+		self.grid.clear_word_search.connect(lambda: self.bar_top.search_wid.clear_search())
+		self.grid.open_word_search.connect(lambda: self.bar_top.search_wid.open_win_text_search())
+		self.grid.clear_img_search.connect(self.reset_img_search)
+		self.grid.open_img_search.connect(self.open_img_search_win)
+		self.grid.reset_all_filters.connect(self._reset_all_filters)
+		self.grid.open_not_found.connect(self.open_not_found_win)
+		self.grid.not_found_list.connect(self.on_not_found)
+
 		self.right_layout.addWidget(self.grid)
 
 	def load_st_grid(self):
