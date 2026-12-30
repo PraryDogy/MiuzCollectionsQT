@@ -430,11 +430,17 @@ class ListWidget(ViewContract, TransparentWidget):
 		self.list_widget.page_loaded.connect(self.finished_.emit)
 		self.list_widget.open_img_view.connect(self.open_img_view.emit)
 		self.list_widget.context_requested.connect(self._on_context_requested)
+		self.grid_toolbar.context_requested.connect(self._on_toolbar_context)
 		self.content_layout.addWidget(self.list_widget)
 
 		self.setFocusProxy(self.list_widget)
 
 	# ---------- контекстное меню ----------
+
+	def _on_toolbar_context(self, event):
+		# как клик по пустому месту списка: снимаем выделение и показываем меню пустой области
+		self.list_widget.clear_all_selection()
+		self._on_context_requested(event, None)
 
 	def _on_context_requested(self, event, clicked: DataItem | None):
 		self.menu_ = UMenu(parent=self)

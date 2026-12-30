@@ -524,6 +524,7 @@ class GridToolBar(TransparentWidget):
 	open_not_found = pyqtSignal()
 	show_pending = pyqtSignal()
 	empty_clicked = pyqtSignal()
+	context_requested = pyqtSignal(object)   # QContextMenuEvent
 
 	def __init__(self):
 		super().__init__()
@@ -579,3 +580,9 @@ class GridToolBar(TransparentWidget):
 		if event.button() == Qt.MouseButton.LeftButton:
 			self.empty_clicked.emit()
 		super().mousePressEvent(event)
+
+	def contextMenuEvent(self, event):
+		# событие дошло до самого тулбара, значит это пустое место:
+		# кнопки и теги обрабатывают правый клик сами
+		self.context_requested.emit(event)
+		event.accept()
