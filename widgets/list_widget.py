@@ -1,7 +1,7 @@
 from functools import partial
 
-from PyQt6.QtCore import QSize, Qt, QTimer, pyqtSignal
-from PyQt6.QtGui import QColor, QIcon, QPixmap
+from PyQt6.QtCore import QRectF, QSize, Qt, QTimer, pyqtSignal
+from PyQt6.QtGui import QColor, QIcon, QPainter, QPixmap
 from PyQt6.QtWidgets import QVBoxLayout
 
 from cfg import Dynamic, Static
@@ -16,6 +16,10 @@ class _ListWidget(UListWidget):
 	PREFETCH_PAGES = 1.0  # за сколько страниц до низа начинать подгрузку
 	ITEM_PADDING = 10      # отступ сверху и снизу у каждого элемента, px
 	PLACEHOLDER_COLOR = QColor(128, 128, 128, 40)
+	PLACEHOLDER_RADIUS = HddListLoader.THUMB_RADIUS  # радиус в логических px, как у миниатюр
+	PLACEHOLDER_SOURCE_SIZE = 512  # один серый пиксмап на все размеры
+
+	_placeholder_pixmap: QPixmap | None = None  # создаётся один раз на весь класс
 
 	def __init__(self, *args):
 		super().__init__()
@@ -27,8 +31,7 @@ class _ListWidget(UListWidget):
 		self._data_items: list[DataItem] = []   # данные по строкам, порядок = порядок строк
 		self._sources: dict[int, QPixmap] = {}  # исходные загруженные иконки по строке
 
-		self._placeholder: QIcon | None = None
-		self._placeholder_size = 0
+		self._placeholder_icon_cache: QIcon | None = None
 
 		self.apply_icon_size()   # до загрузки первых элементов
 		self.verticalScrollBar().valueChanged.connect(self.checkScrollValue)
@@ -58,14 +61,34 @@ class _ListWidget(UListWidget):
 
 	# ---------- заглушка ----------
 
+	@classmethod
+	def _get_placeholder_pixmap(cls) -> QPixmap:
+		"""Серый скруглённый квадрат создаётся один раз и далее переиспользуется."""
+		if cls._placeholder_pixmap is None:
+			dpr = Static.DPR
+			src = cls.PLACEHOLDER_SOURCE_SIZE
+			phys = int(src * dpr)
+
+			pix = QPixmap(phys, phys)
+			pix.fill(Qt.GlobalColor.transparent)
+
+			painter = QPainter(pix)
+			painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+			painter.setPen(Qt.PenStyle.NoPen)
+			painter.setBrush(cls.PLACEHOLDER_COLOR)
+			# радиус пропорционален размеру исходника, чтобы после масштабирования угол совпадал
+			r = cls.PLACEHOLDER_RADIUS * dpr * (src / 1.0) / (src / 1.0)
+			painter.drawRoundedRect(QRectF(0, 0, phys, phys), r, r)
+			painter.end()
+
+			pix.setDevicePixelRatio(dpr)
+			cls._placeholder_pixmap = pix
+		return cls._placeholder_pixmap
+
 	def _placeholder_icon(self) -> QIcon:
-		size = self.thumb_size()
-		if self._placeholder is None or self._placeholder_size != size:
-			pix = QPixmap(size, size)
-			pix.fill(self.PLACEHOLDER_COLOR)
-			self._placeholder = QIcon(pix)
-			self._placeholder_size = size
-		return self._placeholder
+		if self._placeholder_icon_cache is None:
+			self._placeholder_icon_cache = QIcon(self._get_placeholder_pixmap())
+		return self._placeholder_icon_cache
 
 	def _make_item(self, filename: str) -> UListWidgetItem:
 		item = UListWidgetItem(self, filename)
