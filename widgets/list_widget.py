@@ -1,7 +1,7 @@
 from functools import partial
 
-from PyQt6.QtCore import QSize, QTimer, pyqtSignal
-from PyQt6.QtGui import QIcon, QPixmap
+from PyQt6.QtCore import QSize, Qt, QTimer, pyqtSignal
+from PyQt6.QtGui import QColor, QIcon, QPixmap
 from PyQt6.QtWidgets import QVBoxLayout
 
 from cfg import Dynamic, Static
@@ -15,12 +15,21 @@ from ._grid_controls import GridToolBar
 class _ListWidget(UListWidget):
 	PREFETCH_PAGES = 1.0  # за сколько страниц до низа начинать подгрузку
 	ITEM_PADDING = 10      # отступ сверху и снизу у каждого элемента, px
+	PLACEHOLDER_COLOR = QColor(128, 128, 128, 40)
 
 	def __init__(self, *args):
 		super().__init__()
-		self._generation = 0     # увеличивается при сбросе; устаревшие ответы отбрасываются
+		self._generation = 0     # увеличивается при сбросе списка из БД
+		self._icon_gen = 0       # увеличивается при сбросе или смене размера иконок
 		self._loading = False    # запрошена порция текстовых элементов
 		self._exhausted = False  # в БД больше нет записей
+
+		self._data_items: list[DataItem] = []   # данные по строкам, порядок = порядок строк
+		self._sources: dict[int, QPixmap] = {}  # исходные загруженные иконки по строке
+
+		self._placeholder: QIcon | None = None
+		self._placeholder_size = 0
+
 		self.apply_icon_size()   # до загрузки первых элементов
 		self.verticalScrollBar().valueChanged.connect(self.checkScrollValue)
 		self.load_db_items()
@@ -38,14 +47,53 @@ class _ListWidget(UListWidget):
 		self.setIconSize(QSize(size, size))
 
 	def resize_thumbnails(self):
-		"""Вызывать после смены Dynamic.current_pixmap_size_index: меняет iconSize и перезагружает список."""
+		"""
+		Вызывать после смены Dynamic.current_pixmap_size_index.
+		Текущие иконки масштабируются сразу, затем грузятся настоящие для нового размера.
+		"""
 		self.apply_icon_size()
-		self.load_db_items()
+		self._icon_gen += 1  # ответы старого размера больше не применяются
+		self._rescale_loaded_icons()
+		self._reload_all_icons()
+
+	# ---------- заглушка ----------
+
+	def _placeholder_icon(self) -> QIcon:
+		size = self.thumb_size()
+		if self._placeholder is None or self._placeholder_size != size:
+			pix = QPixmap(size, size)
+			pix.fill(self.PLACEHOLDER_COLOR)
+			self._placeholder = QIcon(pix)
+			self._placeholder_size = size
+		return self._placeholder
 
 	def _make_item(self, filename: str) -> UListWidgetItem:
 		item = UListWidgetItem(self, filename)
 		item.setSizeHint(QSize(self.iconSize().width(), self.item_height()))
+		item.setIcon(self._placeholder_icon())
 		return item
+
+	def _rescale_loaded_icons(self):
+		size = self.thumb_size()
+		height = self.item_height()
+		for row in range(self.count()):
+			item = self.item(row)
+			item.setSizeHint(QSize(size, height))
+			src = self._sources.get(row)
+			if src is not None:
+				scaled = src.scaled(
+					size, size,
+					Qt.AspectRatioMode.KeepAspectRatio,
+					Qt.TransformationMode.SmoothTransformation,
+				)
+				item.setIcon(QIcon(scaled))
+			else:
+				item.setIcon(self._placeholder_icon())
+
+	def _reload_all_icons(self):
+		step = Static.THUMBS_LOAD_LIMIT
+		for start in range(0, len(self._data_items), step):
+			self._load_icons(start, self._data_items[start:start + step])
 
 	# ---------- скролл и подгрузка ----------
 
@@ -68,9 +116,12 @@ class _ListWidget(UListWidget):
 	def load_db_items(self):
 		"""Полный сброс и загрузка первой порции."""
 		self._generation += 1
+		self._icon_gen += 1
 		self._loading = False
 		self._exhausted = False
 		self.clear()
+		self._data_items.clear()
+		self._sources.clear()
 		self._request_page()
 
 	def load_more_db_items(self):
@@ -99,23 +150,26 @@ class _ListWidget(UListWidget):
 		start_row = self.count()
 		for data_item in data_items:
 			self.addItem(self._make_item(data_item.filename))
+		self._data_items.extend(data_items)
 
-		self._load_icons(generation, start_row, data_items)
+		self._load_icons(start_row, data_items)
 		# maximum() обновляется только после layout, поэтому проверяем с задержкой
 		QTimer.singleShot(0, self._maybe_load_more)
 
-	def _load_icons(self, generation: int, start_row: int, data_items: list[DataItem]):
+	def _load_icons(self, start_row: int, data_items: list[DataItem]):
 		rows_items = [(start_row + i, item) for i, item in enumerate(data_items)]
-		task = HddListLoader(generation, rows_items)
+		task = HddListLoader(self._icon_gen, rows_items)
 		task.sigs.finished.connect(self._on_icons_ready)
 		UThreadPool.start(task)
 
 	def _on_icons_ready(self, generation: int, icons: list):
-		if generation != self._generation:
-			return
+		if generation != self._icon_gen:
+			return  # ответ для старого размера или старого списка
 		for row, qimage in icons:
 			if row < self.count():
-				self.item(row).setIcon(QIcon(QPixmap.fromImage(qimage)))
+				pix = QPixmap.fromImage(qimage)
+				self._sources[row] = pix
+				self.item(row).setIcon(QIcon(pix))
 
 	def _update_up_btn(self, value: int | None = None):
 		return
