@@ -244,6 +244,7 @@ class NewMfWin(UMainWindow):
 		self.set_always_on_top()
 		self.set_close_only()
 		self.setFixedWidth(450)
+		self.setAcceptDrops(True)
 
 		self.has_unsaved = False
 		self.discard_win = None
@@ -548,6 +549,14 @@ class NewMfWin(UMainWindow):
 			self._try_close()
 			return
 		return super().keyPressEvent(a0)
+
+	def dragEnterEvent(self, a0):
+		# приём перетаскивания такой же, как на MfPathWidget
+		self.mf_path_widget.dragEnterEvent(a0)
+
+	def dropEvent(self, a0):
+		# обработка такая же, как на MfPathWidget
+		self.mf_path_widget.dropEvent(a0)
 
 
 class EditMfAliasWin(UMainWindow):

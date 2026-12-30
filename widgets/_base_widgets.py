@@ -1770,6 +1770,8 @@ class MfPathWidget(LightHoverGroupBox):
 			url = a0.mimeData().urls()[0].toLocalFile()
 			if url and os.path.isdir(url):
 				self.update_path(url)
+				a0.acceptProposedAction()
+				return
 		return super().dropEvent(a0)
 
 	def resizeEvent(self, a0):
