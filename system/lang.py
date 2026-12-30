@@ -1104,3 +1104,7 @@ class Lng(metaclass=LngMeta):
 		"Начать поиск",
 		"Start searching"
 	)
+	list_view = (
+		"Список",
+		"List view"
+	)

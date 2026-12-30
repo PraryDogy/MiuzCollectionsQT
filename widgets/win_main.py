@@ -141,7 +141,7 @@ class WinMain(UMainWindow):
 		m = self.central_layout.contentsMargins()
 		self.central_layout.setContentsMargins(m.left(), m.top(), m.right(), 0)
 
-		self.ww = 1240 if JsonData.square_thumbs else 1160
+		self.ww = 1200
 		self._relink_tasks: set = set()
 		self._thumb_tasks: set = set()
 		self._pending_alias: str | None = None      # каталог, для которого копятся пути
@@ -821,10 +821,9 @@ class WinMain(UMainWindow):
 		self.right_layout.addWidget(self.grid)
 
 	def load_st_grid(self):
-		if isinstance(JsonData.square_thumbs, bool):
-			"""Пользовательская навигация: перестраивает сетку без сохранения выделения."""
+		if JsonData.view_mode in (0, 1):
 			self._load_grid(keep_view=False)
-		else:
+		elif JsonData.view_mode == 2:
 			self.load_list_grid()
 
 	def _load_grid(self, keep_view: bool):

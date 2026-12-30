@@ -144,7 +144,7 @@ class JsonData:
     theme = Themes.theme_auto
     scaner_minutes = 20
     hide_digits_mf_lst = []
-    square_thumbs = False
+    view_mode = 0
     root_folder_name = False
 
     @classmethod
@@ -155,7 +155,7 @@ class JsonData:
             "theme": cls.theme,
             "scaner_minutes": cls.scaner_minutes,
             "hide_digits_mf_lst": cls.hide_digits_mf_lst,
-            "square_thumbs": cls.square_thumbs,
+            "view_mode": cls.view_mode,
             "root_folder_name": cls.root_folder_name,
         }
     

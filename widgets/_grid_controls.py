@@ -105,12 +105,12 @@ class GridModeWidget(UPushButton):
 
 	def __init__(self):
 		self.MODES = {
-			False: Lng.captions_on,
-			True: Lng.captions_off,
-			None: "Списком (LNG)"
+			0: Lng.captions_on,
+			1: Lng.captions_off,
+			2: Lng.list_view
 		}
 
-		current = JsonData.square_thumbs
+		current = JsonData.view_mode
 		super().__init__(self.MODES[current])
 
 		self.setIcon(QIcon(str(gray("view_mode.svg"))))
@@ -136,16 +136,11 @@ class GridModeWidget(UPushButton):
 		text_width = max(metrics.horizontalAdvance(text) for text in self.MODES.values())
 		self.setFixedWidth(text_width + 55 + self.iconSize().width())
 
-	def change_mode(self, square: bool):
-		if isinstance(square, bool):
-			JsonData.square_thumbs = square
-			self.setText(self.MODES[square])
-			self.load_st_grid.emit()
-			JsonData.write_json_data()
-		else:
-			JsonData.square_thumbs = square
-			self.setText("СПИСКОМ LNG")
-			self.load_st_grid.emit()
+	def change_mode(self, value: bool):
+		JsonData.view_mode = value
+		self.setText(self.MODES[value])
+		self.load_st_grid.emit()
+		JsonData.write_json_data()
 
 
 class GridSortWidget(TransparentWidget):
@@ -228,7 +223,7 @@ class ControlsWrapper(TransparentWidget):
 	def __init__(self, layout: QLayout, spacing: int):
 		super().__init__()
 		self.content_layout: QLayout = layout(self)
-		self.content_layout.setContentsMargins(10, 0, 10, 0)
+		self.content_layout.setContentsMargins(5, 0, 5, 0)
 		self.content_layout.setSpacing(spacing)
 
 
@@ -513,7 +508,7 @@ class GridToolBar(TransparentWidget):
 	def __init__(self):
 		super().__init__()
 		self.content_layout = QVBoxLayout(self)
-		self.content_layout.setContentsMargins(0, 0, 0, 0)
+		self.content_layout.setContentsMargins(0, 5, 0, 5)
 		self.content_layout.setSpacing(10)
 
 		self.grid_controls_widget = GridControlsWidget()
@@ -539,9 +534,13 @@ class GridToolBar(TransparentWidget):
 		self.content_layout.addWidget(self.new_banner, alignment=Qt.AlignmentFlag.AlignCenter)
 
 	def update_langs(self):
-		self.grid_controls_widget.grid_mode_widget.setText(
-			Lng.captions_off if JsonData.square_thumbs else Lng.captions_on
-		)
+		wid = self.grid_controls_widget.grid_mode_widget
+		if JsonData.view_mode == 0:
+			wid.setText(Lng.captions_on)
+		elif JsonData.view_mode == 1:
+			wid.setText(Lng.captions_off)
+		elif JsonData.view_mode == 2:
+			wid.setText(Lng.list_view)
 		self.grid_controls_widget.sort_widget.update_langs()
 		self.grid_controls_widget.filters_widget.button.setText(Lng.filters)
 		if hasattr(self, "tags_widget"):

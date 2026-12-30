@@ -547,7 +547,7 @@ class Grid(UScrollVerticalArea):
 		self._tooltip_wid: Thumb | None = None       # миниатюра, для которой показана подсказка
 
 		self.scroll_layout = QVBoxLayout(self.scroll_wid)
-		self.scroll_layout.setContentsMargins(0, 10, 0, 10)
+		self.scroll_layout.setContentsMargins(0, 0, 0, 0)
 		self.scroll_layout.setSpacing(0)
 		self.scroll_layout.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
 
@@ -672,7 +672,8 @@ class Grid(UScrollVerticalArea):
 	# --- Геометрия ---
 
 	def get_grid_spacing(self):
-		if JsonData.square_thumbs:
+		print("set grid spacing выяснить к кому спейсинг")
+		if JsonData.view_mode == 0:
 			return 5
 		return Static.GRID_SPACINGS[Dynamic.current_pixmap_size_index]
 
@@ -891,7 +892,12 @@ class Grid(UScrollVerticalArea):
 			self._insert_thumbs(items)
 
 	def _insert_thumbs(self, items: list[DataItem]) -> None:
-		self.thumb_cls = SquareThumb if JsonData.square_thumbs else Thumb
+
+		if JsonData.view_mode == 0:
+			self.thumb_cls = Thumb
+		elif JsonData.view_mode == 1:
+			self.thumb_cls = SquareThumb
+
 		self.thumb_cls.calculate_size()
 
 		with self._frozen():
@@ -1446,7 +1452,10 @@ class GridStandart(Grid):
 		self.grid_wid.show()
 
 	def create_thumbnails(self, db_images):
-		self.thumb_cls = SquareThumb if JsonData.square_thumbs else Thumb
+		if JsonData.view_mode == 0:
+			self.thumb_cls = Thumb
+		elif JsonData.view_mode == 1:
+			self.thumb_cls = SquareThumb
 		self.thumb_cls.calculate_size()
 
 		with self._frozen():
