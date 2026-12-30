@@ -11,20 +11,20 @@ from system.image_reader import ImageReader
 from system.items import DataItem, Filters, Mf, RootProbe
 from system.lang import Lng
 from system.multiprocess import FilesRemover, ProcessWorker, UpdateThumb
-from system.qrunnable import (MfRelinker, NewThumbnailsLoader, SetFav,
-                             UThreadPool, Utils)
+from system.qrunnable import (AppsScanner, MfRelinker, NewThumbnailsLoader,
+                              SetFav, UThreadPool, Utils)
 from system.scaner import (BaseScaner, DirsReady, ForcedScaner,
                            PathCheckPassed, PathMismatch, PathRelinked,
                            ScanerWorker, ScanProgress, ScanUnavailable,
                            ThumbsAdded, ThumbsRemoved)
-from .list_widget import ListWidget
 
 from ._base_widgets import (AllertWin, ConfirmWin, DarkGroupBox, MfPathWidget,
                             UMainWindow)
 from .bar_bottom import BarBottom
 from .bar_macos import BarMacos
 from .bar_top import BarTop
-from .grid import Grid, GridStandart
+from .grid import GridStandart
+from .list_widget import ListWidget
 from .menu_left import MenuLeft
 from .win_copy_files import WinCopyFiles
 from .win_filters import WinFilters
@@ -158,9 +158,13 @@ class WinMain(UMainWindow):
 		self.win_smb = None
 		self._not_found_words: list[str] = []
 
-		# состояние для восстановления сетки после авто-обновления
+		# состояние для восстановления вида после авто-обновления
 		self._pending_selection: list[str] | None = None
 		self._pending_scroll = 0
+
+		# текущий вид (GridStandart или ListWidget) и общий список приложений
+		self.current_view = None
+		self.image_apps: dict[str, str] = {}
 
 		self._unavailable_aliases: set[str] = set()
 		self.is_upload = False
@@ -231,7 +235,7 @@ class WinMain(UMainWindow):
 		self.right_layout.setContentsMargins(0, 0, 0, 0)
 		self.right_layout.setSpacing(0)
 
-		self.grid = Grid()
+		self._start_apps_scan()
 		self.load_st_grid()
 
 		self.splitter.setStretchFactor(0, 0)
@@ -241,7 +245,7 @@ class WinMain(UMainWindow):
 		# левый и правый маргин для красивого отступа
 		self.bar_bottom = BarBottom()
 		self.bar_bottom.resize_thumbnails.connect(
-			lambda: self.grid.resize_thumbnails()
+			lambda: self.current_view.resize_thumbnails()
 		)
 		self.central_layout.addWidget(self.bar_bottom)
 
@@ -269,7 +273,7 @@ class WinMain(UMainWindow):
 		return wrapper
 
 	# -------------------------------------------------------------------------
-	# Изменения миниатюр от сканера: авто-обновление сетки
+	# Состояние подключения
 	# -------------------------------------------------------------------------
 
 	def _render_connection_state(self):
@@ -282,8 +286,6 @@ class WinMain(UMainWindow):
 		visible = bool(self._unavailable_aliases)
 		self.bar_top.no_connection_btn.setVisible(visible)
 		self.bar_top.no_connection_btn.setToolTip(", ".join(sorted(self._unavailable_aliases)))
-
-		# print(visible, self._unavailable_aliases)
 
 	def _replace_unavailable(self, aliases):
 		"""Полная картина от сканера: заменяет состояние целиком."""
@@ -298,8 +300,29 @@ class WinMain(UMainWindow):
 			self._unavailable_aliases.discard(alias)
 		self._render_connection_state()
 
+	def _apply_unavailable(self, data: ScanUnavailable):
+		"""Частичный проход обновляет только свои каталоги, остальные состояния не трогает."""
+		checked = set(data.checked)
+		self._unavailable_aliases = (self._unavailable_aliases - checked) | set(data.mf_aliases)
+		self._render_connection_state()
+
 	def _is_current_mf(self, mf_alias: str) -> bool:
 		return Mf.current_mf is not None and Mf.current_mf.mf_alias == mf_alias
+
+	@staticmethod
+	def _is_alive(widget) -> bool:
+		"""False, если окно уже удалено на стороне Qt."""
+		if widget is None:
+			return False
+		try:
+			widget.isVisible()
+			return True
+		except RuntimeError:
+			return False
+
+	# -------------------------------------------------------------------------
+	# Изменения миниатюр от сканера: авто-обновление вида
+	# -------------------------------------------------------------------------
 
 	def _has_active_filters(self) -> bool:
 		"""Фильтры, по которым новый файл может не попасть в сетку."""
@@ -320,7 +343,7 @@ class WinMain(UMainWindow):
 			return
 
 		if self._pending_alias != data.mf_alias:
-			# старый каталог уже не нужен: сетка перестроена по другому каталогу
+			# старый каталог уже не нужен: вид перестроен по другому каталогу
 			self._pending_alias = data.mf_alias
 			self._pending_paths.clear()
 
@@ -354,7 +377,7 @@ class WinMain(UMainWindow):
 			return
 		# удалённый файл не должен попасть в ещё не отправленную пачку
 		self._pending_paths.difference_update(data.rel_paths)
-		self.grid.remove_thumbs(data.rel_paths)
+		self.current_view.remove_thumbs(data.rel_paths)
 
 	def _on_new_thumbs(self, mf_alias: str, items: list[DataItem], task, immediate: bool):
 		self._thumb_tasks.discard(task)
@@ -368,18 +391,7 @@ class WinMain(UMainWindow):
 			if is_in_view(current, frozenset({os.path.dirname(item.rel_path)}), show_sub)
 		]
 		if visible:
-			self.grid.add_thumbs(visible, immediate=immediate)
-
-	def _restore_view(self, urls: list[str], scroll: int):
-		"""Возвращает выделение. Если выделения нет, возвращает прокрутку."""
-		present = [u for u in urls if u in self.grid.url_to_wid]
-		if not present:
-			self.grid.verticalScrollBar().setValue(scroll)
-			return
-
-		self.grid.select_by_urls(present)
-		first = self.grid.url_to_wid[present[0]]
-		QTimer.singleShot(100, lambda: self.grid.ensureWidgetVisible(first))
+			self.current_view.add_thumbs(visible, immediate=immediate)
 
 	# -------------------------------------------------------------------------
 	# Стоп-лист, поиск, навигация
@@ -442,20 +454,11 @@ class WinMain(UMainWindow):
 	def open_filters_win(self):
 		self.filters_win = WinFilters()
 		self.filters_win.load_st_grid.connect(self.load_st_grid)
-		self.filters_win.show_below(self.grid.grid_toolbar.get_filter_widget(), align="left")
+		self.filters_win.show_below(
+			self.current_view.grid_toolbar.get_filter_widget(), align="left"
+		)
 
-	@staticmethod
-	def _is_alive(widget) -> bool:
-		"""False, если окно уже удалено на стороне Qt."""
-		if widget is None:
-			return False
-		try:
-			widget.isVisible()
-			return True
-		except RuntimeError:
-			return False
-
-	def open_win_smb(self, mf: Mf, dialog: bool = False, callback = None):
+	def open_win_smb(self, mf: Mf, dialog: bool = False, callback=None):
 		if self._is_alive(self.win_smb) and self.win_smb.isVisible():
 			self.win_smb.activateWindow()
 			self.win_smb.raise_()
@@ -496,7 +499,7 @@ class WinMain(UMainWindow):
 		if self._is_current_mf(alias):
 			self.path_bar_update(Mf.current_mf.create_abs_path(Dynamic.current_dir))
 			self.left_menu.refresh_tree()
-			self._load_grid(keep_view=True)
+			self._replace_view(keep_view=True)
 
 	def _relink_in_background(self, mf: Mf):
 		task = MfRelinker([(mf.mf_alias, mf.mf_path)])
@@ -523,16 +526,13 @@ class WinMain(UMainWindow):
 			queue = task.process_queue
 			while not queue.empty():
 				rel_img_path, array = queue.get()
-				self.grid.apply_thumb_array(rel_img_path, array)
+				self.current_view.apply_thumb_array(rel_img_path, array)
 			if alive:
 				QTimer.singleShot(700, poll_task)
 			else:
 				task.terminate_join()
 
-		rel_set = set(rel_paths)
-		for url, wid in self.grid.url_to_wid.items():
-			if url in rel_set:
-				wid.img_wid.show_updating()
+		self.current_view.mark_updating(rel_paths)
 		task = ProcessWorker(target=UpdateThumb.start, args=(Mf.current_mf, rel_paths))
 		self.update_thumb_task = task
 		task.start()
@@ -560,7 +560,11 @@ class WinMain(UMainWindow):
 
 	def set_files_to_copy(self, abs_files_to_copy: list):
 		self.files_to_copy = abs_files_to_copy
-		self.grid.files_to_copy = abs_files_to_copy
+		self.current_view.files_to_copy = abs_files_to_copy
+
+	def _paste_into_current(self):
+		dest = destination_dir(Mf.current_mf.mf_path, Dynamic.current_dir)
+		self.paste_files(self.files_to_copy, dest)
 
 	@with_conn
 	def paste_files(self, files_to_copy: list[str], dest: str):
@@ -586,7 +590,6 @@ class WinMain(UMainWindow):
 
 		self.forced_scaner_dirs.add(Mf.current_mf, dest)
 		self.files_to_copy.clear()
-		self.grid.files_to_copy.clear()
 
 	@with_conn
 	def open_in_app(self, abs_paths: list[str], app_path: str):
@@ -606,7 +609,7 @@ class WinMain(UMainWindow):
 		Utils.pyqt_copy_text("\n".join(abs_paths))
 
 	@with_conn
-	def remove_files(self, abs_paths: list, ms = 300):
+	def remove_files(self, abs_paths: list, ms=300):
 
 		def poll_file_remover():
 			while not file_remover.process_queue.empty():
@@ -655,12 +658,6 @@ class WinMain(UMainWindow):
 	# Каталоги и настройки
 	# -------------------------------------------------------------------------
 
-	def _apply_unavailable(self, data: ScanUnavailable):
-		"""Частичный проход обновляет только свои каталоги, остальные состояния не трогает."""
-		checked = set(data.checked)
-		self._unavailable_aliases = (self._unavailable_aliases - checked) | set(data.mf_aliases)
-		self._render_connection_state()
-
 	def open_new_mf_win(self):
 		self.new_mf_win = NewMfWin()
 		self.new_mf_win.created.connect(
@@ -699,9 +696,9 @@ class WinMain(UMainWindow):
 		self.confirm.show()
 
 	def on_root_thumbnails_changed(self, _show_root: bool):
-		# высота подписи зависит от настройки, поэтому пересобираем сетку;
+		# высота подписи зависит от настройки, поэтому пересобираем вид;
 		# выделение и прокрутка сохраняются
-		self._load_grid(keep_view=True)
+		self._replace_view(keep_view=True)
 
 	def on_mf_renamed(self, text: str):
 		self._replace_unavailable(())  # следующий проход сканера пришлёт актуальное состояние
@@ -755,196 +752,85 @@ class WinMain(UMainWindow):
 				pass  # окно уже удалено
 
 	# -------------------------------------------------------------------------
-	# Сетка
+	# Вид: создание, подключение, восстановление
 	# -------------------------------------------------------------------------
 
-	def load_list_grid(self):
-		self.grid.deleteLater()
-		self.grid = ListWidget()
+	def _make_view(self):
+		if JsonData.view_mode == 2:
+			return ListWidget()
+		return GridStandart()
 
-		self.grid.load_st_grid.connect(self.load_st_grid)
-		self.grid.scan_all_forced.connect(self.scan_all_forced)
-		self.grid.scan_current_forced.connect(self.scan_current_forced)
-		self.grid.remove_files.connect(
-			lambda abs_paths: self.remove_files(abs_paths)
+	def _connect_view(self, view):
+		"""Все сигналы вида подключаются только здесь, для сетки и списка одинаково."""
+		view.load_st_grid.connect(self.load_st_grid)
+		view.reload_requested.connect(lambda: self._replace_view(keep_view=True))
+		view.finished_.connect(lambda: self._on_view_loaded(view))
+		view.scan_all_forced.connect(self.scan_all_forced)
+		view.scan_current_forced.connect(self.scan_current_forced)
+		view.remove_files.connect(self.remove_files)
+		view.save_files.connect(self.save_to_downloads)
+		view.path_bar_update.connect(self.path_bar_update)
+		view.open_img_view.connect(lambda: self.open_viewer(view))
+		view.open_info_win.connect(self.open_info_win)
+		view.copy_path.connect(self.copy_path)
+		view.reveal_in_finder.connect(self.reveal_in_finder)
+		view.set_fav.connect(self.set_fav)
+		view.open_in_app.connect(lambda data: self.open_in_app(*data))
+		view.paste_files.connect(self._paste_into_current)
+		view.set_files_to_copy.connect(self.set_files_to_copy)
+		view.update_thumb.connect(self.start_update_thumb)
+		view.go_to_thumbnail.connect(self.go_to_thumbnail)
+		# bar_bottom создаётся позже первой загрузки, поэтому обращаемся лениво
+		view.selection_count_changed.connect(
+			lambda n: self.bar_bottom.set_selection_count(n)
 		)
-		self.grid.save_files.connect(
-			lambda abs_paths: self.save_to_downloads(abs_paths)
-		)
-		self.grid.path_bar_update.connect(
-			lambda abs_path: self.path_bar_update(abs_path)
-		)
-		self.grid.open_img_view.connect(
-			lambda: self.open_view_win(Mf.current_mf)
-		)
-		self.grid.open_info_win.connect(
-			lambda data_item: self.open_info_win(data_item)
-		)
-		self.grid.copy_path.connect(
-			lambda abs_paths: self.copy_path(abs_paths)
-		)
-		self.grid.reveal_in_finder.connect(
-			lambda abs_paths: self.reveal_in_finder(abs_paths)
-		)
-		self.grid.set_fav.connect(
-			lambda data: self.set_fav(data)
-		)
-		self.grid.open_in_app.connect(
-			lambda data: self.open_in_app(*data)
-		)
-		self.grid.paste_files.connect(
-			lambda: self.paste_files(
-				self.files_to_copy,
-				destination_dir(Mf.current_mf.mf_path, Dynamic.current_dir)
-			)
-		)
-		self.grid.set_files_to_copy.connect(
-			lambda abs_paths: self.set_files_to_copy(abs_paths)
-		)
-		self.grid.update_thumb.connect(
-			lambda rel_paths: self.start_update_thumb(rel_paths)
-		)
-		self.grid.go_to_thumbnail.connect(
-			self.go_to_thumbnail
-		)
-		# self.grid.finished_.connect()
-		self.grid.open_filters_win.connect(self.open_filters_win)
-		self.grid.selection_count_changed.connect(lambda x: self.bar_bottom.set_selection_count(x))
-		self.grid.clear_word_search.connect(lambda: self.bar_top.search_wid.clear_search())
-		self.grid.open_word_search.connect(lambda: self.bar_top.search_wid.open_win_text_search())
-		self.grid.clear_img_search.connect(self.reset_img_search)
-		self.grid.open_img_search.connect(self.open_img_search_win)
-		self.grid.reset_all_filters.connect(self._reset_all_filters)
-		self.grid.open_not_found.connect(self.open_not_found_win)
-		self.grid.not_found_list.connect(self.on_not_found)
-
-		self.right_layout.addWidget(self.grid)
+		view.open_filters_win.connect(self.open_filters_win)
+		view.clear_word_search.connect(lambda: self.bar_top.search_wid.clear_search())
+		view.open_word_search.connect(lambda: self.bar_top.search_wid.open_win_text_search())
+		view.clear_img_search.connect(self.reset_img_search)
+		view.open_img_search.connect(self.open_img_search_win)
+		view.reset_all_filters.connect(self._reset_all_filters)
+		view.open_not_found.connect(self.open_not_found_win)
+		view.not_found_list.connect(self.on_not_found)
+		if hasattr(view, "upload_files"):   # только сетка принимает перетаскивание
+			view.upload_files.connect(self.upload_files)
 
 	def load_st_grid(self):
-		if JsonData.view_mode in (0, 1):
-			self._load_grid(keep_view=False)
-		elif JsonData.view_mode == 2:
-			self.load_list_grid()
+		self._replace_view(keep_view=False)
 
-	def _load_grid(self, keep_view: bool):
-		if keep_view:
-			self._pending_selection = [
-				w.data_item.rel_path for w in self.grid.selected_widgets
-			]
-			self._pending_scroll = self.grid.verticalScrollBar().value()
+	def _replace_view(self, keep_view: bool):
+		old = self.current_view
+		if old is not None and keep_view:
+			self._pending_selection = old.selected_urls()
+			self._pending_scroll = old.scroll_value()
 		else:
 			self._pending_selection = None
-
-		def finished():
-			self.grid.setFocus()
-			if self._pending_selection is not None:
-				urls, scroll = self._pending_selection, self._pending_scroll
-				self._pending_selection = None
-				self.grid.restore_view(urls, scroll)
-			if self.go_to_url:
-				target_url, self.go_to_url = self.go_to_url, str()
-				widget = self.grid.url_to_wid.get(target_url)
-				if not widget:
-					return
-				self.grid.select_by_url(target_url)
-				QTimer.singleShot(
-					100,
-					lambda: self.grid.ensureWidgetVisible(widget)
-				)
+		if old is not None:
+			old.deleteLater()
 
 		self.bar_top.search_wid.update_placeholder()
 		Dynamic.loaded_thumbs = 0
-		self.grid.deleteLater()
-		self.grid = GridStandart()
-		self.grid.files_to_copy = self.files_to_copy
-		self.grid.scan_all_forced.connect(self.scan_all_forced)
-		self.grid.scan_current_forced.connect(self.scan_current_forced)
-		self.grid.remove_files.connect(
-			lambda abs_paths: self.remove_files(abs_paths)
-		)
-		self.grid.open_img_view.connect(
-			lambda: self.open_view_win(Mf.current_mf)
-		)
-		self.grid.save_files.connect(
-			lambda abs_paths: self.save_to_downloads(abs_paths)
-		)
-		self.grid.open_info_win.connect(
-			lambda data_item: self.open_info_win(data_item)
-		)
-		self.grid.copy_path.connect(
-			lambda abs_paths: self.copy_path(abs_paths)
-		)
-		self.grid.reveal_in_finder.connect(
-			lambda abs_paths: self.reveal_in_finder(abs_paths)
-		)
-		self.grid.set_fav.connect(
-			lambda data: self.set_fav(data)
-		)
-		self.grid.open_in_app.connect(
-			lambda data: self.open_in_app(*data)
-		)
-		# контекстное меню, берешь files_to_copy из буффера
-		self.grid.paste_files.connect(
-			lambda: self.paste_files(
-				self.files_to_copy,
-				destination_dir(Mf.current_mf.mf_path, Dynamic.current_dir)
-			)
-		)
-		self.grid.set_files_to_copy.connect(
-			lambda abs_paths: self.set_files_to_copy(abs_paths)
-		)
-		self.grid.path_bar_update.connect(
-			lambda abs_path: self.path_bar_update(abs_path)
-		)
-		self.grid.update_thumb.connect(
-			lambda rel_paths: self.start_update_thumb(rel_paths)
-		)
-		self.grid.go_to_thumbnail.connect(
-			self.go_to_thumbnail
-		)
-		self.grid.finished_.connect(
-			finished
-		)
-		self.grid.load_st_grid.connect(
-			self.load_st_grid
-		)
-		self.grid.upload_files.connect(
-			lambda abs_paths: self.upload_files(abs_paths)
-		)
-		self.grid.open_filters_win.connect(
-			lambda: self.open_filters_win()
-		)
 
-		self.grid.selection_count_changed.connect(
-			lambda x: self.bar_bottom.set_selection_count(x)
-		)
+		view = self._make_view()
+		view.files_to_copy = self.files_to_copy
+		view.set_image_apps(self.image_apps)
+		self._connect_view(view)
+		self.right_layout.addWidget(view)
+		self.current_view = view
 
-		self.grid.clear_word_search.connect(
-			lambda: self.bar_top.search_wid.clear_search()
-		)
-
-		self.grid.open_word_search.connect(
-			lambda: self.bar_top.search_wid.open_win_text_search()
-		)
-
-		self.grid.open_img_search.connect(
-			lambda: self.open_img_search_win()
-		)
-
-		self.grid.clear_img_search.connect(
-			lambda: self.reset_img_search()
-		)
-		self.grid.reset_all_filters.connect(
-			lambda: self._reset_all_filters()
-		)
-		self.grid.not_found_list.connect(
-			self.on_not_found
-		)
-		self.grid.open_not_found.connect(
-			self.open_not_found_win
-			)
-
-		self.right_layout.addWidget(self.grid)
+	def _on_view_loaded(self, view):
+		if view is not self.current_view:
+			return   # старый вид уже удалён
+		view.setFocus()
+		if self._pending_selection is not None:
+			urls, scroll = self._pending_selection, self._pending_scroll
+			self._pending_selection = None
+			view.restore_view(urls, scroll)
+		if self.go_to_url:
+			target, self.go_to_url = self.go_to_url, ""
+			if view.has_item(target):
+				view.select_by_url(target)
+				QTimer.singleShot(100, lambda: view.reveal_url(target))
 
 	def on_not_found(self, words: list[str]):
 		# только запоминаем: окно откроется по нажатию на баннер
@@ -972,43 +858,35 @@ class WinMain(UMainWindow):
 			self.win_img_search.deleteLater()
 			delattr(self, "win_img_search")
 
-	@with_conn
-	def open_view_win(self, mf: Mf):
-		if not self.grid.selected_widgets:
-			return
-		all_items = [i.data_item for i in self.grid.url_to_wid.values()]
-		selected_items = [i.data_item for i in self.grid.selected_widgets]
-		data_items, is_selection = view_selection(selected_items, all_items)
-		start_data_item = selected_items[0]
+	# -------------------------------------------------------------------------
+	# Просмотрщик: один путь для сетки и списка
+	# -------------------------------------------------------------------------
 
+	@with_conn
+	def open_viewer(self, view):
+		selected = view.selected_data_items()
+		if not selected:
+			return
+		data_items, is_selection = view_selection(selected, view.all_data_items())
 		item = ImgViewItem(
-			start_data_item=start_data_item,
+			start_data_item=selected[0],
 			data_items=data_items,
 			is_selection=is_selection,
-			image_apps=self.grid._image_apps
+			image_apps=self.image_apps,   # общий список приложений для всех видов
 		)
+		self._show_viewer(item)
+
+	def _show_viewer(self, item: ImgViewItem):
 		self.view_win = WinImageView(item)
-		self.view_win.open_win_info.connect(
-			lambda data_item: self.open_info_win(data_item)
-		)
-		self.view_win.copy_path.connect(
-			lambda abs_paths: self.copy_path(abs_paths)
-		)
-		self.view_win.reveal_in_finder.connect(
-			lambda abs_paths: self.reveal_in_finder(abs_paths)
-		)
-		self.view_win.set_fav.connect(
-			self.set_fav
-		)
-		self.view_win.save_files.connect(
-			lambda abs_paths: self.save_to_downloads(abs_paths)
-		)
+		self.view_win.open_win_info.connect(self.open_info_win)
+		self.view_win.copy_path.connect(self.copy_path)
+		self.view_win.reveal_in_finder.connect(self.reveal_in_finder)
+		self.view_win.set_fav.connect(self.set_fav)
+		self.view_win.save_files.connect(self.save_to_downloads)
 		self.view_win.select_thumb.connect(
-			lambda path: self.grid.select_by_url(path)
+			lambda path: self.current_view.select_by_url(path)
 		)
-		self.view_win.open_in_app.connect(
-			lambda data: self.open_in_app(*data)
-		)
+		self.view_win.open_in_app.connect(lambda data: self.open_in_app(*data))
 		self.view_win.image_not_exists.connect(
 			lambda: self.open_win_smb(Mf.current_mf)
 		)
@@ -1020,6 +898,20 @@ class WinMain(UMainWindow):
 			self.view_win.resize(WinImageView.ww, WinImageView.hh)
 			self.view_win.move(WinImageView.xx, WinImageView.yy)
 		self.view_win.show()
+
+	# -------------------------------------------------------------------------
+	# Приложения «Открыть в…»: сканируются один раз здесь
+	# -------------------------------------------------------------------------
+
+	def _start_apps_scan(self):
+		self._apps_task = AppsScanner(Static.IMAGE_APPS)
+		self._apps_task.sigs.finished_.connect(self._on_apps_found)
+		UThreadPool.start(self._apps_task)
+
+	def _on_apps_found(self, apps: dict[str, str]):
+		self.image_apps = apps
+		if self.current_view is not None:
+			self.current_view.set_image_apps(apps)
 
 	# -------------------------------------------------------------------------
 	# Сканер: обработка сообщений из дочернего процесса
@@ -1068,7 +960,7 @@ class WinMain(UMainWindow):
 			self.scaner_poll_timer.start(ms)
 
 	def on_dirs_ready(self, data: DirsReady):
-		"""Папки записаны в Dirs: мягко обновляем дерево, сетку не трогаем."""
+		"""Папки записаны в Dirs: мягко обновляем дерево, вид не трогаем."""
 		if Mf.current_mf is None or Mf.current_mf.mf_alias != data.mf_alias:
 			return
 		self.left_menu.refresh_tree()
@@ -1219,13 +1111,11 @@ class WinMain(UMainWindow):
 	def set_fav(self, data: tuple[str, int]):
 
 		def finished(rel_path: str, value: int):
-			wid = self.grid.url_to_wid.get(rel_path)
-			if wid:
-				wid.set_fav(value)
-				try:
-					self.view_win.set_title()
-				except AttributeError:
-					...
+			self.current_view.apply_fav(rel_path, value)
+			try:
+				self.view_win.set_title()
+			except AttributeError:
+				...
 
 		rel_path, value = data
 		self.task = SetFav(rel_path, value)
@@ -1247,8 +1137,7 @@ class WinMain(UMainWindow):
 
 		if a0.key() == Qt.Key.Key_V:
 			if a0.modifiers() == Qt.KeyboardModifier.ControlModifier and self.files_to_copy:
-				dest = destination_dir(Mf.current_mf.mf_path, Dynamic.current_dir)
-				self.paste_files(self.files_to_copy, dest)
+				self._paste_into_current()
 
 		elif a0.key() == Qt.Key.Key_W:
 			if a0.modifiers() == Qt.KeyboardModifier.ControlModifier:

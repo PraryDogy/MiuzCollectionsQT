@@ -1,48 +1,66 @@
+import os
 from functools import partial
 
 from PyQt6.QtCore import QRectF, QSize, Qt, QTimer, pyqtSignal
-from PyQt6.QtGui import QColor, QIcon, QImage, QPainter, QPixmap
+from PyQt6.QtGui import (QAction, QColor, QIcon, QImage, QPainter,
+                         QPainterPath, QPixmap)
 from PyQt6.QtWidgets import QVBoxLayout
 
 from cfg import Dynamic, Static
 from system.items import DataItem
+from system.lang import Lng
 from system.qrunnable import (BlurImgBgTask, HddListLoader, ThumbnailsLoader,
                               UThreadPool)
 
-from ._base_widgets import TransparentWidget, UListWidget, UListWidgetItem
+from ._base_widgets import (TransparentWidget, UListWidget, UListWidgetItem,
+                            UMenu)
 from ._grid_controls import GridToolBar
+from .actions import (CopyFiles, CopyPath, GoToThumbnail, OpenInView,
+                      PasteFiles, RemoveFiles, RevealInFinder, Save, SetFav,
+                      UpdateThumbAction, WinInfoAction)
+from .view_base import ViewContract, bind_toolbar
+
+STAR = "\u2605"
+
+
+class CustomItem(UListWidgetItem):
+	def __init__(self, parent, data_item: DataItem):
+		super().__init__(parent, data_item.filename)
+		self.data_item = data_item
 
 
 class _ListWidget(UListWidget):
-	PREFETCH_PAGES = 1.0  # за сколько страниц до низа начинать подгрузку
-	ITEM_PADDING = 10      # отступ сверху и снизу у каждого элемента, px
-	PLACEHOLDER_GRAY = QColor(128, 128, 128)
-	PLACEHOLDER_SRC_SIZE = 256  # исходный серый квадрат, создаётся один раз на класс
+	open_img_view = pyqtSignal()
+	page_loaded = pyqtSignal()                 # после каждой порции из БД
+	context_requested = pyqtSignal(object, object)   # (QContextMenuEvent, DataItem | None)
 
-	_src_placeholder: QImage | None = None  # общий серый QImage
+	PREFETCH_PAGES = 1.0
+	ITEM_PADDING = 10
+	PLACEHOLDER_GRAY = QColor(128, 128, 128)
+	PLACEHOLDER_SRC_SIZE = 256
+
+	_src_placeholder: QImage | None = None
 
 	def __init__(self, *args):
-
-		# HddListLoader.THUMB_RADIUS = 0
-
 		super().__init__()
-		self._generation = 0     # увеличивается при сбросе списка из БД
-		self._icon_gen = 0       # увеличивается при сбросе или смене размера иконок
-		self._loading = False    # запрошена порция текстовых элементов
-		self._exhausted = False  # в БД больше нет записей
+		self._generation = 0     # сброс списка из БД
+		self._icon_gen = 0       # сброс списка или смена размера иконок
+		self._loading = False
+		self._exhausted = False
 
-		self._data_items: list[DataItem] = []   # данные по строкам, порядок = порядок строк
-		self._sources: dict[int, QPixmap] = {}  # исходные загруженные иконки по строке
+		self._data_items: list[DataItem] = []   # порядок = порядок строк
+		self._rows: dict[str, int] = {}         # rel_path -> строка
+		self._sources: dict[int, QImage] = {}   # квадратный композит по строке
 
-		self._placeholder_icons: dict[int, QIcon] = {}  # готовая заглушка по размеру
-		self._placeholder_pending: set[int] = set()     # размеры, для которых идёт расчёт
+		self._placeholder_icons: dict[int, QIcon] = {}
+		self._placeholder_pending: set[int] = set()
 
-		self.apply_icon_size()   # до загрузки первых элементов
+		self.apply_icon_size()
 		self._ensure_placeholder()
 		self.verticalScrollBar().valueChanged.connect(self.checkScrollValue)
 		self.load_db_items()
 
-	# ---------- размер иконок и строк ----------
+	# ---------- размер ----------
 
 	def thumb_size(self) -> int:
 		return Static.THUMB_WIDTHS[Dynamic.current_pixmap_size_index] // 2
@@ -55,21 +73,41 @@ class _ListWidget(UListWidget):
 		self.setIconSize(QSize(size, size))
 
 	def resize_thumbnails(self):
-		"""
-		Вызывать после смены Dynamic.current_pixmap_size_index.
-		Текущие иконки масштабируются сразу, затем грузятся настоящие для нового размера.
-		"""
+		"""Текущие иконки сразу перерисовываются в новый размер, затем грузятся настоящие."""
 		self.apply_icon_size()
-		self._icon_gen += 1  # ответы старого размера больше не применяются
+		self._icon_gen += 1
 		self._ensure_placeholder()
 		self._rescale_loaded_icons()
 		self._reload_all_icons()
+
+	# ---------- скругление ----------
+
+	@staticmethod
+	def _round_icon(src: QImage, size: int) -> QIcon:
+		"""Вписывает квадратный композит в size x size и обрезает скруглением."""
+		dpr = Static.DPR
+		phys = int(size * dpr)
+
+		out = QImage(phys, phys, QImage.Format.Format_ARGB32_Premultiplied)
+		out.fill(Qt.GlobalColor.transparent)
+
+		painter = QPainter(out)
+		painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+		painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+		r = HddListLoader.THUMB_RADIUS * dpr
+		path = QPainterPath()
+		path.addRoundedRect(QRectF(0, 0, phys, phys), r, r)
+		painter.setClipPath(path)
+		painter.drawImage(QRectF(0, 0, phys, phys), src)
+		painter.end()
+
+		out.setDevicePixelRatio(dpr)
+		return QIcon(QPixmap.fromImage(out))
 
 	# ---------- заглушка ----------
 
 	@classmethod
 	def _source_placeholder(cls) -> QImage:
-		"""Серый QImage создаётся один раз на весь класс."""
 		if cls._src_placeholder is None:
 			img = QImage(cls.PLACEHOLDER_SRC_SIZE, cls.PLACEHOLDER_SRC_SIZE,
 						 QImage.Format.Format_ARGB32_Premultiplied)
@@ -78,7 +116,6 @@ class _ListWidget(UListWidget):
 		return cls._src_placeholder
 
 	def _ensure_placeholder(self):
-		"""Если заглушка для текущего размера готова, раздаём её; иначе запускаем расчёт."""
 		size = self.thumb_size()
 		if size in self._placeholder_icons:
 			self._apply_placeholders()
@@ -102,14 +139,15 @@ class _ListWidget(UListWidget):
 		return self._placeholder_icons.get(self.thumb_size(), QIcon())
 
 	def _apply_placeholders(self):
-		"""Ставит заглушку всем строкам, у которых ещё нет настоящей иконки."""
 		icon = self._placeholder_icon()
 		for row in range(self.count()):
 			if row not in self._sources:
 				self.item(row).setIcon(icon)
 
-	def _make_item(self, filename: str) -> UListWidgetItem:
-		item = UListWidgetItem(self, filename)
+	# ---------- элементы ----------
+
+	def _make_item(self, data_item: DataItem) -> CustomItem:
+		item = CustomItem(self, data_item)
 		item.setSizeHint(QSize(self.iconSize().width(), self.item_height()))
 		item.setIcon(self._placeholder_icon())
 		return item
@@ -122,12 +160,7 @@ class _ListWidget(UListWidget):
 			item.setSizeHint(QSize(size, height))
 			src = self._sources.get(row)
 			if src is not None:
-				scaled = src.scaled(
-					size, size,
-					Qt.AspectRatioMode.KeepAspectRatio,
-					Qt.TransformationMode.SmoothTransformation,
-				)
-				item.setIcon(QIcon(scaled))
+				item.setIcon(self._round_icon(src, size))
 			else:
 				item.setIcon(self._placeholder_icon())
 
@@ -136,23 +169,24 @@ class _ListWidget(UListWidget):
 		for start in range(0, len(self._data_items), step):
 			self._load_icons(start, self._data_items[start:start + step])
 
+	def _item_by_rel(self, rel_path: str) -> CustomItem | None:
+		row = self._rows.get(rel_path)
+		return None if row is None else self.item(row)
+
 	# ---------- скролл и подгрузка ----------
 
 	def checkScrollValue(self, value: int):
-		self._update_up_btn(value)
 		self._maybe_load_more()
 
 	def _maybe_load_more(self):
 		if self._loading or self._exhausted:
 			return
 		bar = self.verticalScrollBar()
-		# maximum() == 0 означает, что всё помещается в окно: тогда тоже грузим,
-		# пока окно не заполнится или записи не закончатся
 		distance_to_bottom = bar.maximum() - bar.value()
 		if distance_to_bottom <= bar.pageStep() * self.PREFETCH_PAGES:
 			self.load_more_db_items()
 
-	# ---------- публичные методы загрузки ----------
+	# ---------- загрузка из БД ----------
 
 	def load_db_items(self):
 		"""Полный сброс и загрузка первой порции."""
@@ -162,6 +196,7 @@ class _ListWidget(UListWidget):
 		self._exhausted = False
 		self.clear()
 		self._data_items.clear()
+		self._rows.clear()
 		self._sources.clear()
 		self._request_page()
 
@@ -171,8 +206,6 @@ class _ListWidget(UListWidget):
 		Dynamic.loaded_thumbs += Static.THUMBS_LOAD_LIMIT
 		self._request_page()
 
-	# ---------- внутренняя логика ----------
-
 	def _request_page(self):
 		self._loading = True
 		task = ThumbnailsLoader()
@@ -181,20 +214,22 @@ class _ListWidget(UListWidget):
 
 	def _on_page_ready(self, generation: int, data_items: list[DataItem]):
 		if generation != self._generation:
-			return  # ответ от предыдущего сброса
+			return
 		self._loading = False
 
 		if not data_items:
 			self._exhausted = True
+			self.page_loaded.emit()
 			return
 
 		start_row = self.count()
 		for data_item in data_items:
-			self.addItem(self._make_item(data_item.filename))
+			self._rows[data_item.rel_path] = self.count()
+			self.addItem(self._make_item(data_item))
 		self._data_items.extend(data_items)
 
 		self._load_icons(start_row, data_items)
-		# maximum() обновляется только после layout, поэтому проверяем с задержкой
+		self.page_loaded.emit()
 		QTimer.singleShot(0, self._maybe_load_more)
 
 	def _load_icons(self, start_row: int, data_items: list[DataItem]):
@@ -205,19 +240,98 @@ class _ListWidget(UListWidget):
 
 	def _on_icons_ready(self, generation: int, icons: list):
 		if generation != self._icon_gen:
-			return  # ответ для старого размера или старого списка
+			return
+		size = self.thumb_size()
 		for row, qimage in icons:
 			if row < self.count():
-				pix = QPixmap.fromImage(qimage)
-				self._sources[row] = pix
-				self.item(row).setIcon(QIcon(pix))
+				self._sources[row] = qimage
+				self.item(row).setIcon(self._round_icon(qimage, size))
 
-	def _update_up_btn(self, value: int | None = None):
-		return
+	# ---------- выделение и меню ----------
+
+	def contextMenuEvent(self, e):
+		"""Выделение как у миниатюр: правый клик по невыделенному заменяет выделение."""
+		item = self.itemAt(e.pos())
+		clicked = item.data_item if isinstance(item, CustomItem) else None
+
+		if clicked is not None:
+			if not item.isSelected():
+				self.clearSelection()
+				self.setCurrentItem(item)
+				item.setSelected(True)
+		else:
+			self.clearSelection()
+
+		self.context_requested.emit(e, clicked)
+
+	# ---------- контракт ----------
+
+	def all_data_items(self) -> list[DataItem]:
+		return list(self._data_items)
+
+	def selected_data_items(self) -> list[DataItem]:
+		items = self.selectedItems()
+		if not items and self.currentItem() is not None:
+			items = [self.currentItem()]
+		return [i.data_item for i in items if isinstance(i, CustomItem)]
+
+	def has_item(self, rel_path: str) -> bool:
+		return rel_path in self._rows
+
+	def scroll_value(self) -> int:
+		return self.verticalScrollBar().value()
+
+	def select_by_url(self, rel_path: str):
+		self.select_by_urls([rel_path])
+
+	def select_by_urls(self, rel_paths: list[str]):
+		items = [i for i in (self._item_by_rel(r) for r in rel_paths) if i is not None]
+		if not items:
+			self.clearSelection()
+			return
+		# setCurrentItem сбрасывает выделение, поэтому сначала он, потом остальные
+		self.setCurrentItem(items[0])
+		for item in items:
+			item.setSelected(True)
+
+	def reveal_url(self, rel_path: str):
+		item = self._item_by_rel(rel_path)
+		if item is not None:
+			self.scrollToItem(item)
+
+	def restore_view(self, urls: list[str], scroll: int):
+		present = [u for u in urls if u in self._rows]
+		if not present:
+			self.verticalScrollBar().setValue(scroll)
+			return
+		self.select_by_urls(present)
+		QTimer.singleShot(0, lambda: self.reveal_url(present[0]))
+
+	def apply_fav(self, rel_path: str, value: int):
+		item = self._item_by_rel(rel_path)
+		if item is None:
+			return
+		data = item.data_item
+		data.fav = 1 if value else 0
+		base = os.path.basename(rel_path)
+		item.setText(f"{STAR} {base}" if value else base)
+
+	def apply_thumb_array(self, rel_path: str, array):
+		# список не меняет иконку из массива точечно; обновится при reload
+		pass
+
+	def mark_updating(self, rel_paths: list[str]):
+		pass
+
+	def mouseDoubleClickEvent(self, e):
+		self.open_img_view.emit()
+		return super().mouseDoubleClickEvent(e)
 
 
-class ListWidget(TransparentWidget):
+class ListWidget(ViewContract, TransparentWidget):
 	load_st_grid = pyqtSignal()
+	reload_requested = pyqtSignal()   # добавили или удалили файлы: WinMain пересоздаёт вид
+	finished_ = pyqtSignal()
 	scan_all_forced = pyqtSignal()
 	scan_current_forced = pyqtSignal()
 	remove_files = pyqtSignal(list)
@@ -233,9 +347,8 @@ class ListWidget(TransparentWidget):
 	set_files_to_copy = pyqtSignal(list)
 	update_thumb = pyqtSignal(list)
 	go_to_thumbnail = pyqtSignal(str)
-	finished_ = pyqtSignal()
-	open_filters_win = pyqtSignal()
 	selection_count_changed = pyqtSignal(int)
+	open_filters_win = pyqtSignal()
 	clear_word_search = pyqtSignal()
 	open_word_search = pyqtSignal()
 	clear_img_search = pyqtSignal()
@@ -246,27 +359,176 @@ class ListWidget(TransparentWidget):
 
 	def __init__(self):
 		super().__init__()
+		self.files_to_copy = set()
+		self._image_apps: dict[str, str] = {}
 
 		self.content_layout = QVBoxLayout(self)
 		self.content_layout.setContentsMargins(0, 0, 0, 0)
 		self.content_layout.setSpacing(5)
 
 		self.grid_toolbar = GridToolBar()
-
-		self.grid_toolbar.open_filters_win.connect(self.open_filters_win.emit)
-		self.grid_toolbar.load_st_grid.connect(self.load_st_grid.emit)
-		self.grid_toolbar.open_img_search.connect(self.open_img_search.emit)
-		self.grid_toolbar.open_word_search.connect(self.open_word_search.emit)
-		self.grid_toolbar.clear_img_search.connect(self.clear_img_search.emit)
-		self.grid_toolbar.clear_word_search.connect(self.clear_word_search.emit)
-		self.grid_toolbar.reset_all_filters.connect(self.reset_all_filters.emit)
-		self.grid_toolbar.open_not_found.connect(self.open_not_found.emit)
-		# self.grid_toolbar.show_pending.connect(self._show_pending)
-
+		bind_toolbar(self, self.grid_toolbar)
 		self.content_layout.addWidget(self.grid_toolbar)
 
 		self.list_widget = _ListWidget()
+		self.list_widget.page_loaded.connect(self.finished_.emit)
+		self.list_widget.open_img_view.connect(self.open_img_view.emit)
+		self.list_widget.context_requested.connect(self._on_context_requested)
 		self.content_layout.addWidget(self.list_widget)
+
+	# ---------- контекстное меню ----------
+
+	def _on_context_requested(self, event, clicked: DataItem | None):
+		self.menu_ = UMenu(parent=self)
+		if clicked is None:
+			self._menu_empty()
+		else:
+			self._menu_item(clicked)
+		self.menu_.show_menu_under_cursor(event)
+
+	def _menu_empty(self):
+		if self.files_to_copy:
+			self.menu_.addSeparator()
+			paste = PasteFiles(self.menu_)
+			paste.triggered.connect(lambda: self.paste_files.emit())
+			self.menu_.addAction(paste)
+			self.menu_.addSeparator()
+
+		update_grid = QAction(Lng.update_grid, self.menu_)
+		update_grid.triggered.connect(lambda: self.load_st_grid.emit())
+		self.menu_.addAction(update_grid)
+
+		scan_current = QAction(Lng.scan_current_catalog, self.menu_)
+		scan_current.triggered.connect(lambda: self.scan_current_forced.emit())
+		self.menu_.addAction(scan_current)
+
+		self.menu_.addSeparator()
+
+		scan_all = QAction(Lng.scan_all_catalogs, self.menu_)
+		scan_all.triggered.connect(lambda: self.scan_all_forced.emit())
+		self.menu_.addAction(scan_all)
+
+	def _menu_item(self, clicked: DataItem):
+		data_items = self.selected_data_items()
+		if clicked not in data_items:
+			data_items = [clicked]
+
+		rel_paths = [d.rel_path for d in data_items]
+		abs_paths = [d.abs_path for d in data_items]
+
+		act = OpenInView(self.menu_)
+		act.triggered.connect(lambda: self.open_img_view.emit())
+		self.menu_.addAction(act)
+
+		if len(rel_paths) == 1:
+			open_menu = UMenu(title=f"{Lng.open_in_app}", parent=self.menu_)
+			act = QAction(Lng.open_default, open_menu)
+			act.triggered.connect(lambda: self.open_in_app.emit((abs_paths, None)))
+			open_menu.addAction(act)
+			open_menu.addSeparator()
+
+			for app_path, basename in self._image_apps.items():
+				act = QAction(basename, open_menu)
+				act.triggered.connect(
+					lambda _, x=app_path: self.open_in_app.emit((abs_paths, x))
+				)
+				open_menu.addAction(act)
+
+			self.menu_.addMenu(open_menu)
+			self.menu_.addSeparator()
+
+			fav = SetFav(self.menu_, clicked.fav)
+			fav.triggered.connect(
+				lambda: self.set_fav.emit((clicked.rel_path, not clicked.fav))
+			)
+			self.menu_.addAction(fav)
+
+			go_to_thumb = GoToThumbnail(self.menu_)
+			go_to_thumb.triggered.connect(
+				lambda: self.go_to_thumbnail.emit(clicked.rel_path)
+			)
+			self.menu_.addAction(go_to_thumb)
+
+			act = WinInfoAction(self.menu_)
+			act.triggered.connect(lambda: self.open_info_win.emit(clicked))
+			self.menu_.addAction(act)
+
+		self.menu_.addSeparator()
+
+		act = RevealInFinder(self.menu_, len(abs_paths))
+		act.triggered.connect(lambda: self.reveal_in_finder.emit(abs_paths))
+		self.menu_.addAction(act)
+
+		update_thumb = UpdateThumbAction(self.menu_, rel_paths)
+		update_thumb.triggered.connect(lambda: self.update_thumb.emit(rel_paths))
+		self.menu_.addAction(update_thumb)
+
+		self.menu_.addSeparator()
+
+		act = CopyFiles(self.menu_, abs_paths)
+		act.triggered.connect(lambda: self.set_files_to_copy.emit(abs_paths))
+		self.menu_.addAction(act)
+
+		act = CopyPath(self.menu_, len(abs_paths))
+		act.triggered.connect(lambda: self.copy_path.emit(abs_paths))
+		self.menu_.addAction(act)
+
+		self.menu_.addSeparator()
+
+		act = Save(self.menu_, len(abs_paths))
+		act.triggered.connect(lambda: self.save_files.emit(abs_paths))
+		self.menu_.addAction(act)
+
+		act = RemoveFiles(self.menu_, len(data_items))
+		act.triggered.connect(lambda: self.remove_files.emit(abs_paths))
+		self.menu_.addAction(act)
+
+		self.menu_.addSeparator()
+
+	def set_image_apps(self, apps: dict[str, str]):
+		self._image_apps = apps
+
+	# ---------- контракт ----------
+
+	def all_data_items(self):
+		return self.list_widget.all_data_items()
+
+	def selected_data_items(self):
+		return self.list_widget.selected_data_items()
+
+	def has_item(self, rel_path):
+		return self.list_widget.has_item(rel_path)
+
+	def scroll_value(self):
+		return self.list_widget.scroll_value()
+
+	def select_by_url(self, rel_path):
+		self.list_widget.select_by_url(rel_path)
+
+	def select_by_urls(self, rel_paths):
+		self.list_widget.select_by_urls(rel_paths)
+
+	def reveal_url(self, rel_path):
+		self.list_widget.reveal_url(rel_path)
+
+	def restore_view(self, urls, scroll):
+		self.list_widget.restore_view(urls, scroll)
+
+	def add_thumbs(self, items, immediate=False):
+		# список не вставляет строки на месте: просим WinMain пересоздать вид
+		self.reload_requested.emit()
+
+	def remove_thumbs(self, rel_paths):
+		self.reload_requested.emit()
+
+	def apply_thumb_array(self, rel_path, array):
+		self.list_widget.apply_thumb_array(rel_path, array)
+
+	def mark_updating(self, rel_paths):
+		self.list_widget.mark_updating(rel_paths)
+
+	def apply_fav(self, rel_path, value):
+		self.list_widget.apply_fav(rel_path, value)
 
 	def resize_thumbnails(self):
 		self.list_widget.resize_thumbnails()

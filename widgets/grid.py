@@ -14,17 +14,18 @@ from cfg import Dynamic, JsonData, Static
 from system.icon_cache import gray
 from system.items import DataItem, Mf
 from system.lang import Lng
-from system.qrunnable import (AppsScanner, ThumbArrayTask, ThumbHddLoader,
-                              ThumbnailsLoader, ThumbSignals, UThreadPool)
+from system.qrunnable import (ThumbArrayTask, ThumbHddLoader, ThumbnailsLoader,
+                              ThumbSignals, UThreadPool)
 from system.utils import Utils
 
 from ._base_widgets import (TransparentFrame, TransparentLabel,
                             TransparentWidget, UMenu, UScrollVerticalArea,
-                            USep, WrapLabel)
+                            WrapLabel)
 from ._grid_controls import GridToolBar, UpBtn
 from .actions import (CopyFiles, CopyPath, GoToThumbnail, OpenInView,
                       PasteFiles, RemoveFiles, RevealInFinder, Save, SetFav,
                       ShowTogetherAction, UpdateThumbAction, WinInfoAction)
+from .view_base import ViewContract, bind_toolbar
 
 
 class ThumbImgWidget(TransparentLabel):
@@ -126,8 +127,6 @@ class ThumbFilenameWid(TransparentLabel):
 class ThumbFilenameWrap(WrapLabel):
 	def __init__(self, parent, text):
 		super().__init__(parent, text)
-
-		# self.set_style("regular", "small", "regular")
 		self.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
 
@@ -228,13 +227,12 @@ class Thumb(TransparentFrame):
 		cls.thumb_width = Static.THUMB_WIDTHS[ind]
 		cls.thumb_offset = Static.THUMB_OFFSETS[ind]
 		cls.show_root_folder = bool(JsonData.root_folder_name)
-		cls.wrap_names = bool(Dynamic.search_words_list)	
+		cls.wrap_names = bool(Dynamic.search_words_list)
 
 		cls.img_w, cls.img_h = cls._img_box_size()
 		left, top, right, bottom = cls._margins()
 		b = cls.BORDER_W * 2
 		cls.frame_w = cls.img_w + left + right + b
-		# cls.frame_h = cls.img_h + top + bottom + cls._captions_height() + b
 		cls.frame_h = cls.img_h + cls._captions_height() + b
 
 	# --- Построение лейаута ---
@@ -457,8 +455,9 @@ class PixmapPool:
 		self._shown.clear()
 
 
-class Grid(UScrollVerticalArea):
+class Grid(ViewContract, UScrollVerticalArea):
 	load_st_grid = pyqtSignal()
+	reload_requested = pyqtSignal()
 	scan_all_forced = pyqtSignal()
 	scan_current_forced = pyqtSignal()
 	remove_files = pyqtSignal(list)
@@ -522,11 +521,8 @@ class Grid(UScrollVerticalArea):
 
 		self._sel_on_release: Thumb | None = None   # выделение, которое сузим при release, если не было drag
 
-		# --- Приложения для «Открыть в…» ---
+		# --- Приложения для «Открыть в…» приходят из WinMain ---
 		self._image_apps: dict[str, str] = {}
-		self._apps_task = AppsScanner(Static.IMAGE_APPS)
-		self._apps_task.sigs.finished_.connect(self._on_apps_found)
-		UThreadPool.start(self._apps_task)
 
 		# --- Раскладка: settle после ресайза и прокрутки ---
 		self._settle_timer = QTimer(self)
@@ -555,18 +551,10 @@ class Grid(UScrollVerticalArea):
 		self.up_btn.scroll_to_top.connect(self._show_pending)
 		self.up_btn.hide()
 
+		# общая панель: кнопки, теги и баннер «новые»
 		self.grid_toolbar = GridToolBar()
-
-		self.grid_toolbar.open_filters_win.connect(self.open_filters_win.emit)
-		self.grid_toolbar.load_st_grid.connect(self.load_st_grid.emit)
-		self.grid_toolbar.open_img_search.connect(self.open_img_search.emit)
-		self.grid_toolbar.open_word_search.connect(self.open_word_search.emit)
-		self.grid_toolbar.clear_img_search.connect(self.clear_img_search.emit)
-		self.grid_toolbar.clear_word_search.connect(self.clear_word_search.emit)
-		self.grid_toolbar.reset_all_filters.connect(self.reset_all_filters.emit)
-		self.grid_toolbar.open_not_found.connect(self.open_not_found.emit)
+		bind_toolbar(self, self.grid_toolbar)
 		self.grid_toolbar.show_pending.connect(self._show_pending)
-
 		self.scroll_layout.addWidget(self.grid_toolbar)
 
 		# виджеты миниатюр лежат прямо в grid_wid, раскладка ручная (без QGridLayout)
@@ -576,11 +564,6 @@ class Grid(UScrollVerticalArea):
 		self.rubberBand = QRubberBand(QRubberBand.Shape.Rectangle, self.viewport())
 
 		self.verticalScrollBar().valueChanged.connect(self.checkScrollValue)
-		Lng._register_callback(self.grid_toolbar.update_langs)
-
-		for url, thumb in self.url_to_wid.items():
-			thumb.update_langs()
-		self.up_btn.update_langs()
 
 	# --- Кнопка «наверх» и счётчик новых ---
 
@@ -593,11 +576,6 @@ class Grid(UScrollVerticalArea):
 		self.grid_toolbar.set_banner_count(pending)
 		self.up_btn.set_pending(pending)
 		self.up_btn.setVisible(not at_top)
-
-	# --- Приложения и теги ---
-
-	def _on_apps_found(self, apps: dict[str, str]):
-		self._image_apps = apps
 
 	# --- Выделение ---
 
@@ -670,7 +648,6 @@ class Grid(UScrollVerticalArea):
 	# --- Геометрия ---
 
 	def get_grid_spacing(self):
-		print("set grid spacing выяснить к кому спейсинг")
 		if JsonData.view_mode == 0:
 			return 5
 		return Static.GRID_SPACINGS[Dynamic.current_pixmap_size_index]
@@ -890,7 +867,6 @@ class Grid(UScrollVerticalArea):
 			self._insert_thumbs(items)
 
 	def _insert_thumbs(self, items: list[DataItem]) -> None:
-
 		if JsonData.view_mode == 0:
 			self.thumb_cls = Thumb
 		elif JsonData.view_mode == 1:
@@ -970,6 +946,39 @@ class Grid(UScrollVerticalArea):
 		if self._content_bottom() - self._visible_bottom() <= 50:
 			self._loading_more = True
 			self.load_more_thumbnails()
+
+	# --- Контракт ViewContract ---
+
+	def set_image_apps(self, apps: dict[str, str]):
+		self._image_apps = apps
+
+	def all_data_items(self):
+		return [w.data_item for w in self.ordered]
+
+	def selected_data_items(self):
+		return [w.data_item for w in self._sel]
+
+	def has_item(self, rel_path):
+		return rel_path in self.url_to_wid
+
+	def scroll_value(self):
+		return self.verticalScrollBar().value()
+
+	def reveal_url(self, rel_path):
+		wid = self.url_to_wid.get(rel_path)
+		if wid is not None:
+			self.ensureWidgetVisible(wid)
+
+	def mark_updating(self, rel_paths):
+		rel_set = set(rel_paths)
+		for url, wid in self.url_to_wid.items():
+			if url in rel_set:
+				wid.img_wid.show_updating()
+
+	def apply_fav(self, rel_path, value):
+		wid = self.url_to_wid.get(rel_path)
+		if wid is not None:
+			wid.set_fav(value)
 
 	# --- Клавиатура ---
 
@@ -1170,7 +1179,7 @@ class Grid(UScrollVerticalArea):
 				open_menu.addAction(act)
 				open_menu.addSeparator()
 
-				# список найден в фоне; пока сканирование не закончилось, только «По умолчанию»
+				# список приходит из WinMain; пока он пуст, только «По умолчанию»
 				for app_path, basename in self._image_apps.items():
 					act = QAction(basename, open_menu)
 					act.triggered.connect(
@@ -1287,7 +1296,7 @@ class Grid(UScrollVerticalArea):
 		else:
 			self.clear_selected_widgets()
 			self._add_sel(w)
-			
+
 	def mouseMoveEvent(self, a0):
 		try:
 			distance = (a0.pos() - self.origin_pos).manhattanLength()
