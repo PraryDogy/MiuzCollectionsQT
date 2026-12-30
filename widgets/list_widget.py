@@ -426,7 +426,7 @@ class ListWidget(ViewContract, TransparentWidget):
 		self.list_widget = _ListWidget()
 		self.list_widget.copy_requested.connect(self.set_files_to_copy.emit)
 		self.list_widget.paste_requested.connect(self._on_paste_requested)
-		self.grid_toolbar.installEventFilter(self)
+		self.grid_toolbar.empty_clicked.connect(self.list_widget.clear_all_selection)
 		self.list_widget.page_loaded.connect(self.finished_.emit)
 		self.list_widget.open_img_view.connect(self.open_img_view.emit)
 		self.list_widget.context_requested.connect(self._on_context_requested)

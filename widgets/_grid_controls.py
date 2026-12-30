@@ -523,6 +523,7 @@ class GridToolBar(TransparentWidget):
 	reset_all_filters = pyqtSignal()
 	open_not_found = pyqtSignal()
 	show_pending = pyqtSignal()
+	empty_clicked = pyqtSignal()
 
 	def __init__(self):
 		super().__init__()
@@ -571,3 +572,10 @@ class GridToolBar(TransparentWidget):
 
 	def set_banner_count(self, pending: int):
 		self.new_banner.set_count(pending)
+
+	def mousePressEvent(self, event):
+		# клик дошёл до самого тулбара, значит попал в пустое место:
+		# дочерние виджеты (кнопки, теги, баннер) принимают свои клики сами
+		if event.button() == Qt.MouseButton.LeftButton:
+			self.empty_clicked.emit()
+		super().mousePressEvent(event)
