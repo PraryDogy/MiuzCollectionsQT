@@ -1056,9 +1056,12 @@ class GridViewParent(ViewContract, TransparentWidget):
 	# --- Мышь ---
 
 	def get_clicked_widget(self, a0) -> Thumb | None:
-		pos = self.scroll_area.viewport().mapFromGlobal(
-			a0.globalPosition().toPoint()
-		)
+		if isinstance(a0, QContextMenuEvent):
+			global_pos = a0.globalPos()
+		else:
+			global_pos = a0.globalPosition().toPoint()
+
+		pos = self.scroll_area.viewport().mapFromGlobal(global_pos)
 		return self._hit_thumb(pos)
 
 	def handle_rubber_band_selection(self, rect: QRect, ctrl: bool):
@@ -1313,10 +1316,12 @@ class GridViewParent(ViewContract, TransparentWidget):
 			self._add_sel(w)
 
 	def mouseMoveEvent(self, a0):
+		if not (a0.buttons() & Qt.MouseButton.LeftButton):
+			return super().mouseMoveEvent(a0)
+
 		try:
 			distance = (a0.pos() - self.origin_pos).manhattanLength()
-		except AttributeError as e:
-			print("Grid mousemove attr error", e)
+		except AttributeError:
 			return
 
 		if distance < QApplication.startDragDistance():
