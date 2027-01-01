@@ -65,7 +65,13 @@ class UTableWidget(QTableWidget):
 
 
 class UTabBar(QTabBar):
-	pass
+	icon_size = (12, 12)
+
+	def __init__(self):
+		super().__init__()
+		# self.setFixedHeight(28) # как кнопка
+		# self.setIconSize(QSize(*self.icon_size))
+
 
 class TextMixin:
 	"""Общее поведение текстовых виджетов: стиль, выделение, копирование, меню."""

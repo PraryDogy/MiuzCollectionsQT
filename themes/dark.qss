@@ -311,6 +311,59 @@ SvgBg[style="pressed"] {
 
 
 /* =====================================================================
+   ВКЛАДКИ
+   ===================================================================== */
+
+UTabBar::tab {
+    background: #1d2834;
+    border: 1px solid #2b3947;
+    color: #c9d1da;
+    font-size: 11px;
+    padding-left: 12px;
+    padding-right: 6px;
+    margin: 0px;
+    height: 26px; /* соответствует UPushButton 28px в base widgets */
+}
+
+/* так иконка становится в центре */
+GridModeBar::tab {
+    padding-left: 20px;
+    padding-right: 5px;
+}
+
+
+UTabBar::tab:first {
+    border-top-left-radius: 13px;
+    border-bottom-left-radius: 13px;
+}
+
+UTabBar::tab:last {
+    border-top-right-radius: 13px;
+    border-bottom-right-radius: 13px;
+}
+
+UTabBar::tab:only-one {
+    border-radius: 13px;
+}
+
+UTabBar::tab:hover {
+    background: #263446;
+    border-color: #3a4b5e;
+}
+
+UTabBar::tab:selected {
+    background: #2f3f53;
+    border-color: #3a4b5e;
+    color: #f2f5f8;
+}
+
+UTabBar::tab:pressed {
+    background: #263446;
+}
+
+
+
+/* =====================================================================
    ПОЛЯ ВВОДА
    ===================================================================== */
 

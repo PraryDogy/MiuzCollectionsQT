@@ -1108,3 +1108,11 @@ class Lng(metaclass=LngMeta):
 		"Список",
 		"List view"
 	)
+	grid_one = (
+		"Сетка 1",
+		"Grid 1"
+	)
+	grid_two = (
+		"Сетка 2",
+		"Grid 2"
+	)

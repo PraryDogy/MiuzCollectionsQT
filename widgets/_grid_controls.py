@@ -109,30 +109,50 @@ class UpBtn(TransparentFrame):
 		super().mouseReleaseEvent(event)
 
 
+class GridModeBar(UTabBar):
+	pass
 
-class GridModeTabBar(UTabBar):
+
+class GridModeTabBar(GridModeBar):
 	load_st_grid = pyqtSignal()
 
 	def __init__(self):
 		super().__init__()
-		self.setExpanding(False)        # вкладки по ширине текста, а не на всю строку
+		# self.setExpanding(False)        # вкладки по ширине текста, а не на всю строку
 		self.setDrawBase(False)         # без линии под вкладками
 		self.setUsesScrollButtons(False)
-		self.setFocusPolicy(Qt.FocusPolicy.NoFocus)   # стрелки не отнимаем у сетки
+		# self.setFocusPolicy(Qt.FocusPolicy.NoFocus)   # стрелки не отнимаем у сетки
 
-		for mode, text in self._mode_texts().items():
+		self.setElideMode(Qt.TextElideMode.ElideNone)
+		# self.setMinimumWidth(self.sizeHint().width())
+
+		for index, text, icon in self._mode_texts():
 			self.addTab(text)           # индекс вкладки совпадает с режимом: 0, 1, 2
+			self.setTabIcon(index, QIcon(icon))
+			self.setTabToolTip(index, text)
 
 		self.setCurrentIndex(JsonData.view_mode)
 		self.currentChanged.connect(self._on_current_changed)
 
-	@staticmethod
-	def _mode_texts() -> dict[int, str]:
-		return {
-			0: Lng.captions_on,
-			1: Lng.captions_off,
-			2: Lng.list_view,
-		}
+	def _mode_texts(self) -> dict[int, str]:
+		grid_1 = "grid_view_1.svg"
+		grid_2 = "grid_view_2.svg"
+		list_view = "list_view.svg"
+
+		for i in (grid_1, grid_2, list_view):
+			register(self, i)
+
+		# return (
+		# 	(0, Lng.grid_one, gray(grid_1)),
+		# 	(1, Lng.grid_two, gray(grid_2)),
+		# 	(2, Lng.list_view, gray(list_view)),
+		# )
+
+		return (
+			(0, "", gray(grid_1)),
+			(1, "", gray(grid_2)),
+			(2, "", gray(list_view)),
+		)
 
 	def _on_current_changed(self, index: int):
 		if index < 0 or index == JsonData.view_mode:
@@ -142,8 +162,9 @@ class GridModeTabBar(UTabBar):
 		JsonData.write_json_data()
 
 	def update_langs(self):
-		for index, text in self._mode_texts().items():
+		for index, text , icon in self._mode_texts():
 			self.setTabText(index, text)
+			self.setTabToolTip(index, text)
 
 
 

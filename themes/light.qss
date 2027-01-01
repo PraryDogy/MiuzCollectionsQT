@@ -265,6 +265,51 @@ SvgBg[style="pressed"] {
 
 
 /* =====================================================================
+   ВКЛАДКИ
+   ===================================================================== */
+
+UTabBar::tab {
+    background: #f7f9fb;
+    border: 1px solid #c3cdd9;
+    color: #26313d;
+    font-size: 11px;
+    padding-left: 12px;
+    padding-right: 6px;
+    margin: 0px;
+    height: 26px; /* соответствует UPushButton 28px в base widgets */
+}
+
+UTabBar::tab:first {
+    border-top-left-radius: 13px;
+    border-bottom-left-radius: 13px;
+}
+
+UTabBar::tab:last {
+    border-top-right-radius: 13px;
+    border-bottom-right-radius: 13px;
+}
+
+UTabBar::tab:only-one {
+    border-radius: 13px;
+}
+
+UTabBar::tab:hover {
+    background: #eaf0f6;
+    border-color: #a9b7c7;
+}
+
+UTabBar::tab:selected {
+    background: #d3dde9;
+    border-color: #a9b7c7;
+    color: #26313d;
+}
+
+UTabBar::tab:pressed {
+    background: #eaf0f6;
+}
+
+
+/* =====================================================================
    ПОЛЯ ВВОДА
    ===================================================================== */
 
