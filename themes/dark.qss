@@ -837,7 +837,7 @@ QToolTip {
     padding: 2px;
     font-weight: bold;
     font-size: 13px;
-    border-radius: 6px;
+    /* border-radius: 6px; */
 }
 
 
