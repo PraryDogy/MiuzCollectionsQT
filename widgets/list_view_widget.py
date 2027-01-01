@@ -24,7 +24,7 @@ from ._grid_controls import GridToolBar, UpBtn
 from .actions import (CopyFiles, CopyPath, GoToThumbnail, OpenInView,
                       PasteFiles, RemoveFiles, RevealInFinder, Save, SetFav,
                       UpdateThumbAction, WinInfoAction)
-from .view_base import ViewContract, bind_toolbar
+from ._view_base import ViewContract, bind_toolbar
 
 STAR = "\u2605"
 
@@ -117,19 +117,35 @@ class ListViewParent(UTableWidget):
 		return sorted({i.row() for i in self.selectedIndexes()})
 
 	def _fill_row(self, row: int, data_item: DataItem):
+		tooltip = self.get_tooltip_text(data_item)
+
 		name = QTableWidgetItem(data_item.filename)
 		name.setIcon(self._placeholder_icon())
+		name.setToolTip(tooltip)
 		self.setItem(row, self.COL_NAME, name)
-		self.setItem(row, self.COL_DATE, QTableWidgetItem(data_item.day_month_year))
+
+		date = QTableWidgetItem(data_item.day_month_year)
+		date.setToolTip(tooltip)
+		self.setItem(row, self.COL_DATE, date)
 
 		size = QTableWidgetItem(data_item.f_size)
 		size.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+		size.setToolTip(tooltip)
 		self.setItem(row, self.COL_SIZE, size)
 
-		self.setItem(row, self.COL_TYPE, QTableWidgetItem(data_item.ext))
+		ext = QTableWidgetItem(data_item.ext)
+		ext.setToolTip(tooltip)
+		self.setItem(row, self.COL_TYPE, ext)
 
 		self.setRowHeight(row, self.item_height())
 		self._rows[data_item.rel_path] = row
+
+	def get_tooltip_text(self, data_item: DataItem):
+		ext = f"{Lng.type_}: {data_item.ext}"
+		filename = f"{Lng.file_name}: {data_item.filename}"
+		location = f"{Lng.location}: {data_item.abs_path}"
+		modified = f"{Lng.changed}: {data_item.day_month_year} {data_item.hour_min_sec}"
+		return "\n".join([ext, filename, location, modified])
 
 	def _select_rows(self, rows: list[int], current: int | None = None):
 		"""Выделяет строки целиком. Сигналы глушит вызывающий код."""

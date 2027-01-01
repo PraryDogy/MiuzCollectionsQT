@@ -24,7 +24,7 @@ from ._grid_controls import GridToolBar, UpBtn
 from .actions import (CopyFiles, CopyPath, GoToThumbnail, OpenInView,
                       PasteFiles, RemoveFiles, RevealInFinder, Save, SetFav,
                       ShowTogetherAction, UpdateThumbAction, WinInfoAction)
-from .view_base import ViewContract, bind_toolbar
+from ._view_base import ViewContract, bind_toolbar
 
 
 class ThumbImgWidget(TransparentLabel):
