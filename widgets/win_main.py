@@ -23,8 +23,8 @@ from ._base_widgets import (AllertWin, ConfirmWin, DarkGroupBox, MfPathWidget,
 from .bar_bottom import BarBottom
 from .bar_macos import BarMacos
 from .bar_top import BarTop
-from .grid import GridStandart
-from .list_widget import ListWidget
+from .grid_view_widget import GridViewWidget
+from .list_view_widget import ListWidget
 from .menu_left import MenuLeft
 from .win_copy_files import WinCopyFiles
 from .win_filters import WinFilters
@@ -762,9 +762,9 @@ class WinMain(UMainWindow):
 	def _make_view(self):
 		if JsonData.view_mode == 2:
 			return ListWidget()
-		return GridStandart()
+		return GridViewWidget()
 
-	def _connect_view(self, view: ListWidget | GridStandart):
+	def _connect_view(self, view: ListWidget | GridViewWidget):
 		"""Все сигналы вида подключаются только здесь, для сетки и списка одинаково."""
 		view.load_st_grid.connect(self.load_st_grid)
 		view.reload_requested.connect(lambda: self._replace_view(keep_view=True))

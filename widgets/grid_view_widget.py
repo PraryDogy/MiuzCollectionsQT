@@ -425,7 +425,7 @@ class PixmapPool:
 		self._shown.clear()
 
 
-class Grid(ViewContract, TransparentWidget):
+class GridViewParent(ViewContract, TransparentWidget):
 	load_st_grid = pyqtSignal()
 	reload_requested = pyqtSignal()
 	scan_all_forced = pyqtSignal()
@@ -1379,7 +1379,7 @@ class Grid(ViewContract, TransparentWidget):
 		QToolTip.showText(e.globalPos(), text, self.scroll_area.viewport())
 
 
-class GridStandart(Grid):
+class GridViewWidget(GridViewParent):
 	upload_files = pyqtSignal(list)
 
 	def __init__(self):

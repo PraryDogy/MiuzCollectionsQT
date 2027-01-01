@@ -39,7 +39,7 @@ class CustomItem(UListWidgetItem):
 		self.data_item = data_item
 
 
-class _ListWidget(UListWidget):
+class ListViewWidget(UListWidget):
 	open_img_view = pyqtSignal()
 	page_loaded = pyqtSignal()
 	context_requested = pyqtSignal(object, object)   # (QContextMenuEvent, DataItem | None)
@@ -585,7 +585,7 @@ class ListWidget(ViewContract, TransparentWidget):
 		bind_toolbar(self, self.grid_toolbar)
 		self.content_layout.addWidget(self.grid_toolbar)
 
-		self.list_widget = _ListWidget()
+		self.list_widget = ListViewWidget()
 		self.list_widget.path_bar_update.connect(self.on_path_bar_update)
 		self.list_widget.copy_requested.connect(self.set_files_to_copy.emit)
 		self.list_widget.paste_requested.connect(self._on_paste_requested)

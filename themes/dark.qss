@@ -1071,3 +1071,7 @@ ProgressWidget[status="warning"] {
 ProgressWidget[status="loading"] {
     color: #5a7796;
 }
+
+ListViewWidget {
+    border: none;
+}
