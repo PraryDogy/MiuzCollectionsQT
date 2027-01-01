@@ -9,5 +9,5 @@ git push -u origin git_test
 git switch master
 git merge git_test
 
-git branch -d git_test
-git push origin --delete git_test
+git branch -d list_grid
+git push origin --delete list_grid
