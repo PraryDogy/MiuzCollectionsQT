@@ -15,7 +15,7 @@ from PyQt6.QtWidgets import (QCheckBox, QFileDialog, QFrame, QGroupBox,
                              QSpinBox, QStyle, QStyledItemDelegate,
                              QStyleOptionViewItem, QTableWidget, QTextEdit,
                              QTreeView, QTreeWidget, QTreeWidgetItem,
-                             QVBoxLayout, QWidget)
+                             QVBoxLayout, QWidget, QTabBar)
 
 from cfg import Static
 from system.icon_cache import gray, register
@@ -63,6 +63,9 @@ class DarkGroupBox(QGroupBox):
 class UTableWidget(QTableWidget):
 	pass
 
+
+class UTabBar(QTabBar):
+	pass
 
 class TextMixin:
 	"""Общее поведение текстовых виджетов: стиль, выделение, копирование, меню."""

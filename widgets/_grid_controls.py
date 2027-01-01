@@ -9,7 +9,8 @@ from system.items import ReadableDateItem
 from system.lang import Lng
 
 from ._base_widgets import (FlowLayout, TagWidget, TransparentFrame,
-                            TransparentWidget, UMenu, UPushButton, USep)
+                            TransparentWidget, UMenu, UPushButton, USep,
+                            UTabBar)
 
 
 class NewBanner(TagWidget):
@@ -106,6 +107,44 @@ class UpBtn(TransparentFrame):
 		if event.button() == Qt.MouseButton.LeftButton:
 			self.scroll_to_top.emit()
 		super().mouseReleaseEvent(event)
+
+
+
+class GridModeTabBar(UTabBar):
+	load_st_grid = pyqtSignal()
+
+	def __init__(self):
+		super().__init__()
+		self.setExpanding(False)        # вкладки по ширине текста, а не на всю строку
+		self.setDrawBase(False)         # без линии под вкладками
+		self.setUsesScrollButtons(False)
+		self.setFocusPolicy(Qt.FocusPolicy.NoFocus)   # стрелки не отнимаем у сетки
+
+		for mode, text in self._mode_texts().items():
+			self.addTab(text)           # индекс вкладки совпадает с режимом: 0, 1, 2
+
+		self.setCurrentIndex(JsonData.view_mode)
+		self.currentChanged.connect(self._on_current_changed)
+
+	@staticmethod
+	def _mode_texts() -> dict[int, str]:
+		return {
+			0: Lng.captions_on,
+			1: Lng.captions_off,
+			2: Lng.list_view,
+		}
+
+	def _on_current_changed(self, index: int):
+		if index < 0 or index == JsonData.view_mode:
+			return
+		JsonData.view_mode = index
+		self.load_st_grid.emit()
+		JsonData.write_json_data()
+
+	def update_langs(self):
+		for index, text in self._mode_texts().items():
+			self.setTabText(index, text)
+
 
 
 class GridModeWidget(UPushButton):
@@ -253,25 +292,26 @@ class GridControlsWidget(ControlsWrapper):
 	def __init__(self):
 		super().__init__(QHBoxLayout, 10)
 
-		# Инициализируем внутренние виджеты
-		self.grid_mode_widget = GridModeWidget()
+		self.grid_tabs = GridModeTabBar()
+		# self.grid_mode_widget = GridModeWidget()
 		self.sort_widget = GridSortWidget()
 		self.filters_widget = GridFiltersWidget()
 
-		# Добавляем их в лэйаут
-		self.content_layout.addWidget(self.grid_mode_widget)
+		self.content_layout.addWidget(self.grid_tabs)
+		# self.content_layout.addWidget(self.grid_mode_widget)
 		self.content_layout.addWidget(self.sort_widget)
 		self.content_layout.addWidget(self.filters_widget)
 
-		# Перенаправляем (пробрасываем) внутренние сигналы наверх
-		self.grid_mode_widget.load_st_grid.connect(self.load_st_grid.emit)
+		self.grid_tabs.load_st_grid.connect(self.load_st_grid.emit)
+		# self.grid_mode_widget.load_st_grid.connect(self.load_st_grid.emit)
 		self.sort_widget.load_st_grid.connect(self.load_st_grid.emit)
 		self.filters_widget.open_filters_win.connect(self.open_filters_win.emit)
 
 		self.content_layout.addStretch()
 
 	def update_langs(self):
-		self.grid_mode_widget.update_langs()
+		self.grid_tabs.update_langs()
+		# self.grid_mode_widget.update_langs()
 		self.sort_widget.update_langs()
 		self.filters_widget.button.setText(Lng.filters)
 
