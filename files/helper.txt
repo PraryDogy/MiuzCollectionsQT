@@ -2,7 +2,7 @@ brew update
 brew upgrade git
 
 создаем ветку и работаем
-git switch -c git_test
+git switch -c grid_fix
 git push -u origin git_test
 
 забираем все из get_test в master

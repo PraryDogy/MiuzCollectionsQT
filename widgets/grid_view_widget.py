@@ -455,6 +455,13 @@ class GridViewParent(ViewContract, TransparentWidget):
 	open_not_found = pyqtSignal()
 	not_found_list = pyqtSignal(list)
 	MAX_THUMBS = 80
+	_VIEWPORT_HANDLERS = {
+		QEvent.Type.MouseButtonPress: "mousePressEvent",
+		QEvent.Type.MouseMove: "mouseMoveEvent",
+		QEvent.Type.MouseButtonRelease: "mouseReleaseEvent",
+		QEvent.Type.MouseButtonDblClick: "mouseDoubleClickEvent",
+		QEvent.Type.ContextMenu: "contextMenuEvent",
+	}
 
 	def __init__(self):
 		super().__init__()
@@ -504,7 +511,7 @@ class GridViewParent(ViewContract, TransparentWidget):
 		self._thumb_signals = ThumbSignals()
 		self._thumb_signals.done.connect(self._on_thumb_loaded)
 		self._pixmap_pool = PixmapPool(capacity=self.MAX_THUMBS)
-
+		self._visible_cache: set = set()   # видимые виджеты последней раскладки
 
 		self.v_layout = QVBoxLayout(self)
 		self.v_layout.setContentsMargins(0, 0, 0, 0)
@@ -520,7 +527,7 @@ class GridViewParent(ViewContract, TransparentWidget):
 
 
 		self.scroll_area = UScrollVerticalArea()
-		self.v_layout.addWidget(self.scroll_area)
+		self.v_layout.addWidget(self.scroll_area, stretch=1)
 
 		# --- Вкладка прокрутки ---
 		self.scroll_wid = TransparentFrame()
@@ -535,7 +542,7 @@ class GridViewParent(ViewContract, TransparentWidget):
 		self.scroll_layout.setSpacing(0)
 		self.scroll_layout.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
 
-		self.up_btn = UpBtn(self.scroll_area.viewport())
+		self.up_btn = UpBtn(self)
 		self.up_btn.scroll_to_top.connect(self._show_pending)
 		self.up_btn.hide()
 
@@ -565,11 +572,9 @@ class GridViewParent(ViewContract, TransparentWidget):
 		if value is None:
 			value = self.scroll_area.verticalScrollBar().value()
 		pending = len(self._pending_new)
-		at_top = value == 0
-
 		self.grid_toolbar.set_banner_count(pending)
 		# self.up_btn.set_pending(pending)
-		self.up_btn.setVisible(not at_top)
+		self.up_btn.setVisible(value != 0)
 
 	# --- Выделение ---
 
@@ -799,12 +804,14 @@ class GridViewParent(ViewContract, TransparentWidget):
 		if wid is None:
 			return
 		if wid.apply_pixmap(req_id, idx, qimg):
-			self._pixmap_pool.mark_shown(wid, set(self._visible_widgets()))
+			self._pixmap_pool.mark_shown(wid, self._visible_cache)
 
-	def _refresh_visible(self):
-		visible = self._visible_widgets()
+	def _refresh_visible(self, visible: list[Thumb] | None = None):
+		if visible is None:
+			visible = self._visible_widgets()
+		self._visible_cache = set(visible)
 		self._request_pixmaps(visible)
-		self._pixmap_pool.trim(set(visible))
+		self._pixmap_pool.trim(self._visible_cache)
 
 	# --- Добавление и удаление ---
 
@@ -937,7 +944,6 @@ class GridViewParent(ViewContract, TransparentWidget):
 	def _fill_if_needed(self):
 		if self._loading_more or self._exhausted or not self.ordered:
 			return
-		self.rearrange()
 		if self._content_bottom() - self._visible_bottom() <= 50:
 			self._loading_more = True
 			self.load_more_thumbnails()
@@ -978,14 +984,29 @@ class GridViewParent(ViewContract, TransparentWidget):
 	# --- Клавиатура ---
 
 	def eventFilter(self, watched, event):
+		etype = event.type()
+
 		if watched is self.scroll_area.viewport():
-			if event.type() == QEvent.Type.Resize:
+			if etype == QEvent.Type.Wheel:
+				if self._handle_wheel(event):
+					return True
+			elif etype == QEvent.Type.Resize:
 				QTimer.singleShot(0, self.position_up_btn)
+			elif etype == QEvent.Type.ToolTip:
+				self._show_thumb_tooltip(event)
+				return True
+			else:
+				handler = self._VIEWPORT_HANDLERS.get(etype)
+				if handler is not None:
+					getattr(self, handler)(event)
+					# контекстное меню уже обработано, дальше его не пускаем
+					if etype == QEvent.Type.ContextMenu:
+						return True
 
 		if watched in self._focus_event_wids:
-			if event.type() == QEvent.Type.MouseButtonPress:
+			if etype == QEvent.Type.MouseButtonPress:
 				self.setFocus(Qt.FocusReason.MouseFocusReason)
-			elif event.type() == QEvent.Type.KeyPress:
+			elif etype == QEvent.Type.KeyPress:
 				self.keyPressEvent(event)
 				return True
 
@@ -1057,11 +1078,9 @@ class GridViewParent(ViewContract, TransparentWidget):
 
 	def get_clicked_widget(self, a0) -> Thumb | None:
 		if isinstance(a0, QContextMenuEvent):
-			global_pos = a0.globalPos()
+			pos = self.scroll_area.viewport().mapFromGlobal(a0.globalPos())
 		else:
-			global_pos = a0.globalPosition().toPoint()
-
-		pos = self.scroll_area.viewport().mapFromGlobal(global_pos)
+			pos = a0.position().toPoint()
 		return self._hit_thumb(pos)
 
 	def handle_rubber_band_selection(self, rect: QRect, ctrl: bool):
@@ -1111,11 +1130,11 @@ class GridViewParent(ViewContract, TransparentWidget):
 			self._add_sel(w)
 
 	def position_up_btn(self):
-		vp = self.scroll_area.viewport()
-
+		# кнопка на self, поэтому координаты берём у области прокрутки, а не у viewport
+		r = self.scroll_area.geometry()
 		self.up_btn.move(
-			vp.width() - self.up_btn.width() - 10,
-			vp.height() - self.up_btn.height() - 20
+			r.right() - self.up_btn.width() - 10,
+			r.bottom() - self.up_btn.height() - 20,
 		)
 		self.up_btn.raise_()
 
@@ -1123,8 +1142,19 @@ class GridViewParent(ViewContract, TransparentWidget):
 		Dynamic.show_together = {i.rel_path for i in data_items}
 		self.load_st_grid.emit()
 
-	def wheelEvent(self, event) -> None:
-		# во время подгрузки гасим колёсико и трекпад, включая инерцию macOS
+	def _handle_wheel(self, event) -> bool:
+		"""True, если колесо нужно погасить: во время подгрузки и её инерции."""
+		if self._loading_more:
+			self._swallow_wheel = True
+		if not self._swallow_wheel:
+			return False
+		if not self._loading_more and event.phase() in (
+			Qt.ScrollPhase.NoScrollPhase, Qt.ScrollPhase.ScrollEnd
+		):
+			self._swallow_wheel = False
+		return True
+
+	def _handle_wheel(self, event) -> bool:
 		if self._loading_more:
 			self._swallow_wheel = True
 		if self._swallow_wheel:
@@ -1132,9 +1162,8 @@ class GridViewParent(ViewContract, TransparentWidget):
 				Qt.ScrollPhase.NoScrollPhase, Qt.ScrollPhase.ScrollEnd
 			):
 				self._swallow_wheel = False
-			event.accept()
-			return
-		super().wheelEvent(event)
+			return True   # событие съедено
+		return False
 
 	def resizeEvent(self, a0: QResizeEvent | None) -> None:
 		super().resizeEvent(a0)
@@ -1291,8 +1320,6 @@ class GridViewParent(ViewContract, TransparentWidget):
 		if a0.button() == Qt.MouseButton.LeftButton:
 			self._select_on_press(a0.modifiers())
 
-		return super().mousePressEvent(a0)
-
 	def _select_on_press(self, modifiers: Qt.KeyboardModifier):
 		w = self.wid_under_mouse
 		ctrl = modifiers == Qt.KeyboardModifier.ControlModifier
@@ -1317,13 +1344,9 @@ class GridViewParent(ViewContract, TransparentWidget):
 
 	def mouseMoveEvent(self, a0):
 		if not (a0.buttons() & Qt.MouseButton.LeftButton):
-			return super().mouseMoveEvent(a0)
-
-		try:
-			distance = (a0.pos() - self.origin_pos).manhattanLength()
-		except AttributeError:
 			return
 
+		distance = (a0.pos() - self.origin_pos).manhattanLength()
 		if distance < QApplication.startDragDistance():
 			return
 
@@ -1362,14 +1385,6 @@ class GridViewParent(ViewContract, TransparentWidget):
 		else:
 			start_drag()
 
-		return super().mouseMoveEvent(a0)
-
-	def event(self, e: QEvent) -> bool:
-		if e.type() == QEvent.Type.ToolTip:
-			self._show_thumb_tooltip(e)
-			return True
-		return super().event(e)
-
 	def _show_thumb_tooltip(self, e: QHelpEvent):
 		wid = self._hit_thumb(e.pos())
 		text = wid.toolTip() if wid is not None else ""
@@ -1393,17 +1408,23 @@ class GridViewWidget(GridViewParent):
 		self._load_id = 0
 		self._tasks: dict[int, ThumbnailsLoader] = {}
 
-		# заглушка живёт поверх вьюпорта и центрируется вручную
-		self._empty_container = TransparentWidget(self.scroll_area.viewport())
-		empty_layout = QHBoxLayout(self._empty_container)
-		empty_layout.setContentsMargins(0, 0, 0, 0)
+		# заглушка занимает место области прокрутки, центрируется layout'ом
+		self.empty_state = TransparentWidget()
+		empty_layout = QVBoxLayout(self.empty_state)
+		empty_layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
 		empty_layout.setSpacing(10)
+
 		self.icon_wid = QSvgWidget()
 		self.icon_wid.setFixedSize(25, 25)
+		self.icon_wid.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
 		self._empty_lbl = TransparentLabel("")
-		empty_layout.addWidget(self.icon_wid)
-		empty_layout.addWidget(self._empty_lbl)
-		self._empty_container.hide()
+		self._empty_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
+
+		empty_layout.addWidget(self.icon_wid, alignment=Qt.AlignmentFlag.AlignCenter)
+		empty_layout.addWidget(self._empty_lbl, alignment=Qt.AlignmentFlag.AlignCenter)
+
+		self.empty_state.hide()
+		self.v_layout.addWidget(self.empty_state, stretch=1)
 
 		self.load_db_images_task(reset=True)
 
@@ -1454,29 +1475,16 @@ class GridViewWidget(GridViewParent):
 		self.create_thumbnails(items)
 
 	def show_empty_state(self):
-		self.grid_wid.hide()
 		if self.is_current_dir_stopped():
 			self.icon_wid.load(str(Static.COLOR_ICONS / "stop 2.svg"))
 			self._empty_lbl.setText(Lng.folder_in_ignore_list)
 		else:
 			self.icon_wid.load(str(gray("image_icon.svg")))
 			self._empty_lbl.setText(Lng.no_photo)
-		self._empty_container.adjustSize()
-		self._place_empty_state()
-		self._empty_container.show()
-
-	def _place_empty_state(self):
-		vp = self.scroll_area.viewport()
-		w = self._empty_container
-		w.move((vp.width() - w.width()) // 2, (vp.height() - w.height()) // 2)
-
-	def resizeEvent(self, a0):
-		super().resizeEvent(a0)
-		self._place_empty_state()
+		self._set_empty(True)
 
 	def hide_empty_state(self):
-		self._empty_container.hide()
-		self.grid_wid.show()
+		self._set_empty(False)
 
 	def create_thumbnails(self, db_images):
 		if JsonData.view_mode == 0:
@@ -1503,6 +1511,10 @@ class GridViewWidget(GridViewParent):
 
 		self._loading_more = False
 		self.finished_.emit()
+
+	def _set_empty(self, empty: bool):
+		self.scroll_area.setVisible(not empty)
+		self.empty_state.setVisible(empty)
 
 	def _on_content_changed(self):
 		if self.url_to_wid:
