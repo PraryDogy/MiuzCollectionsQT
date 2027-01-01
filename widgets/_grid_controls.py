@@ -31,7 +31,11 @@ class NewBanner(TagWidget):
 		if count <= 0:
 			self.hide()
 			return
-		self.text_widget.setText(Lng.new_images_count.format(count=count))
+		if count > 99:
+			cnt = "99+"
+		else:
+			cnt = count
+		self.text_widget.setText(Lng.new_images_count.format(count=cnt))
 		self.show()
 
 	def update_langs(self):
