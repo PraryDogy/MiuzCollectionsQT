@@ -526,6 +526,7 @@ class Grid(ViewContract, TransparentWidget):
 		self.scroll_wid = TransparentFrame()
 		self.scroll_area.setWidget(self.scroll_wid)
 		self.setMouseTracking(True)                  # hover без нажатой кнопки
+		self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
 		self.scroll_area.viewport().setMouseTracking(True)
 		self._tooltip_wid: Thumb | None = None       # миниатюра, для которой показана подсказка
 
@@ -542,9 +543,22 @@ class Grid(ViewContract, TransparentWidget):
 		self.grid_wid = TransparentFrame()
 		self.scroll_layout.addWidget(self.grid_wid)
 
+		# Клики по пустой области часто попадают не в Grid, а в один из
+		# внутренних виджетов QScrollArea. Возвращаем фокус Grid и забираем
+		# клавиши навигации до того, как QScrollArea прокрутит содержимое.
+		self._focus_event_wids = (
+			self.scroll_area,
+			self.scroll_area.viewport(),
+			self.scroll_wid,
+			self.grid_wid,
+		)
+		for wid in self._focus_event_wids:
+			wid.installEventFilter(self)
+
 		self.rubberBand = QRubberBand(QRubberBand.Shape.Rectangle, self.scroll_area.viewport())
 
 		self.scroll_area.verticalScrollBar().valueChanged.connect(self.checkScrollValue)
+		self.scroll_area.viewport().installEventFilter(self)
 
 	# --- Кнопка «наверх» и счётчик новых ---
 
@@ -555,7 +569,7 @@ class Grid(ViewContract, TransparentWidget):
 		at_top = value == 0
 
 		self.grid_toolbar.set_banner_count(pending)
-		self.up_btn.set_pending(pending)
+		# self.up_btn.set_pending(pending)
 		self.up_btn.setVisible(not at_top)
 
 	# --- Выделение ---
@@ -963,6 +977,20 @@ class Grid(ViewContract, TransparentWidget):
 			wid.set_fav(value)
 
 	# --- Клавиатура ---
+
+	def eventFilter(self, watched, event):
+		if watched is self.scroll_area.viewport():
+			if event.type() == QEvent.Type.Resize:
+				QTimer.singleShot(0, self.position_up_btn)
+
+		if watched in self._focus_event_wids:
+			if event.type() == QEvent.Type.MouseButtonPress:
+				self.setFocus(Qt.FocusReason.MouseFocusReason)
+			elif event.type() == QEvent.Type.KeyPress:
+				self.keyPressEvent(event)
+				return True
+
+		return super().eventFilter(watched, event)
 
 	def _navigate(self, key):
 		if not self.ordered:
