@@ -135,9 +135,9 @@ class GridModeTabBar(GridModeBar):
 		list_view = "list_view.svg"
 
 		data = (
-			(0, "", gray(grid_1)),
-			(1, "", gray(grid_2)),
-			(2, "", gray(list_view)),
+			(0, Lng.captions_on, gray(grid_1)),
+			(1, Lng.captions_off, gray(grid_2)),
+			(2, Lng.list_view, gray(list_view)),
 		)
 
 		# для tab bar мы всегда регистрируем список кортежей
@@ -161,7 +161,7 @@ class GridModeTabBar(GridModeBar):
 
 	def update_langs(self):
 		for index, text , icon in self._mode_texts():
-			self.setTabText(index, text)
+			self.setTabText(index, "")
 			self.setTabToolTip(index, text)
 
 
