@@ -308,6 +308,22 @@ UTabBar::tab:pressed {
     background: #eaf0f6;
 }
 
+/* так иконка становится в центре */
+GridModeBar::tab {
+    padding-left: 20px;
+    padding-right: 5px;
+}
+
+/* красивые границы для 3 иконок */
+GridModeBar::tab:first {
+    border-right: none;
+}
+
+GridModeBar::tab:last {
+    border-left: none;
+}
+
+
 
 /* =====================================================================
    ПОЛЯ ВВОДА
