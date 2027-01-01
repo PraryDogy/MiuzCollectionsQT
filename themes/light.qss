@@ -252,15 +252,15 @@ SvgBg {
 }
 
 SvgBg:hover[style="base"] {
-    background: #eaf0f6;
-}
-
-SvgBg[style="selected"] {
     background: #d3dde9;
 }
 
-SvgBg[style="pressed"] {
+SvgBg[style="selected"] {
     background: #c5d1df;
+}
+
+SvgBg[style="pressed"] {
+    background: #b4c3d4;
 }
 
 
