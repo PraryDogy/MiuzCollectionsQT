@@ -18,7 +18,7 @@ from pathlib import Path
 from PyQt6 import sip
 from PyQt6.QtGui import QIcon
 from PyQt6.QtSvgWidgets import QSvgWidget
-from PyQt6.QtWidgets import QAbstractButton, QListWidgetItem
+from PyQt6.QtWidgets import QAbstractButton, QListWidgetItem, QTabBar
 
 from cfg import Static
 
@@ -57,6 +57,12 @@ def refresh():
 			w.setIcon(QIcon(gray(name)))
 		elif isinstance(w, QListWidgetItem):
 			w.setIcon(QIcon(gray(name)))
+		elif isinstance(w, QTabBar):
+			# для tab bar мы всегда регистрируем список кортежей
+			# индекс вкладки и имя иконки: (1, "icon.svg")
+			icon_cache_data = name
+			for index, tab_icon in icon_cache_data:
+				w.setTabIcon(index, QIcon(gray(tab_icon)))
 
 
 def set_current_color(color: str) -> None:

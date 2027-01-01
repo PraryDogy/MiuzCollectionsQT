@@ -118,13 +118,8 @@ class GridModeTabBar(GridModeBar):
 
 	def __init__(self):
 		super().__init__()
-		# self.setExpanding(False)        # вкладки по ширине текста, а не на всю строку
 		self.setDrawBase(False)         # без линии под вкладками
-		self.setUsesScrollButtons(False)
-		# self.setFocusPolicy(Qt.FocusPolicy.NoFocus)   # стрелки не отнимаем у сетки
-
 		self.setElideMode(Qt.TextElideMode.ElideNone)
-		# self.setMinimumWidth(self.sizeHint().width())
 
 		for index, text, icon in self._mode_texts():
 			self.addTab(text)           # индекс вкладки совпадает с режимом: 0, 1, 2
@@ -139,20 +134,23 @@ class GridModeTabBar(GridModeBar):
 		grid_2 = "grid_view_2.svg"
 		list_view = "list_view.svg"
 
-		for i in (grid_1, grid_2, list_view):
-			register(self, i)
-
-		# return (
-		# 	(0, Lng.grid_one, gray(grid_1)),
-		# 	(1, Lng.grid_two, gray(grid_2)),
-		# 	(2, Lng.list_view, gray(list_view)),
-		# )
-
-		return (
+		data = (
 			(0, "", gray(grid_1)),
 			(1, "", gray(grid_2)),
 			(2, "", gray(list_view)),
 		)
+
+		# для tab bar мы всегда регистрируем список кортежей
+		# индекс вкладки и имя иконки: (1, "icon.svg")
+
+		icon_cache_data = (
+			(0, grid_1),
+			(1, grid_2),
+			(2, list_view)
+		)
+
+		register(self, icon_cache_data)
+		return data
 
 	def _on_current_changed(self, index: int):
 		if index < 0 or index == JsonData.view_mode:
@@ -165,60 +163,6 @@ class GridModeTabBar(GridModeBar):
 		for index, text , icon in self._mode_texts():
 			self.setTabText(index, text)
 			self.setTabToolTip(index, text)
-
-
-
-class GridModeWidget(UPushButton):
-	load_st_grid = pyqtSignal()
-
-	def __init__(self):
-		self.MODES = self._mode_texts()
-
-		current = JsonData.view_mode
-		super().__init__(self.MODES[current])
-
-		self.setIcon(QIcon(str(gray("view_mode.svg"))))
-		register(self, "view_mode.svg")
-
-		self.menu_ = UMenu(parent=self)
-		self.setMenu(self.menu_)
-
-		self.actions_ = {}
-		for mode, text in self.MODES.items():
-			act = QAction(text, self.menu_)
-			act.triggered.connect(lambda _, m=mode: self.change_mode(m))
-			self.menu_.addAction(act)
-			self.actions_[mode] = act
-
-		self.actions_[current].setChecked(True)
-
-		self._fix_width()
-
-	@staticmethod
-	def _mode_texts() -> dict[int, str]:
-		return {
-			0: Lng.captions_on,
-			1: Lng.captions_off,
-			2: Lng.list_view,
-		}
-
-	def _fix_width(self):
-		metrics = QFontMetrics(self.font())
-		text_width = max(metrics.horizontalAdvance(text) for text in self.MODES.values())
-		self.setFixedWidth(text_width + 55 + self.iconSize().width())
-
-	def update_langs(self):
-		self.MODES = self._mode_texts()
-		for mode, act in self.actions_.items():
-			act.setText(self.MODES[mode])
-		self.setText(self.MODES[JsonData.view_mode])
-		self._fix_width()
-
-	def change_mode(self, value: int):
-		JsonData.view_mode = value
-		self.setText(self.MODES[value])
-		self.load_st_grid.emit()
-		JsonData.write_json_data()
 
 
 class GridSortWidget(TransparentWidget):
