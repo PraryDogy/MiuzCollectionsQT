@@ -575,43 +575,59 @@ UTreeWidget::branch:has-children:open {
 
 UTableWidget {
     background: #f2f5f8;
+    alternate-background-color: #e9eef4;
     border: 1px solid #cdd6e0;
     border-radius: 11px;
     color: #26313d;
-    gridline-color: #d9e0e8;
-    padding: 2px 2px 2px 2px;
+    gridline-color: transparent;
     selection-background-color: #dde6f0;
     selection-color: #26313d;
-}
-
-UTableWidget QTableCornerButton::section {
-    background: #e4eaf1;
-    border: none;
-    border-bottom: 1px solid #cdd6e0;
-    border-right: 1px solid #cdd6e0;
-}
-
-UTableWidget QHeaderView::section {
-    background: #e4eaf1;
-    color: #5d6a79;
-    border: none;
-    border-bottom: 1px solid #cdd6e0;
-    padding: 5px 8px 5px 8px;
-    font-size: 11px;
-    font-weight: normal;
+    padding: 4px 4px 4px 4px;
 }
 
 UTableWidget::item {
     background: transparent;
     border: none;
     color: #26313d;
-    padding: 4px 8px 4px 8px;
+    padding-left: 8px;
+    padding-right: 8px;
 }
 
 UTableWidget::item:selected,
 UTableWidget::item:selected:!active {
     background: #dde6f0;
     color: #26313d;
+}
+
+/* подложка шапки: тот же цвет, что у таблицы, чтобы углы секций не показывали серый */
+UTableWidget QHeaderView {
+    background: #f2f5f8;
+    border: none;
+}
+
+UTableWidget QHeaderView::section {
+    background: #e4eaf1;
+    border: none;
+    border-bottom: 1px solid #cdd6e0;
+    color: #5d6a79;
+    font-size: 11px;
+    font-weight: bold;
+    padding: 5px 8px 5px 8px;
+}
+
+UTableWidget QHeaderView::section:first {
+    border-top-left-radius: 9px;
+}
+
+UTableWidget QHeaderView::section:last {
+    border-top-right-radius: 9px;
+}
+
+/* угол между шапкой и вертикальной полосой прокрутки */
+UTableWidget QTableCornerButton::section {
+    background: #f2f5f8;
+    border: none;
+    border-bottom: 1px solid #cdd6e0;
 }
 
 

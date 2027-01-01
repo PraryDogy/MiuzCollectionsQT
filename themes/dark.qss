@@ -614,6 +614,69 @@ UTreeWidget::branch:has-children:open {
 
 
 /* =====================================================================
+   ТАБЛИЦЫ
+   ===================================================================== */
+
+UTableWidget {
+    background: #131b24;
+    alternate-background-color: #171f29;
+    border: 1px solid #17202a;
+    border-radius: 11px;
+    color: #c9d1da;
+    gridline-color: transparent;
+    selection-background-color: #22303f;
+    selection-color: #c9d1da;
+    padding: 4px 4px 4px 4px;
+}
+
+UTableWidget::item {
+    background: transparent;
+    border: none;
+    color: #c9d1da;
+    padding-left: 8px;
+    padding-right: 8px;
+}
+
+UTableWidget::item:selected,
+UTableWidget::item:selected:!active {
+    background: #22303f;
+    color: #c9d1da;
+}
+
+
+/* подложка шапки: тот же цвет, что у таблицы, чтобы углы секций не показывали серый */
+UTableWidget QHeaderView {
+    background: #131b24;
+    border: none;
+}
+
+UTableWidget QHeaderView::section {
+    background: #1d2834;
+    border: none;
+    border-bottom: 1px solid #223040;
+    color: #9aa6b2;
+    font-size: 11px;
+    font-weight: bold;
+    padding: 5px 8px 5px 8px;
+}
+
+UTableWidget QHeaderView::section:first {
+    border-top-left-radius: 9px;
+}
+
+UTableWidget QHeaderView::section:last {
+    border-top-right-radius: 9px;
+}
+
+/* угол между шапкой и вертикальной полосой прокрутки */
+UTableWidget QTableCornerButton::section {
+    background: #131b24;
+    border: none;
+    border-bottom: 1px solid #223040;
+}
+
+
+/* =====================================================================
    ТЕГИ
    ===================================================================== */
 
@@ -1075,3 +1138,6 @@ ProgressWidget[status="loading"] {
 ListViewWidget {
     border: none;
 }
+
+
+

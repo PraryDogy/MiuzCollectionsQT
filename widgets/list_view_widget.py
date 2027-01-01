@@ -1,11 +1,13 @@
 import os
 from functools import partial
 
-from PyQt6.QtCore import QEvent, QRectF, QSize, Qt, QTimer, pyqtSignal
+from PyQt6.QtCore import (QEvent, QItemSelectionModel, QRectF, QSize, Qt,
+                          QTimer, pyqtSignal)
 from PyQt6.QtGui import (QAction, QColor, QIcon, QImage, QPainter,
                          QPainterPath, QPixmap)
 from PyQt6.QtSvgWidgets import QSvgWidget
-from PyQt6.QtWidgets import QVBoxLayout
+from PyQt6.QtWidgets import (QAbstractItemView, QHeaderView, QTableWidgetItem,
+                             QVBoxLayout)
 
 from cfg import Dynamic, Static
 from system.icon_cache import gray
@@ -16,8 +18,8 @@ from system.qrunnable import (BlurImgBgTask, HddListLoader, ThumbnailsLoader,
                               UThreadPool)
 from system.utils import Utils
 
-from ._base_widgets import (TransparentLabel, TransparentWidget,
-                            UListWidget, UListWidgetItem, UMenu)
+from ._base_widgets import (TransparentLabel, TransparentWidget, UListWidget,
+                            UListWidgetItem, UMenu, UTableWidget)
 from ._grid_controls import GridToolBar, UpBtn
 from .actions import (CopyFiles, CopyPath, GoToThumbnail, OpenInView,
                       PasteFiles, RemoveFiles, RevealInFinder, Save, SetFav,
@@ -27,19 +29,7 @@ from .view_base import ViewContract, bind_toolbar
 STAR = "\u2605"
 
 
-class CustomItem(UListWidgetItem):
-	def __init__(self, parent, data_item: DataItem):
-		rows = [
-			data_item.filename,
-			f"{Lng.changed_short} {data_item.day_month_year}",
-			f"{Lng.type_} {data_item.ext}"
-		]
-		text = "\n".join(rows)
-		super().__init__(parent, text)
-		self.data_item = data_item
-
-
-class ListViewParent(UListWidget):
+class ListViewParent(UTableWidget):
 	open_img_view = pyqtSignal()
 	page_loaded = pyqtSignal()
 	context_requested = pyqtSignal(object, object)   # (QContextMenuEvent, DataItem | None)
@@ -53,6 +43,8 @@ class ListViewParent(UListWidget):
 	ITEM_PADDING = 10
 	PLACEHOLDER_GRAY = QColor(128, 128, 128)
 	PLACEHOLDER_SRC_SIZE = 256
+	COL_NAME, COL_DATE, COL_TYPE = 0, 1, 2
+	COL_WIDTHS = {COL_DATE: 150, COL_TYPE: 70}
 
 	_src_placeholder: QImage | None = None
 
@@ -72,19 +64,75 @@ class ListViewParent(UListWidget):
 		self._placeholder_icons: dict[int, QIcon] = {}
 		self._placeholder_pending: set[int] = set()
 
+		# --- таблица ---
+		self.setColumnCount(3)
+		self.setHorizontalHeaderLabels([Lng.file_name, Lng.changed, Lng.type_])
+		self.verticalHeader().setVisible(False)
+		self.setShowGrid(False)
+		self.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+		self.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+		self.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
+		self.setAlternatingRowColors(True)
+		self.setWordWrap(False)
+		self.verticalScrollBar().setSingleStep(14)
+
+		header = self.horizontalHeader()
+		header.setStretchLastSection(False)
+		header.setSectionResizeMode(self.COL_NAME, QHeaderView.ResizeMode.Stretch)
+		# фиксированная ширина: ResizeToContents по всем строкам тормозит на больших каталогах
+		for col, width in self.COL_WIDTHS.items():
+			header.setSectionResizeMode(col, QHeaderView.ResizeMode.Interactive)
+			self.setColumnWidth(col, width)
+
 		self.itemSelectionChanged.connect(self.on_selection_changed)
 		self.apply_icon_size()
 		self._ensure_placeholder()
 
-		# кнопка на самом списке, а не на viewport: viewport сдвигает дочерние виджеты при прокрутке
+		# кнопка на самом виджете, а не на viewport: viewport сдвигает дочерние виджеты при прокрутке
 		self.up_btn = UpBtn(self)
 		self.up_btn.scroll_to_top.connect(self.show_pending)
 		self.up_btn.hide()
 
 		self.verticalScrollBar().valueChanged.connect(self.checkScrollValue)
 		self.load_db_items()
-		self.setAlternatingRowColors(True)
-		self.verticalScrollBar().setSingleStep(14)
+
+	# ---------- строки и ячейки ----------
+
+	def _name_item(self, row: int) -> QTableWidgetItem:
+		return self.item(row, self.COL_NAME)
+
+	def _data_at(self, row: int) -> DataItem | None:
+		return self._data_items[row] if 0 <= row < len(self._data_items) else None
+
+	def _row_at(self, pos) -> int:
+		idx = self.indexAt(pos)
+		return idx.row() if idx.isValid() else -1
+
+	def _selected_rows(self) -> list[int]:
+		return sorted({i.row() for i in self.selectedIndexes()})
+
+	def _fill_row(self, row: int, data_item: DataItem):
+		name = QTableWidgetItem(data_item.filename)
+		name.setIcon(self._placeholder_icon())
+		self.setItem(row, self.COL_NAME, name)
+		self.setItem(row, self.COL_DATE, QTableWidgetItem(data_item.day_month_year))
+		self.setItem(row, self.COL_TYPE, QTableWidgetItem(data_item.ext))
+		self.setRowHeight(row, self.item_height())
+		self._rows[data_item.rel_path] = row
+
+	def _select_rows(self, rows: list[int], current: int | None = None):
+		"""Выделяет строки целиком. Сигналы глушит вызывающий код."""
+		sm = self.selectionModel()
+		sm.clearSelection()
+		if not rows:
+			sm.clearCurrentIndex()
+			return
+		model = self.model()
+		flags = QItemSelectionModel.SelectionFlag.Select | QItemSelectionModel.SelectionFlag.Rows
+		for r in rows:
+			sm.select(model.index(r, 0), flags)
+		cur = rows[0] if current is None else current
+		sm.setCurrentIndex(model.index(cur, 0), QItemSelectionModel.SelectionFlag.NoUpdate)
 
 	# ---------- путь и выделение ----------
 
@@ -93,40 +141,35 @@ class ListViewParent(UListWidget):
 
 	def on_selection_changed(self, *args):
 		# клавиатура и программные изменения выделения
-		current_item = self.currentItem()
-		if isinstance(current_item, CustomItem):
-			self.path_bar_update.emit(current_item.data_item.abs_path)
-		else:
-			self.path_bar_update.emit(self._dir_path())
+		data = self._data_at(self.currentRow())
+		self.path_bar_update.emit(data.abs_path if data else self._dir_path())
 
 	def clear_all_selection(self):
-		"""Снимает выделение и текущий элемент, путь текущей папки испускается один раз."""
+		"""Снимает выделение и текущую строку, путь текущей папки испускается один раз."""
 		self.blockSignals(True)
 		try:
-			self.clearSelection()
-			self.setCurrentRow(-1)
+			self._select_rows([])
 		finally:
 			self.blockSignals(False)
 		self.path_bar_update.emit(self._dir_path())
 
 	def mousePressEvent(self, e):
-		item = self.itemAt(e.pos())
+		row = self._row_at(e.pos())
 
+		# базовая обработка меняет выделение; сигналы глушим, чтобы не было лишних путей
 		self.blockSignals(True)
 		try:
 			super().mousePressEvent(e)
-			if item is None:
-				self.setCurrentRow(-1)
+			if row < 0:
+				self.selectionModel().clearCurrentIndex()
 		finally:
 			self.blockSignals(False)
 
 		if e.button() != Qt.MouseButton.LeftButton:
 			return
 
-		if isinstance(item, CustomItem):
-			self.path_bar_update.emit(item.data_item.abs_path)
-		else:
-			self.path_bar_update.emit(self._dir_path())
+		data = self._data_at(row)
+		self.path_bar_update.emit(data.abs_path if data else self._dir_path())
 
 	# ---------- кнопка «наверх», баннер и новые файлы ----------
 
@@ -143,7 +186,7 @@ class ListViewParent(UListWidget):
 		self.pending_changed.emit(pending)
 
 	def _position_up_btn(self):
-		vp = self.viewport().geometry()   # координаты относительно самого списка
+		vp = self.viewport().geometry()
 		self.up_btn.move(
 			vp.right() - self.up_btn.width() - 10,
 			vp.bottom() - self.up_btn.height() - 20,
@@ -177,31 +220,30 @@ class ListViewParent(UListWidget):
 		"""Вставка в начало с сохранением выделения и уже загруженных иконок."""
 		self.empty_changed.emit(False, False)
 
-		selected = [i.data_item.rel_path for i in self.selectedItems()
-					if isinstance(i, CustomItem)]
+		selected = [d.rel_path for d in self.selected_data_items()]
 		new_paths = {i.rel_path for i in items}
 		cached = {
-			d.rel_path: self._sources[row]
-			for row, d in enumerate(self._data_items) if row in self._sources
+			self._data_items[row].rel_path: self._sources[row]
+			for row in self._sources if row < len(self._data_items)
 		}
 		rest = [d for d in self._data_items if d.rel_path not in new_paths]
 
 		self._data_items = list(items) + rest
 		self._sources.clear()
+		self._rows.clear()
 		self._icon_gen += 1        # старые задачи иконок больше не нужны
 
 		self.blockSignals(True)
 		try:
-			self.clear()
-			self._rows.clear()
+			self.setRowCount(0)
+			self.setRowCount(len(self._data_items))
 			size = self.thumb_size()
 			for row, data_item in enumerate(self._data_items):
-				self._rows[data_item.rel_path] = row
-				self.addItem(self._make_item(data_item))
+				self._fill_row(row, data_item)
 				src = cached.get(data_item.rel_path)
 				if src is not None:
 					self._sources[row] = src
-					self.item(row).setIcon(self._round_icon(src, size))
+					self._name_item(row).setIcon(self._round_icon(src, size))
 			if selected:
 				self.select_by_urls(selected)
 		finally:
@@ -302,38 +344,25 @@ class ListViewParent(UListWidget):
 
 	def _apply_placeholders(self):
 		icon = self._placeholder_icon()
-		for row in range(self.count()):
+		for row in range(self.rowCount()):
 			if row not in self._sources:
-				self.item(row).setIcon(icon)
+				self._name_item(row).setIcon(icon)
 
-	# ---------- элементы ----------
-
-	def _make_item(self, data_item: DataItem) -> CustomItem:
-		item = CustomItem(self, data_item)
-		item.setSizeHint(QSize(self.iconSize().width(), self.item_height()))
-		item.setIcon(self._placeholder_icon())
-		return item
+	# ---------- масштаб строк и иконок ----------
 
 	def _rescale_loaded_icons(self):
 		size = self.thumb_size()
 		height = self.item_height()
-		for row in range(self.count()):
-			item = self.item(row)
-			item.setSizeHint(QSize(size, height))
+		for row in range(self.rowCount()):
+			self.setRowHeight(row, height)
 			src = self._sources.get(row)
-			if src is not None:
-				item.setIcon(self._round_icon(src, size))
-			else:
-				item.setIcon(self._placeholder_icon())
+			icon = self._round_icon(src, size) if src is not None else self._placeholder_icon()
+			self._name_item(row).setIcon(icon)
 
 	def _reload_all_icons(self):
 		step = Static.THUMBS_LOAD_LIMIT
 		for start in range(0, len(self._data_items), step):
 			self._load_icons(start, self._data_items[start:start + step])
-
-	def _item_by_rel(self, rel_path: str) -> CustomItem | None:
-		row = self._rows.get(rel_path)
-		return None if row is None else self.item(row)
 
 	# ---------- скролл и подгрузка ----------
 
@@ -353,7 +382,7 @@ class ListViewParent(UListWidget):
 		self._icon_gen += 1
 		self._loading = False
 		self._exhausted = False
-		self.clear()
+		self.setRowCount(0)
 		self._data_items.clear()
 		self._rows.clear()
 		self._sources.clear()
@@ -391,10 +420,10 @@ class ListViewParent(UListWidget):
 			self._update_empty_state()
 			return
 
-		start_row = self.count()
-		for data_item in data_items:
-			self._rows[data_item.rel_path] = self.count()
-			self.addItem(self._make_item(data_item))
+		start_row = self.rowCount()
+		self.setRowCount(start_row + len(data_items))
+		for i, data_item in enumerate(data_items):
+			self._fill_row(start_row + i, data_item)
 		self._data_items.extend(data_items)
 
 		self._load_icons(start_row, data_items)
@@ -416,26 +445,24 @@ class ListViewParent(UListWidget):
 			return
 		size = self.thumb_size()
 		for row, qimage in icons:
-			if row < self.count():
+			if row < self.rowCount():
 				self._sources[row] = qimage
-				self.item(row).setIcon(self._round_icon(qimage, size))
+				self._name_item(row).setIcon(self._round_icon(qimage, size))
 
 	# ---------- меню ----------
 
 	def contextMenuEvent(self, e):
 		"""Выделение как у миниатюр: правый клик по невыделенному заменяет выделение."""
-		item = self.itemAt(e.pos())
-		clicked = item.data_item if isinstance(item, CustomItem) else None
+		row = self._row_at(e.pos())
+		data = self._data_at(row)
 
-		if clicked is not None:
-			if not item.isSelected():
-				self.clearSelection()
-				self.setCurrentItem(item)
-				item.setSelected(True)
+		if data is not None:
+			if row not in self._selected_rows():
+				self._select_rows([row])
 		else:
 			self.clear_all_selection()
 
-		self.context_requested.emit(e, clicked)
+		self.context_requested.emit(e, data)
 
 	# ---------- контракт ----------
 
@@ -443,7 +470,8 @@ class ListViewParent(UListWidget):
 		return list(self._data_items)
 
 	def selected_data_items(self) -> list[DataItem]:
-		return [i.data_item for i in self.selectedItems() if isinstance(i, CustomItem)]
+		return [self._data_items[r] for r in self._selected_rows()
+				if r < len(self._data_items)]
 
 	def has_item(self, rel_path: str) -> bool:
 		return rel_path in self._rows
@@ -455,19 +483,16 @@ class ListViewParent(UListWidget):
 		self.select_by_urls([rel_path])
 
 	def select_by_urls(self, rel_paths: list[str]):
-		items = [i for i in (self._item_by_rel(r) for r in rel_paths) if i is not None]
-		if not items:
-			self.clearSelection()
+		rows = [self._rows[r] for r in rel_paths if r in self._rows]
+		if not rows:
+			self._select_rows([])
 			return
-		# setCurrentItem сбрасывает выделение, поэтому сначала он, потом остальные
-		self.setCurrentItem(items[0])
-		for item in items:
-			item.setSelected(True)
+		self._select_rows(rows, current=rows[0])
 
 	def reveal_url(self, rel_path: str):
-		item = self._item_by_rel(rel_path)
-		if item is not None:
-			self.scrollToItem(item)
+		row = self._rows.get(rel_path)
+		if row is not None:
+			self.scrollToItem(self._name_item(row))
 
 	def restore_view(self, urls: list[str], scroll: int):
 		present = [u for u in urls if u in self._rows]
@@ -478,13 +503,13 @@ class ListViewParent(UListWidget):
 		QTimer.singleShot(0, lambda: self.reveal_url(present[0]))
 
 	def apply_fav(self, rel_path: str, value: int):
-		item = self._item_by_rel(rel_path)
-		if item is None:
+		row = self._rows.get(rel_path)
+		if row is None:
 			return
-		data = item.data_item
+		data = self._data_items[row]
 		data.fav = 1 if value else 0
 		base = os.path.basename(rel_path)
-		item.setText(f"{STAR} {base}" if value else base)
+		self._name_item(row).setText(f"{STAR} {base}" if value else base)
 
 	def mark_updating(self, rel_paths: list[str]):
 		"""Выбранные строки становятся серыми, пока не придёт новая миниатюра."""
@@ -494,7 +519,7 @@ class ListViewParent(UListWidget):
 			if row is None:
 				continue
 			self._sources.pop(row, None)   # старый композит больше не нужен
-			self.item(row).setIcon(icon)
+			self._name_item(row).setIcon(icon)
 
 	def apply_thumb_array(self, rel_path: str, array):
 		row = self._rows.get(rel_path)
@@ -508,7 +533,7 @@ class ListViewParent(UListWidget):
 		base = Utils.display_qimage(array)
 		src = HddListLoader.make_blur_bg_qimage(base, size, radius=0.0)
 		self._sources[row] = src
-		self.item(row).setIcon(self._round_icon(src, size))
+		self._name_item(row).setIcon(self._round_icon(src, size))
 
 	# ---------- клавиатура и мышь ----------
 
@@ -526,15 +551,15 @@ class ListViewParent(UListWidget):
 			return
 
 		if e.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Space):
-			if not e.isAutoRepeat() and self.currentItem() is not None:
+			if not e.isAutoRepeat() and self.currentRow() >= 0:
 				self.open_img_view.emit()
 				return
 
 		super().keyPressEvent(e)
 
 	def mouseDoubleClickEvent(self, e):
-		# открываем только если двойной клик пришёлся на элемент, а не на пустое место
-		if self.itemAt(e.pos()) is not None:
+		# открываем только если двойной клик пришёлся на строку, а не на пустое место
+		if self._row_at(e.pos()) >= 0:
 			self.open_img_view.emit()
 		return super().mouseDoubleClickEvent(e)
 
