@@ -1,3 +1,6 @@
 brew update
 brew upgrade git
 
+git switch -c git_test
+git push origin git_test
+
