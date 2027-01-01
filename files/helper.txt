@@ -1,8 +1,13 @@
 brew update
 brew upgrade git
 
+создаем ветку и работаем
 git switch -c git_test
 git push -u origin git_test
 
+забираем все из get_test в master
 git switch master
-git pull origin master
+git merge git_test
+
+git branch -d git_test
+git push origin --delete git_test
