@@ -558,7 +558,6 @@ class GridViewParent(ViewContract, TransparentWidget):
 		self.rubberBand = QRubberBand(QRubberBand.Shape.Rectangle, self.scroll_area.viewport())
 
 		self.scroll_area.verticalScrollBar().valueChanged.connect(self.checkScrollValue)
-		self.scroll_area.viewport().installEventFilter(self)
 
 	# --- Кнопка «наверх» и счётчик новых ---
 
@@ -1057,10 +1056,9 @@ class GridViewParent(ViewContract, TransparentWidget):
 	# --- Мышь ---
 
 	def get_clicked_widget(self, a0) -> Thumb | None:
-		if isinstance(a0, QMouseEvent):
-			pos = a0.pos()
-		else:
-			pos = self.scroll_area.viewport().mapFromGlobal(a0.globalPos())
+		pos = self.scroll_area.viewport().mapFromGlobal(
+			a0.globalPosition().toPoint()
+		)
 		return self._hit_thumb(pos)
 
 	def handle_rubber_band_selection(self, rect: QRect, ctrl: bool):
@@ -1111,10 +1109,12 @@ class GridViewParent(ViewContract, TransparentWidget):
 
 	def position_up_btn(self):
 		vp = self.scroll_area.viewport()
+
 		self.up_btn.move(
-			vp.width() - self.up_btn.width() - 20,
+			vp.width() - self.up_btn.width() - 10,
 			vp.height() - self.up_btn.height() - 20
 		)
+		self.up_btn.raise_()
 
 	def show_together_cmd(self, data_items: list[DataItem]):
 		Dynamic.show_together = {i.rel_path for i in data_items}
