@@ -12,14 +12,14 @@ from system.items import DataItem, Filters, Mf, RootProbe
 from system.lang import Lng
 from system.multiprocess import FilesRemover, ProcessWorker, UpdateThumb
 from system.qrunnable import (AppsScanner, MfRelinker, NewThumbnailsLoader,
-                              SetFav, UThreadPool, Utils)
+							  SetFav, UThreadPool, Utils)
 from system.scaner import (BaseScaner, DirsReady, ForcedScaner,
-                           PathCheckPassed, PathMismatch, PathRelinked,
-                           ScanerWorker, ScanProgress, ScanUnavailable,
-                           ThumbsAdded, ThumbsRemoved)
+						   PathCheckPassed, PathMismatch, PathRelinked,
+						   ScanerWorker, ScanProgress, ScanUnavailable,
+						   ThumbsAdded, ThumbsRemoved)
 
 from ._base_widgets import (AllertWin, ConfirmWin, DarkGroupBox, MfPathWidget,
-                            UMainWindow)
+							UMainWindow)
 from .bar_bottom import BarBottom
 from .bar_macos import BarMacos
 from .bar_top import BarTop
@@ -764,7 +764,7 @@ class WinMain(UMainWindow):
 			return ListWidget()
 		return GridStandart()
 
-	def _connect_view(self, view):
+	def _connect_view(self, view: ListWidget | GridStandart):
 		"""Все сигналы вида подключаются только здесь, для сетки и списка одинаково."""
 		view.load_st_grid.connect(self.load_st_grid)
 		view.reload_requested.connect(lambda: self._replace_view(keep_view=True))
@@ -796,8 +796,13 @@ class WinMain(UMainWindow):
 		view.reset_all_filters.connect(self._reset_all_filters)
 		view.open_not_found.connect(self.open_not_found_win)
 		view.not_found_list.connect(self.on_not_found)
+		view.path_bar_update.connect(self.path_bar_update)
 		if hasattr(view, "upload_files"):   # только сетка принимает перетаскивание
 			view.upload_files.connect(self.upload_files)
+
+	def path_bar_update(self, abs_path: str):
+		print(abs_path)
+		self.bar_bottom.bar_path.update_path(abs_path)
 
 	def load_st_grid(self):
 		self._replace_view(keep_view=False)

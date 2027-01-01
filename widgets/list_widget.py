@@ -43,6 +43,7 @@ class _ListWidget(UListWidget):
 	context_requested = pyqtSignal(object, object)   # (QContextMenuEvent, DataItem | None)
 	copy_requested = pyqtSignal(list)   # список abs_path для Ctrl+C
 	paste_requested = pyqtSignal()      # Ctrl+V, решение принимает ListWidget
+	path_bar_update = pyqtSignal(str)
 
 	PREFETCH_PAGES = 1.0
 	ITEM_PADDING = 10
@@ -65,6 +66,7 @@ class _ListWidget(UListWidget):
 		self._placeholder_icons: dict[int, QIcon] = {}
 		self._placeholder_pending: set[int] = set()
 
+		self.itemSelectionChanged.connect(self.on_selection_changed)
 		self.apply_icon_size()
 		self._ensure_placeholder()
 		self.verticalScrollBar().valueChanged.connect(self.checkScrollValue)
@@ -72,10 +74,16 @@ class _ListWidget(UListWidget):
 
 	# ---------- размер ----------
 
+	def on_selection_changed(self, *args):
+		current_item: CustomItem = self.currentItem()
+		self.path_bar_update.emit(current_item.data_item.abs_path)
+
 	def clear_all_selection(self):
 		"""Снимает выделение и текущий элемент, чтобы клавиши не действовали на старую строку."""
 		self.clearSelection()
 		self.setCurrentRow(-1)
+		path = Mf.current_mf.create_abs_path(Dynamic.current_dir)
+		self.path_bar_update.emit(path)
 
 	def thumb_size(self) -> int:
 		return Static.THUMB_WIDTHS[Dynamic.current_pixmap_size_index] // 2
@@ -430,6 +438,7 @@ class ListWidget(ViewContract, TransparentWidget):
 		self.content_layout.addWidget(self.grid_toolbar)
 
 		self.list_widget = _ListWidget()
+		self.list_widget.path_bar_update.connect(self.path_bar_update.emit)
 		self.list_widget.copy_requested.connect(self.set_files_to_copy.emit)
 		self.list_widget.paste_requested.connect(self._on_paste_requested)
 		self.grid_toolbar.empty_clicked.connect(self.list_widget.clear_all_selection)
