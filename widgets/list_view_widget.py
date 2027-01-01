@@ -43,8 +43,8 @@ class ListViewParent(UTableWidget):
 	ITEM_PADDING = 10
 	PLACEHOLDER_GRAY = QColor(128, 128, 128)
 	PLACEHOLDER_SRC_SIZE = 256
-	COL_NAME, COL_DATE, COL_TYPE = 0, 1, 2
-	COL_WIDTHS = {COL_DATE: 150, COL_TYPE: 70}
+	COL_NAME, COL_DATE, COL_SIZE, COL_TYPE = 0, 1, 2, 3
+	COL_WIDTHS = {COL_DATE: 150, COL_SIZE: 90, COL_TYPE: 70}
 
 	_src_placeholder: QImage | None = None
 
@@ -65,8 +65,13 @@ class ListViewParent(UTableWidget):
 		self._placeholder_pending: set[int] = set()
 
 		# --- таблица ---
-		self.setColumnCount(3)
-		self.setHorizontalHeaderLabels([Lng.file_name, Lng.changed, Lng.type_])
+		self.setColumnCount(4)
+		self.setHorizontalHeaderLabels([
+			Lng.file_name,   # COL_NAME = 0
+			Lng.changed,     # COL_DATE = 1
+			Lng.file_size,   # COL_SIZE = 2
+			Lng.type_,       # COL_TYPE = 3
+		])
 		self.verticalHeader().setVisible(False)
 		self.setShowGrid(False)
 		self.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
@@ -116,7 +121,13 @@ class ListViewParent(UTableWidget):
 		name.setIcon(self._placeholder_icon())
 		self.setItem(row, self.COL_NAME, name)
 		self.setItem(row, self.COL_DATE, QTableWidgetItem(data_item.day_month_year))
+
+		size = QTableWidgetItem(data_item.f_size)
+		size.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+		self.setItem(row, self.COL_SIZE, size)
+
 		self.setItem(row, self.COL_TYPE, QTableWidgetItem(data_item.ext))
+
 		self.setRowHeight(row, self.item_height())
 		self._rows[data_item.rel_path] = row
 

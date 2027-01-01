@@ -43,7 +43,7 @@ class CatalogImportError(Exception):
 
 def build_data_items(res: list[tuple], readable_date: ReadableDateItem) -> list[DataItem]:
 	items = []
-	for rel_img_path, rel_thumb_path, mod, fav in res:
+	for rel_img_path, rel_thumb_path, mod, fav, size in res:
 		q_date = readable_date.qdate_from_timestamp(mod)
 		items.append(DataItem(
 			rel_thumb_path=rel_thumb_path,
@@ -54,6 +54,7 @@ def build_data_items(res: list[tuple], readable_date: ReadableDateItem) -> list[
 			hour_min_sec=str(datetime.fromtimestamp(mod).time()),
 			filename=os.path.basename(rel_img_path),
 			ext=os.path.splitext(rel_img_path)[1].lstrip(".").upper(),
+			f_size=Utils.get_f_size(size)
 		))
 	return items
 
@@ -262,7 +263,8 @@ class ThumbnailsLoader(URunnable):
 				Thumbs.rel_img_path,
 				Thumbs.rel_thumb_path,
 				Thumbs.mod,
-				Thumbs.fav
+				Thumbs.fav,
+				Thumbs.size
 			)
 			.where(Thumbs.mf_alias == Mf.current_mf.mf_alias)
 			.where(Thumbs.rel_img_path.ilike(f"{Utils.escape_like(rel_path)}/%", escape="\\"))
@@ -1022,7 +1024,7 @@ class NewThumbnailsLoader(URunnable):
 	def load_thumbnails(self):
 		with Dbase.main_engine.connect() as conn:
 			stmt = (
-				sqlalchemy.select(Thumbs.rel_img_path, Thumbs.rel_thumb_path, Thumbs.mod, Thumbs.fav)
+				sqlalchemy.select(Thumbs.rel_img_path, Thumbs.rel_thumb_path, Thumbs.mod, Thumbs.fav, Thumbs.size)
 				.where(Thumbs.mf_alias == self.mf.mf_alias)
 				.where(Thumbs.rel_img_path.in_(self.rel_paths))
 				.order_by(-Thumbs.mod if Dynamic.sort_by_mod_enabled else -Thumbs.id)

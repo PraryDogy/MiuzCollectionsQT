@@ -49,14 +49,15 @@ class RootProbe:
 
 @dataclass(slots=True)
 class DataItem:
-    rel_thumb_path: str
-    rel_path: str
-    abs_path: str
-    fav: bool
-    day_month_year: str
-    hour_min_sec: str
-    filename: str
-    ext: str
+	rel_thumb_path: str
+	rel_path: str
+	abs_path: str
+	fav: bool
+	day_month_year: str
+	hour_min_sec: str
+	filename: str
+	ext: str
+	f_size: str
 
 
 class Filters:
