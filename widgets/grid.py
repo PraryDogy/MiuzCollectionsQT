@@ -425,7 +425,7 @@ class PixmapPool:
 		self._shown.clear()
 
 
-class Grid(ViewContract, UScrollVerticalArea):
+class Grid(ViewContract, TransparentWidget):
 	load_st_grid = pyqtSignal()
 	reload_requested = pyqtSignal()
 	scan_all_forced = pyqtSignal()
@@ -505,11 +505,28 @@ class Grid(ViewContract, UScrollVerticalArea):
 		self._thumb_signals.done.connect(self._on_thumb_loaded)
 		self._pixmap_pool = PixmapPool(capacity=self.MAX_THUMBS)
 
+
+		self.v_layout = QVBoxLayout(self)
+		self.v_layout.setContentsMargins(0, 0, 0, 0)
+		self.v_layout.setSpacing(0)
+
+			# общая панель: кнопки, теги и баннер «новые»
+		self.grid_toolbar = GridToolBar()
+		bind_toolbar(self, self.grid_toolbar)
+		self.grid_toolbar.show_pending.connect(self._show_pending)
+		self.grid_toolbar.empty_clicked.connect(self.clear_selected_widgets)
+		self.grid_toolbar.context_requested.connect(self._show_empty_menu)
+		self.v_layout.addWidget(self.grid_toolbar)
+
+
+		self.scroll_area = UScrollVerticalArea()
+		self.v_layout.addWidget(self.scroll_area)
+
 		# --- Вкладка прокрутки ---
 		self.scroll_wid = TransparentFrame()
-		self.setWidget(self.scroll_wid)
+		self.scroll_area.setWidget(self.scroll_wid)
 		self.setMouseTracking(True)                  # hover без нажатой кнопки
-		self.viewport().setMouseTracking(True)
+		self.scroll_area.viewport().setMouseTracking(True)
 		self._tooltip_wid: Thumb | None = None       # миниатюра, для которой показана подсказка
 
 		self.scroll_layout = QVBoxLayout(self.scroll_wid)
@@ -517,31 +534,23 @@ class Grid(ViewContract, UScrollVerticalArea):
 		self.scroll_layout.setSpacing(0)
 		self.scroll_layout.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
 
-		self.up_btn = UpBtn(self.viewport())
+		self.up_btn = UpBtn(self.scroll_area.viewport())
 		self.up_btn.scroll_to_top.connect(self._show_pending)
 		self.up_btn.hide()
-
-		# общая панель: кнопки, теги и баннер «новые»
-		self.grid_toolbar = GridToolBar()
-		bind_toolbar(self, self.grid_toolbar)
-		self.grid_toolbar.show_pending.connect(self._show_pending)
-		self.grid_toolbar.empty_clicked.connect(self.clear_selected_widgets)
-		self.grid_toolbar.context_requested.connect(self._show_empty_menu)
-		self.scroll_layout.addWidget(self.grid_toolbar)
 
 		# виджеты миниатюр лежат прямо в grid_wid, раскладка ручная (без QGridLayout)
 		self.grid_wid = TransparentFrame()
 		self.scroll_layout.addWidget(self.grid_wid)
 
-		self.rubberBand = QRubberBand(QRubberBand.Shape.Rectangle, self.viewport())
+		self.rubberBand = QRubberBand(QRubberBand.Shape.Rectangle, self.scroll_area.viewport())
 
-		self.verticalScrollBar().valueChanged.connect(self.checkScrollValue)
+		self.scroll_area.verticalScrollBar().valueChanged.connect(self.checkScrollValue)
 
 	# --- Кнопка «наверх» и счётчик новых ---
 
 	def _update_up_btn(self, value: int | None = None):
 		if value is None:
-			value = self.verticalScrollBar().value()
+			value = self.scroll_area.verticalScrollBar().value()
 		pending = len(self._pending_new)
 		at_top = value == 0
 
@@ -629,7 +638,7 @@ class Grid(ViewContract, UScrollVerticalArea):
 			return 1
 		spacing = self.get_grid_spacing()
 		thumb_w = self.thumb_cls.frame_w + spacing
-		total_w = self.viewport().width() - spacing * 2
+		total_w = self.scroll_area.viewport().width() - spacing * 2
 		if thumb_w <= 0 or total_w <= 0:
 			return 1
 		return max(1, total_w // thumb_w)
@@ -639,14 +648,14 @@ class Grid(ViewContract, UScrollVerticalArea):
 		# вложенные батчи: обновление выключается на верхнем уровне и включается один раз
 		self._freeze_depth += 1
 		if self._freeze_depth == 1:
-			self.viewport().setUpdatesEnabled(False)
+			self.scroll_area.viewport().setUpdatesEnabled(False)
 		try:
 			yield
 		finally:
 			self._freeze_depth -= 1
 			if self._freeze_depth == 0:
-				self.viewport().setUpdatesEnabled(True)
-				self.viewport().update()
+				self.scroll_area.viewport().setUpdatesEnabled(True)
+				self.scroll_area.viewport().update()
 
 	def _grid_metrics(self) -> tuple[int, int, int]:
 		sp = self.get_grid_spacing()
@@ -697,6 +706,7 @@ class Grid(ViewContract, UScrollVerticalArea):
 			self._layout_count = count
 			self._update_grid_height()
 		self._refresh_visible()
+		self.grid_wid.setFixedWidth(self.scroll_area.viewport().width())
 
 	def _kick_settle(self):
 		if not self._settle_timer.isActive():
@@ -720,8 +730,8 @@ class Grid(ViewContract, UScrollVerticalArea):
 		if row_h <= 0:
 			return []
 
-		top = self.verticalScrollBar().value() - self.grid_wid.y()
-		bottom = top + self.viewport().height()
+		top = self.scroll_area.verticalScrollBar().value() - self.grid_wid.y()
+		bottom = top + self.scroll_area.viewport().height()
 		total_rows = (len(self.ordered) + self._cols - 1) // self._cols
 		row_from = max(0, top // row_h - 1)
 		row_to = min(total_rows - 1, bottom // row_h + 1)
@@ -750,7 +760,7 @@ class Grid(ViewContract, UScrollVerticalArea):
 
 	def _hit_thumb(self, pos: QPoint) -> Thumb | None:
 		"""pos в координатах viewport. Возвращает миниатюру, если попали в pixmap или имя."""
-		p = self.grid_wid.mapFrom(self.viewport(), pos)
+		p = self.grid_wid.mapFrom(self.scroll_area.viewport(), pos)
 		for wid in self._visible_widgets():
 			if wid.is_hit(wid.mapFrom(self.grid_wid, p)):
 				return wid
@@ -833,7 +843,7 @@ class Grid(ViewContract, UScrollVerticalArea):
 	def _show_pending(self) -> None:
 		items = list(self._pending_new.values())
 		self._pending_new.clear()
-		self.verticalScrollBar().setValue(0)
+		self.scroll_area.verticalScrollBar().setValue(0)
 		self._update_up_btn(0)
 		if items:
 			self._insert_thumbs(items)
@@ -868,12 +878,12 @@ class Grid(ViewContract, UScrollVerticalArea):
 
 		present = [u for u in urls if u in self.url_to_wid]
 		if not present:
-			self.verticalScrollBar().setValue(scroll)
+			self.scroll_area.verticalScrollBar().setValue(scroll)
 			return
 
 		self.select_by_urls(present)
 		first = self.url_to_wid[present[0]]
-		QTimer.singleShot(0, lambda: self.ensureWidgetVisible(first))
+		QTimer.singleShot(0, lambda: self.scroll_area.ensureWidgetVisible(first))
 
 	def clear_grid(self):
 		self._pixmap_pool.clear()
@@ -909,7 +919,7 @@ class Grid(ViewContract, UScrollVerticalArea):
 		return self.grid_wid.y() + last.geometry().bottom()
 
 	def _visible_bottom(self) -> int:
-		return self.verticalScrollBar().value() + self.viewport().height()
+		return self.scroll_area.verticalScrollBar().value() + self.scroll_area.viewport().height()
 
 	def _fill_if_needed(self):
 		if self._loading_more or self._exhausted or not self.ordered:
@@ -934,12 +944,12 @@ class Grid(ViewContract, UScrollVerticalArea):
 		return rel_path in self.url_to_wid
 
 	def scroll_value(self):
-		return self.verticalScrollBar().value()
+		return self.scroll_area.verticalScrollBar().value()
 
 	def reveal_url(self, rel_path):
 		wid = self.url_to_wid.get(rel_path)
 		if wid is not None:
-			self.ensureWidgetVisible(wid)
+			self.scroll_area.ensureWidgetVisible(wid)
 
 	def mark_updating(self, rel_paths):
 		rel_set = set(rel_paths)
@@ -973,7 +983,7 @@ class Grid(ViewContract, UScrollVerticalArea):
 
 		self.clear_selected_widgets()
 		self._add_sel(target)
-		self.ensureWidgetVisible(target)
+		self.scroll_area.ensureWidgetVisible(target)
 		self.wid_under_mouse = target
 
 		self.path_bar_update.emit(self.wid_under_mouse.data_item.abs_path)
@@ -1022,11 +1032,11 @@ class Grid(ViewContract, UScrollVerticalArea):
 		if isinstance(a0, QMouseEvent):
 			pos = a0.pos()
 		else:
-			pos = self.viewport().mapFromGlobal(a0.globalPos())
+			pos = self.scroll_area.viewport().mapFromGlobal(a0.globalPos())
 		return self._hit_thumb(pos)
 
 	def handle_rubber_band_selection(self, rect: QRect, ctrl: bool):
-		rect_g = QRect(self.grid_wid.mapFrom(self.viewport(), rect.topLeft()), rect.size())
+		rect_g = QRect(self.grid_wid.mapFrom(self.scroll_area.viewport(), rect.topLeft()), rect.size())
 		hits = [w for w in self.ordered if rect_g.intersects(w.geometry())]
 
 		def apply():
@@ -1072,7 +1082,7 @@ class Grid(ViewContract, UScrollVerticalArea):
 			self._add_sel(w)
 
 	def position_up_btn(self):
-		vp = self.viewport()
+		vp = self.scroll_area.viewport()
 		self.up_btn.move(
 			vp.width() - self.up_btn.width() - 20,
 			vp.height() - self.up_btn.height() - 20
@@ -1338,7 +1348,7 @@ class Grid(ViewContract, UScrollVerticalArea):
 
 		# подсказка одна на всю миниатюру: показываем текст Thumb, даже если курсор над подписью
 		self._tooltip_wid = wid
-		QToolTip.showText(e.globalPos(), text, self.viewport())
+		QToolTip.showText(e.globalPos(), text, self.scroll_area.viewport())
 
 
 class GridStandart(Grid):
@@ -1351,7 +1361,7 @@ class GridStandart(Grid):
 		self._tasks: dict[int, ThumbnailsLoader] = {}
 
 		# заглушка живёт поверх вьюпорта и центрируется вручную
-		self._empty_container = TransparentWidget(self.viewport())
+		self._empty_container = TransparentWidget(self.scroll_area.viewport())
 		empty_layout = QHBoxLayout(self._empty_container)
 		empty_layout.setContentsMargins(0, 0, 0, 0)
 		empty_layout.setSpacing(10)
@@ -1423,7 +1433,7 @@ class GridStandart(Grid):
 		self._empty_container.show()
 
 	def _place_empty_state(self):
-		vp = self.viewport()
+		vp = self.scroll_area.viewport()
 		w = self._empty_container
 		w.move((vp.width() - w.width()) // 2, (vp.height() - w.height()) // 2)
 
