@@ -119,12 +119,16 @@ class ListViewParent(UTableWidget):
 	def _fill_row(self, row: int, data_item: DataItem):
 		tooltip = self.get_tooltip_text(data_item)
 
-		name = QTableWidgetItem(data_item.filename)
+		# name_text = f"{data_item.filename}\n{data_item.filename}"
+		name_text = f"{data_item.filename}"
+		name = QTableWidgetItem(name_text)
 		name.setIcon(self._placeholder_icon())
 		name.setToolTip(tooltip)
 		self.setItem(row, self.COL_NAME, name)
 
-		date = QTableWidgetItem(data_item.day_month_year)
+		# date_text = f"{data_item.day_month_year} {data_item.hour_min_sec}"
+		date_text = f"{data_item.day_month_year}"
+		date = QTableWidgetItem(date_text)
 		date.setToolTip(tooltip)
 		self.setItem(row, self.COL_DATE, date)
 
@@ -208,7 +212,7 @@ class ListViewParent(UTableWidget):
 		# баннер показывается всегда, когда есть очередь;
 		# кнопка «наверх» нужна только когда список прокручен вниз
 		pending = len(self._pending_new)
-		self.up_btn.set_pending(pending)
+		# self.up_btn.set_pending(pending)
 		self.up_btn.setVisible(not at_top)
 		self.pending_changed.emit(pending)
 
