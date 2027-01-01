@@ -43,6 +43,13 @@ class NewBanner(TagWidget):
 		if self._count > 0:
 			self.text_widget.setText(Lng.new_images_count.format(count=self._count))
 
+	def place_over(self, area: QRect, top: int = 8):
+		"""Ставит баннер по центру верхней части области, поверх неё."""
+		self.adjustSize()
+		x = area.x() + (area.width() - self.width()) // 2
+		self.move(x, area.y() + top)
+		self.raise_()
+
 	def mouseReleaseEvent(self, event):
 		if event.button() == Qt.MouseButton.LeftButton:
 			self.clicked.emit()
@@ -531,7 +538,6 @@ class GridToolBar(TransparentWidget):
 	clear_word_search = pyqtSignal()
 	reset_all_filters = pyqtSignal()
 	open_not_found = pyqtSignal()
-	show_pending = pyqtSignal()
 	empty_clicked = pyqtSignal()
 	context_requested = pyqtSignal(object)   # QContextMenuEvent
 
@@ -565,23 +571,15 @@ class GridToolBar(TransparentWidget):
 			self.tags_widget.open_not_found.connect(self.open_not_found.emit)
 			self.content_layout.addWidget(self.tags_widget)
 
-		self.new_banner = NewBanner()
-		self.new_banner.clicked.connect(self.show_pending.emit)
-		self.content_layout.addWidget(self.new_banner, alignment=Qt.AlignmentFlag.AlignCenter)
-
 		Lng._register_callback(self.update_langs)
 
 	def update_langs(self):
 		self.grid_controls_widget.update_langs()
 		if hasattr(self, "tags_widget"):
 			self.tags_widget.update_langs()
-		self.new_banner.update_langs()
 
 	def get_filter_widget(self):
 		return self.grid_controls_widget.filters_widget
-
-	def set_banner_count(self, pending: int):
-		self.new_banner.set_count(pending)
 
 	def mousePressEvent(self, event):
 		# клик дошёл до самого тулбара, значит попал в пустое место:

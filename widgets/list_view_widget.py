@@ -20,7 +20,7 @@ from system.utils import Utils
 
 from ._base_widgets import (TransparentLabel, TransparentWidget, UListWidget,
                             UListWidgetItem, UMenu, UTableWidget)
-from ._grid_controls import GridToolBar, UpBtn
+from ._grid_controls import GridToolBar, NewBanner, UpBtn
 from .actions import (CopyFiles, CopyPath, GoToThumbnail, OpenInView,
                       PasteFiles, RemoveFiles, RevealInFinder, Save, SetFav,
                       UpdateThumbAction, WinInfoAction)
@@ -36,7 +36,6 @@ class ListViewParent(UTableWidget):
 	copy_requested = pyqtSignal(list)                # список abs_path для Ctrl+C
 	paste_requested = pyqtSignal()                   # Ctrl+V, решение принимает ListWidget
 	path_bar_update = pyqtSignal(str)
-	pending_changed = pyqtSignal(int)                # число новых файлов для баннера
 	empty_changed = pyqtSignal(bool, bool)           # (пусто ли, папка в стоп-листе)
 
 	PREFETCH_PAGES = 1.0
@@ -97,6 +96,12 @@ class ListViewParent(UTableWidget):
 		self.up_btn = UpBtn(self)
 		self.up_btn.scroll_to_top.connect(self.show_pending)
 		self.up_btn.hide()
+
+		# баннер плавает поверх строк, ниже шапки (позиция считается от viewport)
+		self.new_banner = NewBanner()
+		self.new_banner.setParent(self)
+		self.new_banner.clicked.connect(self.show_pending)
+		self.new_banner.hide()
 
 		self.verticalScrollBar().valueChanged.connect(self.checkScrollValue)
 		self.load_db_items()
@@ -212,9 +217,14 @@ class ListViewParent(UTableWidget):
 		# баннер показывается всегда, когда есть очередь;
 		# кнопка «наверх» нужна только когда список прокручен вниз
 		pending = len(self._pending_new)
-		# self.up_btn.set_pending(pending)
+		self.new_banner.set_count(pending)
+		self._place_banner()
+		self.up_btn.set_pending(pending)
 		self.up_btn.setVisible(not at_top)
-		self.pending_changed.emit(pending)
+
+	def _place_banner(self):
+		# viewport лежит под шапкой, поэтому баннер не закрывает заголовки колонок
+		self.new_banner.place_over(self.viewport().geometry())
 
 	def _position_up_btn(self):
 		vp = self.viewport().geometry()
@@ -223,10 +233,12 @@ class ListViewParent(UTableWidget):
 			vp.bottom() - self.up_btn.height() - 20,
 		)
 		self.up_btn.raise_()
+		self.new_banner.raise_()
 
 	def resizeEvent(self, e):
 		super().resizeEvent(e)
 		QTimer.singleShot(0, self._position_up_btn)
+		QTimer.singleShot(0, self._place_banner)
 
 	def add_thumbs(self, items: list[DataItem], immediate: bool = False):
 		if not items:
@@ -540,7 +552,9 @@ class ListViewParent(UTableWidget):
 		data = self._data_items[row]
 		data.fav = 1 if value else 0
 		base = os.path.basename(rel_path)
-		self._name_item(row).setText(f"{STAR} {base}" if value else base)
+		name = self._name_item(row)
+		name.setText(f"{STAR} {base}" if value else base)
+		name.setToolTip(self.get_tooltip_text(data))
 
 	def mark_updating(self, rel_paths: list[str]):
 		"""Выбранные строки становятся серыми, пока не придёт новая миниатюра."""
@@ -642,9 +656,7 @@ class ListViewWidget(ViewContract, TransparentWidget):
 		self.list_widget.path_bar_update.connect(self.on_path_bar_update)
 		self.list_widget.copy_requested.connect(self.set_files_to_copy.emit)
 		self.list_widget.paste_requested.connect(self._on_paste_requested)
-		self.list_widget.pending_changed.connect(self.grid_toolbar.set_banner_count)
 		self.list_widget.empty_changed.connect(self._on_empty_changed)
-		self.grid_toolbar.show_pending.connect(self.list_widget.show_pending)
 		self.grid_toolbar.empty_clicked.connect(self.list_widget.clear_all_selection)
 		self.list_widget.page_loaded.connect(self.finished_.emit)
 		self.list_widget.open_img_view.connect(self.open_img_view.emit)

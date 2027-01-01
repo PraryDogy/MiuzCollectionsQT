@@ -20,7 +20,7 @@ from system.utils import Utils
 
 from ._base_widgets import (TransparentFrame, TransparentLabel,
                             TransparentWidget, UMenu, UScrollVerticalArea)
-from ._grid_controls import GridToolBar, UpBtn
+from ._grid_controls import GridToolBar, NewBanner, UpBtn
 from .actions import (CopyFiles, CopyPath, GoToThumbnail, OpenInView,
                       PasteFiles, RemoveFiles, RevealInFinder, Save, SetFav,
                       ShowTogetherAction, UpdateThumbAction, WinInfoAction)
@@ -234,7 +234,7 @@ class Thumb(TransparentFrame):
 
 	def _caption_text(self) -> str:
 		return self.data_item.filename
-	
+
 	def set_tooltip(self):
 		ext = f"{Lng.type_}: {self.data_item.ext}"
 		filename = f"{Lng.file_name}: {self.data_item.filename}"
@@ -517,14 +517,12 @@ class GridViewParent(ViewContract, TransparentWidget):
 		self.v_layout.setContentsMargins(0, 0, 0, 0)
 		self.v_layout.setSpacing(0)
 
-			# общая панель: кнопки, теги и баннер «новые»
+		# общая панель: кнопки и теги; баннер «новые» живёт поверх области прокрутки
 		self.grid_toolbar = GridToolBar()
 		bind_toolbar(self, self.grid_toolbar)
-		self.grid_toolbar.show_pending.connect(self._show_pending)
 		self.grid_toolbar.empty_clicked.connect(self.clear_selected_widgets)
 		self.grid_toolbar.context_requested.connect(self._show_empty_menu)
 		self.v_layout.addWidget(self.grid_toolbar)
-
 
 		self.scroll_area = UScrollVerticalArea()
 		self.v_layout.addWidget(self.scroll_area, stretch=1)
@@ -542,9 +540,16 @@ class GridViewParent(ViewContract, TransparentWidget):
 		self.scroll_layout.setSpacing(0)
 		self.scroll_layout.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
 
+		# кнопки на self, а не на viewport: viewport сдвигает дочерние виджеты при прокрутке
 		self.up_btn = UpBtn(self)
 		self.up_btn.scroll_to_top.connect(self._show_pending)
 		self.up_btn.hide()
+
+		# баннер «новые» плавает поверх области миниатюр, под тулбаром
+		self.new_banner = NewBanner()
+		self.new_banner.setParent(self)
+		self.new_banner.clicked.connect(self._show_pending)
+		self.new_banner.hide()
 
 		# виджеты миниатюр лежат прямо в grid_wid, раскладка ручная (без QGridLayout)
 		self.grid_wid = TransparentFrame()
@@ -566,15 +571,20 @@ class GridViewParent(ViewContract, TransparentWidget):
 
 		self.scroll_area.verticalScrollBar().valueChanged.connect(self.checkScrollValue)
 
-	# --- Кнопка «наверх» и счётчик новых ---
+	# --- Кнопка «наверх», баннер и счётчик новых ---
 
 	def _update_up_btn(self, value: int | None = None):
 		if value is None:
 			value = self.scroll_area.verticalScrollBar().value()
 		pending = len(self._pending_new)
-		self.grid_toolbar.set_banner_count(pending)
-		# self.up_btn.set_pending(pending)
+		self.new_banner.set_count(pending)
+		self._place_banner()
+		self.up_btn.set_pending(pending)
 		self.up_btn.setVisible(value != 0)
+
+	def _place_banner(self):
+		# координаты в системе self: баннер сверху по центру области прокрутки
+		self.new_banner.place_over(self.scroll_area.geometry())
 
 	# --- Выделение ---
 
@@ -981,7 +991,7 @@ class GridViewParent(ViewContract, TransparentWidget):
 		if wid is not None:
 			wid.set_fav(value)
 
-	# --- Клавиатура ---
+	# --- Клавиатура и события viewport ---
 
 	def eventFilter(self, watched, event):
 		etype = event.type()
@@ -1011,6 +1021,18 @@ class GridViewParent(ViewContract, TransparentWidget):
 				return True
 
 		return super().eventFilter(watched, event)
+
+	def _handle_wheel(self, event) -> bool:
+		"""True, если колесо нужно погасить: во время подгрузки и её инерции."""
+		if self._loading_more:
+			self._swallow_wheel = True
+		if self._swallow_wheel:
+			if not self._loading_more and event.phase() in (
+				Qt.ScrollPhase.NoScrollPhase, Qt.ScrollPhase.ScrollEnd
+			):
+				self._swallow_wheel = False
+			return True   # событие съедено
+		return False
 
 	def _navigate(self, key):
 		if not self.ordered:
@@ -1130,6 +1152,7 @@ class GridViewParent(ViewContract, TransparentWidget):
 			self._add_sel(w)
 
 	def position_up_btn(self):
+		self._place_banner()
 		# кнопка на self, поэтому координаты берём у области прокрутки, а не у viewport
 		r = self.scroll_area.geometry()
 		self.up_btn.move(
@@ -1137,33 +1160,11 @@ class GridViewParent(ViewContract, TransparentWidget):
 			r.bottom() - self.up_btn.height() - 20,
 		)
 		self.up_btn.raise_()
+		self.new_banner.raise_()
 
 	def show_together_cmd(self, data_items: list[DataItem]):
 		Dynamic.show_together = {i.rel_path for i in data_items}
 		self.load_st_grid.emit()
-
-	def _handle_wheel(self, event) -> bool:
-		"""True, если колесо нужно погасить: во время подгрузки и её инерции."""
-		if self._loading_more:
-			self._swallow_wheel = True
-		if not self._swallow_wheel:
-			return False
-		if not self._loading_more and event.phase() in (
-			Qt.ScrollPhase.NoScrollPhase, Qt.ScrollPhase.ScrollEnd
-		):
-			self._swallow_wheel = False
-		return True
-
-	def _handle_wheel(self, event) -> bool:
-		if self._loading_more:
-			self._swallow_wheel = True
-		if self._swallow_wheel:
-			if not self._loading_more and event.phase() in (
-				Qt.ScrollPhase.NoScrollPhase, Qt.ScrollPhase.ScrollEnd
-			):
-				self._swallow_wheel = False
-			return True   # событие съедено
-		return False
 
 	def resizeEvent(self, a0: QResizeEvent | None) -> None:
 		super().resizeEvent(a0)
