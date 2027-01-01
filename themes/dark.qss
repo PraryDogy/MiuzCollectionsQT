@@ -923,6 +923,15 @@ CalendarBigDate {
 }
 
 
+ServerList {
+    background: #131b24;
+    border: 1px solid #1d2834;
+    border-radius: 9px;
+    color: #c9d1da;
+    padding: 4px 4px 4px 4px;
+}
+
+
 ServerList::item {
     background: transparent;
     border: none;
@@ -1139,5 +1148,22 @@ ListViewWidget {
     border: none;
 }
 
+TransparentLabel[state="warn"] {
+    color: #e0a84a;
+}
 
+TransparentLabel[state="ok"] {
+    color: #5fb89a;
+}
 
+PathFoundOverlay[state="warn"] {
+    border: 1px solid #9a8650;
+}
+
+PathFoundOverlay[state="ok"] {
+    border: 1px solid #10b981;
+}
+
+ULineEdit:focus {
+    border: 1px solid #1a7cf0;
+}

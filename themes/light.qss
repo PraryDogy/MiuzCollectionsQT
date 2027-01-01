@@ -516,7 +516,7 @@ UMenu::right-arrow:selected {
 
 UListWidget {
     background: #f2f5f8;
-    alternate-background-color: #e4e4e5;
+    alternate-background-color: #e9eef4;
     border: 1px solid #d9e0e8;
     border-radius: 11px;
     color: #26313d;
@@ -1137,4 +1137,20 @@ ProgressWidget[status="loading"] {
 
 ListViewWidget {
     border: none;
+}
+
+
+/* =====================================================================
+   КНОПКА «НАВЕРХ»
+   ===================================================================== */
+
+UpBtn {
+    background: rgba(247, 249, 251, 235);
+    border: 1px solid #c3cdd9;
+    border-radius: 20px;
+}
+
+UpBtn:hover {
+    background: rgba(234, 240, 246, 245);
+    border: 1px solid #a9b7c7;
 }
