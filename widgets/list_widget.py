@@ -71,6 +71,7 @@ class _ListWidget(UListWidget):
 		self._ensure_placeholder()
 		self.verticalScrollBar().valueChanged.connect(self.checkScrollValue)
 		self.load_db_items()
+		self.setAlternatingRowColors(True)
 
 	# ---------- путь и выделение ----------
 

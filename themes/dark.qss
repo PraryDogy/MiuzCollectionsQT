@@ -497,6 +497,7 @@ UMenu::right-arrow:selected {
 
 UListWidget {
     background: #131b24;
+    alternate-background-color: #171f29;
     border: 1px solid #17202a;
     border-radius: 11px;
     color: #c9d1da;
