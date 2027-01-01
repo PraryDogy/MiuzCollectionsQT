@@ -110,6 +110,29 @@ class EditLabel(TransparentLabel):
 			return
 		super().mouseReleaseEvent(event)
 
+from ._base_widgets import HoverGroupBox, TransparentHoverGroupBox
+class EditLabel(TransparentHoverGroupBox):
+	clicked = pyqtSignal()
+
+	def __init__(self, text: str):
+		super().__init__()
+		self.setCursor(Qt.CursorShape.PointingHandCursor)
+		# self.setFixedSize(30, 30)
+
+		self.v_lay = QVBoxLayout(self)
+		self.v_lay.setContentsMargins(10, 5, 5, 5)
+		self.v_lay.setSpacing(0)
+
+		self.text_widget = TransparentLabel(text)
+		self.v_lay.addWidget(self.text_widget)
+
+	def mouseReleaseEvent(self, event):
+		if event.button() == Qt.MouseButton.LeftButton:
+			self.clicked.emit()
+			event.accept()
+			return
+		super().mouseReleaseEvent(event)
+
 
 class CatalogRowBase(TransparentHoverGroupBox):
 	"""Базовая строка каталога: иконка и подпись, клик по строке."""
@@ -122,7 +145,8 @@ class CatalogRowBase(TransparentHoverGroupBox):
 		super().__init__()
 
 		self.content_layout = QHBoxLayout(self)
-		self.content_layout.setContentsMargins(5, 5, 5, 5)
+		# маргины у нас выстраиваются за счет edit label
+		self.content_layout.setContentsMargins(5, 0, 0, 0)
 		self.content_layout.setSpacing(10)
 
 	def _add_icon(self, path) -> QSvgWidget:
