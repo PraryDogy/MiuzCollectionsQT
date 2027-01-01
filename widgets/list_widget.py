@@ -27,7 +27,13 @@ STAR = "\u2605"
 
 class CustomItem(UListWidgetItem):
 	def __init__(self, parent, data_item: DataItem):
-		super().__init__(parent, data_item.filename)
+		rows = [
+			data_item.filename,
+			f"{Lng.changed_short} {data_item.day_month_year}",
+			f"{Lng.type_} {data_item.ext}"
+		]
+		text = "\n".join(rows)
+		super().__init__(parent, text)
 		self.data_item = data_item
 
 
