@@ -4,3 +4,5 @@ brew upgrade git
 git switch -c git_test
 git push -u origin git_test
 
+git switch master
+git pull origin master
