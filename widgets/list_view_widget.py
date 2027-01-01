@@ -110,17 +110,16 @@ class ListViewParent(UListWidget):
 		self.path_bar_update.emit(self._dir_path())
 
 	def mousePressEvent(self, e):
-		# элемент под курсором определяем до базовой обработки
 		item = self.itemAt(e.pos())
 
-		# базовая обработка меняет выделение; сигналы глушим, чтобы не было лишних путей
 		self.blockSignals(True)
 		try:
 			super().mousePressEvent(e)
+			if item is None:
+				self.setCurrentRow(-1)
 		finally:
 			self.blockSignals(False)
 
-		# путь испускаем только для левой кнопки: правую обрабатывает contextMenuEvent
 		if e.button() != Qt.MouseButton.LeftButton:
 			return
 
@@ -444,10 +443,7 @@ class ListViewParent(UListWidget):
 		return list(self._data_items)
 
 	def selected_data_items(self) -> list[DataItem]:
-		items = self.selectedItems()
-		if not items and self.currentItem() is not None:
-			items = [self.currentItem()]
-		return [i.data_item for i in items if isinstance(i, CustomItem)]
+		return [i.data_item for i in self.selectedItems() if isinstance(i, CustomItem)]
 
 	def has_item(self, rel_path: str) -> bool:
 		return rel_path in self._rows
