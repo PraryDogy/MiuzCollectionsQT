@@ -72,18 +72,51 @@ class _ListWidget(UListWidget):
 		self.verticalScrollBar().valueChanged.connect(self.checkScrollValue)
 		self.load_db_items()
 
-	# ---------- размер ----------
+	# ---------- путь и выделение ----------
+
+	def _dir_path(self) -> str:
+		return Mf.current_mf.create_abs_path(Dynamic.current_dir)
 
 	def on_selection_changed(self, *args):
-		current_item: CustomItem = self.currentItem()
-		self.path_bar_update.emit(current_item.data_item.abs_path)
+		# клавиатура и программные изменения выделения
+		current_item = self.currentItem()
+		if isinstance(current_item, CustomItem):
+			self.path_bar_update.emit(current_item.data_item.abs_path)
+		else:
+			self.path_bar_update.emit(self._dir_path())
 
 	def clear_all_selection(self):
-		"""Снимает выделение и текущий элемент, чтобы клавиши не действовали на старую строку."""
-		self.clearSelection()
-		self.setCurrentRow(-1)
-		path = Mf.current_mf.create_abs_path(Dynamic.current_dir)
-		self.path_bar_update.emit(path)
+		"""Снимает выделение и текущий элемент, путь текущей папки испускается один раз."""
+		self.blockSignals(True)
+		try:
+			self.clearSelection()
+			self.setCurrentRow(-1)
+		finally:
+			self.blockSignals(False)
+		self.path_bar_update.emit(self._dir_path())
+
+	def mousePressEvent(self, e):
+		# элемент под курсором определяем до базовой обработки
+		item = self.itemAt(e.pos())
+
+		# базовая обработка меняет выделение; сигналы глушим, чтобы не было лишних путей
+		self.blockSignals(True)
+		try:
+			super().mousePressEvent(e)
+		finally:
+			self.blockSignals(False)
+
+		# путь испускаем только для левой кнопки:
+		# правую обрабатывает contextMenuEvent
+		if e.button() != Qt.MouseButton.LeftButton:
+			return
+
+		if isinstance(item, CustomItem):
+			self.path_bar_update.emit(item.data_item.abs_path)
+		else:
+			self.path_bar_update.emit(self._dir_path())
+
+	# ---------- размер ----------
 
 	def thumb_size(self) -> int:
 		return Static.THUMB_WIDTHS[Dynamic.current_pixmap_size_index] // 2
@@ -339,10 +372,6 @@ class _ListWidget(UListWidget):
 		base = os.path.basename(rel_path)
 		item.setText(f"{STAR} {base}" if value else base)
 
-	def apply_thumb_array(self, rel_path: str, array):
-		# список не меняет иконку из массива точечно; обновится при reload
-		pass
-
 	def mark_updating(self, rel_paths: list[str]):
 		"""Выбранные строки становятся серыми, пока не придёт новая миниатюра."""
 		icon = self._placeholder_icon()
@@ -438,7 +467,7 @@ class ListWidget(ViewContract, TransparentWidget):
 		self.content_layout.addWidget(self.grid_toolbar)
 
 		self.list_widget = _ListWidget()
-		self.list_widget.path_bar_update.connect(self.path_bar_update.emit)
+		self.list_widget.path_bar_update.connect(self.on_path_bar_update)
 		self.list_widget.copy_requested.connect(self.set_files_to_copy.emit)
 		self.list_widget.paste_requested.connect(self._on_paste_requested)
 		self.grid_toolbar.empty_clicked.connect(self.list_widget.clear_all_selection)
@@ -451,6 +480,9 @@ class ListWidget(ViewContract, TransparentWidget):
 		self.setFocusProxy(self.list_widget)
 
 	# ---------- контекстное меню ----------
+
+	def on_path_bar_update(self, path):
+		self.path_bar_update.emit(path)
 
 	def _on_toolbar_context(self, event):
 		# как клик по пустому месту списка: снимаем выделение и показываем меню пустой области

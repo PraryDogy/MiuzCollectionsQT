@@ -796,13 +796,8 @@ class WinMain(UMainWindow):
 		view.reset_all_filters.connect(self._reset_all_filters)
 		view.open_not_found.connect(self.open_not_found_win)
 		view.not_found_list.connect(self.on_not_found)
-		view.path_bar_update.connect(self.path_bar_update)
 		if hasattr(view, "upload_files"):   # только сетка принимает перетаскивание
 			view.upload_files.connect(self.upload_files)
-
-	def path_bar_update(self, abs_path: str):
-		print(abs_path)
-		self.bar_bottom.bar_path.update_path(abs_path)
 
 	def load_st_grid(self):
 		self._replace_view(keep_view=False)

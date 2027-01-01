@@ -76,15 +76,24 @@ class PathBar(TransparentWidget):
 		self.h_layout.setSpacing(5)
 		self.h_layout.setAlignment(Qt.AlignmentFlag.AlignLeft)
 
+	def _clear_items(self):
+		"""Синхронно убирает элементы из layout: иначе старые и новые будут видны вместе."""
+		while self.h_layout.count():
+			layout_item = self.h_layout.takeAt(0)
+			widget = layout_item.widget()
+			if widget is None:
+				continue
+			if isinstance(widget, PathItem):
+				unregister(widget.img_wid)
+			widget.hide()
+			widget.setParent(None)
+			widget.deleteLater()
+
 	def update_path(self, dir: str, last_item_limit=40):
-		"""
-		Отобразить новый путь сетки / папки / файла
-		src: путь сетки / папки / файла
-		"""
+		"""Отобразить новый путь сетки / папки / файла."""
 		if dir == self.current_path:
 			return
-		for i in self.findChildren(PathItem):
-			i.deleteLater()
+		self._clear_items()
 		self.current_path = dir
 		root = dir.strip(os.sep).split(os.sep)
 		path_items: dict[int, PathItem] = {}
@@ -116,7 +125,6 @@ class PathBar(TransparentWidget):
 
 		if len(root) != 1:
 			last_item.del_arrow()
-
 
 # =============================================================================
 # ПРОГРЕСС (ProgressWidget)
