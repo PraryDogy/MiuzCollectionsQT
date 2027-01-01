@@ -146,7 +146,7 @@ class ListViewParent(UListWidget):
 	def _position_up_btn(self):
 		vp = self.viewport().geometry()   # координаты относительно самого списка
 		self.up_btn.move(
-			vp.right() - self.up_btn.width() - 20,
+			vp.right() - self.up_btn.width() - 10,
 			vp.bottom() - self.up_btn.height() - 20,
 		)
 		self.up_btn.raise_()
