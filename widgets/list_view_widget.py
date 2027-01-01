@@ -39,7 +39,7 @@ class CustomItem(UListWidgetItem):
 		self.data_item = data_item
 
 
-class ListViewWidget(UListWidget):
+class ListViewParent(UListWidget):
 	open_img_view = pyqtSignal()
 	page_loaded = pyqtSignal()
 	context_requested = pyqtSignal(object, object)   # (QContextMenuEvent, DataItem | None)
@@ -84,6 +84,7 @@ class ListViewWidget(UListWidget):
 		self.verticalScrollBar().valueChanged.connect(self.checkScrollValue)
 		self.load_db_items()
 		self.setAlternatingRowColors(True)
+		self.verticalScrollBar().setSingleStep(14)
 
 	# ---------- путь и выделение ----------
 
@@ -542,7 +543,7 @@ class ListViewWidget(UListWidget):
 		return super().mouseDoubleClickEvent(e)
 
 
-class ListWidget(ViewContract, TransparentWidget):
+class ListViewWidget(ViewContract, TransparentWidget):
 	load_st_grid = pyqtSignal()
 	reload_requested = pyqtSignal()   # добавили или удалили файлы: WinMain пересоздаёт вид
 	finished_ = pyqtSignal()
@@ -585,7 +586,7 @@ class ListWidget(ViewContract, TransparentWidget):
 		bind_toolbar(self, self.grid_toolbar)
 		self.content_layout.addWidget(self.grid_toolbar)
 
-		self.list_widget = ListViewWidget()
+		self.list_widget = ListViewParent()
 		self.list_widget.path_bar_update.connect(self.on_path_bar_update)
 		self.list_widget.copy_requested.connect(self.set_files_to_copy.emit)
 		self.list_widget.paste_requested.connect(self._on_paste_requested)
