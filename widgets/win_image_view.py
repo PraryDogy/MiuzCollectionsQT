@@ -253,7 +253,7 @@ class WinImageView(UMainWindow):
 	POLL_MS = 100   # процесс не даёт сигнала о готовности, поэтому опрашиваем очередь
 
 	def __init__(self, img_view_item: ImgViewItem):
-		super().__init__(central_widget=ImgViewFrame)
+		super().__init__()
 
 		self.image_apps = img_view_item.image_apps
 		self.url_to_pixmap: OrderedDict[str, QPixmap] = OrderedDict()

@@ -64,6 +64,14 @@ class UTableWidget(QTableWidget):
 	pass
 
 
+class UFrame(TransparentFrame):
+	pass
+
+
+class CentralWidget(UFrame):
+	pass
+
+
 class UTabBar(QTabBar):
 	icon_size = (12, 12)
 
@@ -722,6 +730,10 @@ class MacControlButton(QPushButton):
 		return super().mouseReleaseEvent(e)
 
 
+class TitleBarTitle(TransparentLabel):
+	pass
+
+
 class TitleBar(TransparentWidget):
 	TRAFFIC_LIGHT_WIDTH = 0
 
@@ -774,7 +786,7 @@ class TitleBar(TransparentWidget):
 		self.content_layout = QVBoxLayout(self.content_container)
 		self.content_layout.setContentsMargins(0, 0, 0, 0)
 		
-		self.title_label = TransparentLabel()
+		self.title_label = TitleBarTitle()
 		self.title_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
 		self.content_layout.addWidget(self.title_label)
 		
@@ -872,29 +884,21 @@ class TitleBar(TransparentWidget):
 		self._drag_pos = None
 
 
-class UFrame(TransparentFrame):
-	pass
-
-
-class BlackFrame(TransparentFrame):
-	pass
-
-
 class UMainWindow(QMainWindow):
 	win_list: list["UMainWindow"] = []
 
-	def __init__(self, parent = None, central_widget = UFrame):
+	def __init__(self, parent = None):
 		super().__init__(parent)
 		self.setWindowFlags(Qt.WindowType.FramelessWindowHint)
 		self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
-		self.setup_window(central_widget)
+		self.setup_window()
 
 	def setWindowTitle(self, title: str):
 		self.title_bar.set_title_text(title)
 		return super().setWindowTitle(title)
 
-	def setup_window(self, central_widget):
-		wid = central_widget()
+	def setup_window(self):
+		wid = CentralWidget()
 		self.setCentralWidget(wid)
 
 		self.window_layout = QVBoxLayout(wid)

@@ -1094,7 +1094,7 @@ RightTagButton, RightTagButton:hover {
     border: none;
 }
 
-ImgViewFrame {
+WinImageView CentralWidget {
     background: #000000;
     border-radius: 14px;
     border: 1px solid #1d1d1d;
@@ -1109,12 +1109,24 @@ ImgViewMenu {
     border: 1px solid #1f1f1f;
 }
 
+WinImageView TitleBarTitle,
 ImgViewMenu::item {
     color: #dcdcdc;
 }
 
 ImgViewMenu::item:selected {
     background: #232323;
+}
+
+ImgViewMenu::right-arrow {
+    width: 12px;
+    height: 12px;
+    padding-right: 5px;
+    image: url("./icons/color/arrow_right_img_view.svg");
+}
+
+ImgViewMenu::right-arrow:selected {
+    image: url("./icons/color/arrow_right_img_view.svg");
 }
 
 ProgressWidget[status="ok"] {
