@@ -500,7 +500,7 @@ class TagsWidget(ControlsWrapper):
 			register(self.tag_reset.left_svg_widget, "restore.svg")
 
 			m = self.content_layout.contentsMargins()
-			self.content_layout.setContentsMargins(m.left(), m.top(), m.right(), 10)
+			self.content_layout.setContentsMargins(m.left(), m.top(), m.right(), 0)
 
 	def update_langs(self):
 		for i in self.findChildren(TagWidget):
@@ -553,12 +553,12 @@ class GridToolBar(TransparentWidget):
 		self.content_layout.addWidget(self.grid_controls_widget)
 
 		if TagsWidget._has_filters():
-			sep_wid = TransparentFrame()
-			self.content_layout.addWidget(sep_wid)
-			sep_lay = QVBoxLayout(sep_wid)
-			sep_lay.setContentsMargins(10, 0, 10, 0)
-			sep_lay.setSpacing(0)
-			sep_lay.addWidget(USep())
+			# sep_wid = TransparentFrame()
+			# self.content_layout.addWidget(sep_wid)
+			# sep_lay = QVBoxLayout(sep_wid)
+			# sep_lay.setContentsMargins(10, 0, 10, 0)
+			# sep_lay.setSpacing(0)
+			# sep_lay.addWidget(USep())
 
 			self.tags_widget = TagsWidget()
 			self.tags_widget.open_filters_win.connect(self.open_filters_win.emit)
