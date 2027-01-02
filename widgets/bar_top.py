@@ -138,12 +138,10 @@ class CatalogRowBase(TransparentHoverGroupBox):
 	"""Базовая строка каталога: иконка и подпись, клик по строке."""
 
 	ICON_SIZE = 18
-
 	clicked = pyqtSignal()
 
 	def __init__(self):
 		super().__init__()
-
 		self.content_layout = QHBoxLayout(self)
 		# маргины у нас выстраиваются за счет edit label
 		self.content_layout.setContentsMargins(5, 0, 0, 0)
@@ -223,13 +221,16 @@ class CatalogPopUp(UPopup):
 		self.central_layout.setSpacing(5)
 		self.central_layout.setContentsMargins(5, 5, 5, 5)
 
+		items: list[CatalogItem] = []
 		for i in Mf.items:
 			item = CatalogItem(i)
 			item.mf_open.connect(self.mf_open.emit)
 			item.mf_edit.connect(self.mf_edit.emit)
 			self.central_layout.addWidget(item)
+			items.append(item)
 
 		self.new_catalog = NewCatalogItem()
+		self.new_catalog.setFixedHeight(items[0].sizeHint().height())
 		self.new_catalog.clicked.connect(self.mf_new.emit)
 		self.central_layout.addWidget(self.new_catalog)
 

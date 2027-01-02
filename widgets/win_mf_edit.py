@@ -30,6 +30,7 @@ class MfAliasWidget(LightGroupBox):
 	changed = pyqtSignal()
 	auto_name_clicked = pyqtSignal()
 
+	MAX_SUGGEST = 1000
 	VALIDATE_DELAY_MS = 500
 	MINIM = 3
 	MAXIM = 30
@@ -93,22 +94,24 @@ class MfAliasWidget(LightGroupBox):
 		self.set_mf_name(self.suggest_free_name())
 
 	def suggest_free_name(self) -> str:
-		name = self.line_edit.text().strip()
-		base = f'{Lng.catalog} "{name}"' if name else Lng.catalog
-		n = 1
-		candidate = base
-		while self._get_error(candidate) is not None:
-			n += 1
-			candidate = f"{base} {n}"
-		return candidate
+		base = self.line_edit.text().strip() or Lng.catalog
+
+		for n in range(2, self.MAX_SUGGEST + 1):
+			suffix = f" {n}"
+			# основа обрезается так, чтобы имя с суффиксом уложилось в MAXIM
+			stem = base[:self.MAXIM - len(suffix)].rstrip()
+			candidate = f"{stem}{suffix}"
+			if self._get_error(candidate) is None:
+				return candidate
+
+		# все варианты заняты: возвращаем основу, проверка покажет ошибку
+		return base[:self.MAXIM]
 
 	def set_mf_name(self, text: str):
 		self.line_edit.setText(text)
+		# setText запускает таймер через _on_text_changed, поэтому останавливаем его после
 		self.validate_timer.stop()
 		self._show_state(self._get_error(text))
-
-	def set_mf_name(self, text: str):
-		self.line_edit.setText(text)
 
 	def _on_text_changed(self, _text: str):
 		self.changed.emit()
