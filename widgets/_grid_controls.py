@@ -582,14 +582,21 @@ class GridToolBar(TransparentWidget):
 		return self.grid_controls_widget.filters_widget
 
 	def mousePressEvent(self, event):
-		# клик дошёл до самого тулбара, значит попал в пустое место:
-		# дочерние виджеты (кнопки, теги, баннер) принимают свои клики сами
+		# сюда попадает только пустое место: кнопки и теги принимают свои клики сами
 		if event.button() == Qt.MouseButton.LeftButton:
-			self.empty_clicked.emit()
-		super().mousePressEvent(event)
+			self.empty_clicked.emit()   # левый клик: снять выделение миниатюр
+		event.accept()                  # правый и левый не уходят в GridViewParent
+
+	def mouseReleaseEvent(self, event):
+		event.accept()
+
+	def mouseDoubleClickEvent(self, event):
+		event.accept()
+
+	def mouseMoveEvent(self, event):
+		event.accept()
 
 	def contextMenuEvent(self, event):
-		# событие дошло до самого тулбара, значит это пустое место:
-		# кнопки и теги обрабатывают правый клик сами
+		# правый клик по пустому месту: меню пустой области, как в сетке
 		self.context_requested.emit(event)
 		event.accept()

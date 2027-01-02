@@ -370,26 +370,28 @@ class Thumb(TransparentFrame):
 
 class SquareThumb(Thumb):
 	THUMB_STYLE = ThumbStyle.COVER
+	GAP = 2   # отступ картинки от рамки с каждой стороны, px
+
+	@classmethod
+	def _margins(cls) -> tuple[int, int, int, int]:
+		return (cls.GAP, cls.GAP, cls.GAP, cls.GAP)
 
 	@classmethod
 	def _vertical_pad(cls) -> int:
-		_, top, _, bottom = cls._margins()
-		return top + bottom
+		# поля сверху и снизу, которые входят в высоту виджета
+		return 2 * cls.GAP
 
 	@classmethod
 	def _img_box_size(cls) -> tuple[int, int]:
 		return (cls.thumb_width, cls.thumb_width)
 
 	@classmethod
-	def _margins(cls) -> tuple[int, int, int, int]:
-		return (2, 2, 2, 2)  # запас под рамку выделения, зазор задаёт spacing
-
-	@classmethod
 	def _captions_height(cls) -> int:
 		return 0
 
 	def _add_captions(self):
-		# Подписей в квадратном режиме нет
+		# Подписей нет. Картинка центрируется, чтобы лишняя высота делилась поровну
+		self.v_lay.setAlignment(Qt.AlignmentFlag.AlignCenter)
 		self.v_lay.setContentsMargins(*self._margins())
 
 	def _update_caption(self):
