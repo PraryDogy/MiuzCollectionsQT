@@ -110,7 +110,7 @@ class EditLabel(TransparentLabel):
 			return
 		super().mouseReleaseEvent(event)
 
-from ._base_widgets import HoverGroupBox, TransparentHoverGroupBox
+from ._base_widgets import TransparentHoverGroupBox
 class EditLabel(TransparentHoverGroupBox):
 	clicked = pyqtSignal()
 

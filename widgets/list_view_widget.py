@@ -1,10 +1,9 @@
 import os
 from functools import partial
 
-from PyQt6.QtCore import (QEvent, QItemSelectionModel, QRectF, QSize, Qt,
+from PyQt6.QtCore import (QEvent, QItemSelectionModel, QSize, Qt,
                           QTimer, pyqtSignal)
-from PyQt6.QtGui import (QAction, QColor, QIcon, QImage, QPainter,
-                         QPainterPath, QPixmap)
+from PyQt6.QtGui import (QAction, QColor, QIcon, QImage, QPixmap)
 from PyQt6.QtSvgWidgets import QSvgWidget
 from PyQt6.QtWidgets import (QAbstractItemView, QHeaderView, QTableWidgetItem,
                              QVBoxLayout)
@@ -18,8 +17,7 @@ from system.qrunnable import (BlurImgBgTask, CancelToken, HddListLoader,
                               ThumbnailsLoader, ThumbStyle, UThreadPool)
 from system.utils import Utils
 
-from ._base_widgets import (TransparentLabel, TransparentWidget, UListWidget,
-                            UListWidgetItem, UMenu, UTableWidget)
+from ._base_widgets import (TransparentLabel, TransparentWidget, UMenu, UTableWidget)
 from ._grid_controls import GridToolBar, NewBanner, UpBtn
 from ._view_base import ViewContract, bind_toolbar
 from .actions import (CopyFiles, CopyPath, GoToThumbnail, OpenInView,

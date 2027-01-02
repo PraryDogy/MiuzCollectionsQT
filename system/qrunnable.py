@@ -18,7 +18,7 @@ import sqlalchemy
 from PyQt6.QtCore import (QObject, QRectF, QRunnable, QSize, Qt, QThreadPool,
                           pyqtSignal)
 from PyQt6.QtGui import (QBrush, QColor, QImage, QLinearGradient, QPainter,
-                         QPainterPath, QPixmap)
+                         QPainterPath)
 from sqlalchemy import literal
 
 from cfg import Dynamic, JsonData, Static

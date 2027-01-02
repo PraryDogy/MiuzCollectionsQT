@@ -7,7 +7,7 @@ git push -u origin git_test
 
 забираем все из get_test в master
 git switch master
-git merge git_test
+git merge table_view
 
-git branch -d grid_fix
-git push origin --delete grid_fix
+git branch -d table_view
+git push origin --delete table_view

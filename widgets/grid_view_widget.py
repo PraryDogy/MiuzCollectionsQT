@@ -7,7 +7,7 @@ from PyQt6.QtGui import (QAction, QColor, QContextMenuEvent, QDrag, QFont,
                          QFontMetrics, QHelpEvent, QImage, QKeyEvent,
                          QMouseEvent, QPainter, QPixmap, QResizeEvent)
 from PyQt6.QtSvgWidgets import QSvgWidget
-from PyQt6.QtWidgets import (QApplication, QHBoxLayout, QRubberBand, QToolTip,
+from PyQt6.QtWidgets import (QApplication, QRubberBand, QToolTip,
                              QVBoxLayout)
 
 from cfg import Dynamic, JsonData, Static
