@@ -97,15 +97,6 @@ UFrame {
     color: #c9d1da;
 }
 
-/* рамка прозрачна, чтобы не было сдвига при изменении */
-UBlackFrame {
-    background: #000000;
-    border: 1px solid transparent;
-    border-radius: 14px;
-    color: #c9d1da;
-}
-
-
 /* базовый слой для всех HoverGroupBox: должен идти ДО TransparentHoverGroupBox */
 HoverGroupBox {
     background: #1b2530;
@@ -204,12 +195,6 @@ ThumbModWidget {
     font-size: 20px;
 }
 
-/* Чёрные области: просмотр изображений, превью поиска */
-WinImgViewGraphics,
-WinImageView {
-    background: #000000;
-    border-radius: 11px;
-}
 
 /* Зона перетаскивания: нейтральная, статус передаёт иконка */
 WinImgSearchDropWidget {
@@ -1117,10 +1102,14 @@ RightTagButton, RightTagButton:hover {
     border: none;
 }
 
-BlackFrame {
+ImgViewFrame {
     background: #000000;
     border-radius: 14px;
     border: 1px solid #1d1d1d;
+}
+
+WinImgViewGraphics {
+    background: #000000;
 }
 
 ImgViewMenu {

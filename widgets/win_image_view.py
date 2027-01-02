@@ -18,7 +18,7 @@ from system.multiprocess import ImageArrayItemLoader, ProcessWorker
 from system.qrunnable import (ReapTask, ShmToQImageTask, ThumbShowTask,
 							 UThreadPool, release_shm)
 
-from ._base_widgets import TransparentWidget, UMainWindow, UMenu
+from ._base_widgets import TransparentWidget, UMainWindow, UMenu, UFrame
 from .actions import CopyPath, RevealInFinder, Save, SetFav, WinInfoAction
 
 CACHE_MAX_ITEMS = 10
@@ -233,6 +233,10 @@ class ImgViewMenu(UMenu):
 	pass
 
 
+class ImgViewFrame(UFrame):
+	pass
+
+
 class WinImageView(UMainWindow):
 	select_thumb = pyqtSignal(str)
 	open_win_info = pyqtSignal(DataItem)
@@ -249,7 +253,7 @@ class WinImageView(UMainWindow):
 	POLL_MS = 100   # процесс не даёт сигнала о готовности, поэтому опрашиваем очередь
 
 	def __init__(self, img_view_item: ImgViewItem):
-		super().__init__(black_mode=True)
+		super().__init__(central_widget=ImgViewFrame)
 
 		self.image_apps = img_view_item.image_apps
 		self.url_to_pixmap: OrderedDict[str, QPixmap] = OrderedDict()

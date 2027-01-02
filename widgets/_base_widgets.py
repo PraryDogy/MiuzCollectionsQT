@@ -883,24 +883,21 @@ class BlackFrame(TransparentFrame):
 class UMainWindow(QMainWindow):
 	win_list: list["UMainWindow"] = []
 
-	def __init__(self, parent = None, black_mode = False):
+	def __init__(self, parent = None, central_widget = UFrame):
 		super().__init__(parent)
 		self.setWindowFlags(Qt.WindowType.FramelessWindowHint)
 		self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
-		self.setup_window(black_mode)
+		self.setup_window(central_widget)
 
 	def setWindowTitle(self, title: str):
 		self.title_bar.set_title_text(title)
 		return super().setWindowTitle(title)
 
-	def setup_window(self, black_mode):
-		if black_mode:
-			central_widget = BlackFrame()
-		else:
-			central_widget = UFrame()
-		self.setCentralWidget(central_widget)
+	def setup_window(self, central_widget):
+		wid = central_widget()
+		self.setCentralWidget(wid)
 
-		self.window_layout = QVBoxLayout(central_widget)
+		self.window_layout = QVBoxLayout(wid)
 		self.window_layout.setContentsMargins(0, 0, 0, 0)
 		self.window_layout.setSpacing(0)
 

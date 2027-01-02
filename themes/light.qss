@@ -47,13 +47,6 @@ UFrame {
     color: #26313d;
 }
 
-UBlackFrame {
-    background: #000000;
-    border: 1px solid transparent;
-    border-radius: 14px;
-    color: #26313d;
-}
-
 HoverGroupBox {
     background: #f2f5f8;
     border: 1px solid #d3dbe4;
@@ -158,13 +151,6 @@ ThumbModWidget {
     font-size: 20px;
 }
 
-
-/* Чёрные области: просмотр изображений, превью поиска */
-WinImgViewGraphics,
-WinImageView {
-    background: #000000;
-    border-radius: 11px;
-}
 
 /* Зона перетаскивания: нейтральная, статус передаёт иконка */
 WinImgSearchDropWidget {
@@ -1108,15 +1094,23 @@ RightTagButton, RightTagButton:hover {
     border: none;
 }
 
-BlackFrame {
+ImgViewFrame {
     background: #000000;
     border-radius: 14px;
     border: 1px solid #1d1d1d;
 }
 
+WinImgViewGraphics {
+    background: #000000;
+}
+
 ImgViewMenu {
     background: #161616;
     border: 1px solid #1f1f1f;
+}
+
+ImgViewMenu::item {
+    color: #dcdcdc;
 }
 
 ImgViewMenu::item:selected {
