@@ -101,9 +101,14 @@ def _draw_cover(painter: QPainter, src: QImage, phys: QSize):
 
 def compose_thumb(src: QImage, logic_size: tuple[int, int],
 				  radius: float = 0.0, style: str = ThumbStyle.BLUR_SQUARE) -> QImage:
+	"""
+	Готовит миниатюру логического размера logic_size с учётом DPR.
+	Скругление: для PLAIN по прямоугольнику картинки, для остальных по холсту.
+	"""
 	dpr = Static.DPR
 	logic_w, logic_h = logic_size
 	phys = QSize(int(logic_w * dpr), int(logic_h * dpr))
+	r = radius * dpr
 
 	canvas = QImage(phys, QImage.Format.Format_ARGB32_Premultiplied)
 	canvas.fill(Qt.GlobalColor.transparent)
@@ -112,42 +117,53 @@ def compose_thumb(src: QImage, logic_size: tuple[int, int],
 	painter.setRenderHint(QPainter.RenderHint.Antialiasing)
 	painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
 
-	if radius > 0:
+	def rounded(rect: QRectF) -> QPainterPath:
 		path = QPainterPath()
-		r = radius * dpr
-		path.addRoundedRect(QRectF(canvas.rect()), r, r)
-		painter.setClipPath(path)
+		path.addRoundedRect(rect, r, r)
+		return path
+
+	canvas_rect = QRectF(canvas.rect())
 
 	if style == ThumbStyle.COVER:
+		if r > 0:
+			painter.setClipPath(rounded(canvas_rect))
 		_draw_cover(painter, src, phys)
-		painter.end()
-		canvas.setDevicePixelRatio(dpr)
-		return canvas
 
-	if style == ThumbStyle.BLUR_SQUARE:
-		painter.drawImage(0, 0, _blur_background(src, phys))
-		painter.fillRect(canvas.rect(), QColor(8, 11, 15, BLUR_DIM_ALPHA))
+	elif style == ThumbStyle.PLAIN:
+		fg = src.scaled(phys, Qt.AspectRatioMode.KeepAspectRatio,
+						Qt.TransformationMode.SmoothTransformation)
+		x = (phys.width() - fg.width()) // 2
+		y = (phys.height() - fg.height()) // 2
+		img_rect = QRectF(x, y, fg.width(), fg.height())
+		if r > 0:
+			painter.setClipPath(rounded(img_rect))
+		painter.drawImage(x, y, fg)
 
-	elif style == ThumbStyle.GRADIENT:
-		painter.fillRect(canvas.rect(), _gradient_background(src, phys))
-		painter.fillRect(canvas.rect(), QColor(8, 11, 15, GRADIENT_DIM_ALPHA))
+	else:
+		if r > 0:
+			painter.setClipPath(rounded(canvas_rect))
+		if style == ThumbStyle.BLUR_SQUARE:
+			painter.drawImage(0, 0, _blur_background(src, phys))
+			painter.fillRect(canvas.rect(), QColor(8, 11, 15, BLUR_DIM_ALPHA))
+		elif style == ThumbStyle.GRADIENT:
+			painter.fillRect(canvas.rect(), _gradient_background(src, phys))
+			painter.fillRect(canvas.rect(), QColor(8, 11, 15, GRADIENT_DIM_ALPHA))
 
-	fg = src.scaled(phys, Qt.AspectRatioMode.KeepAspectRatio,
-					Qt.TransformationMode.SmoothTransformation)
-	x = (phys.width() - fg.width()) // 2
-	y = (phys.height() - fg.height()) // 2
-	painter.drawImage(x, y, fg)
+		fg = src.scaled(phys, Qt.AspectRatioMode.KeepAspectRatio,
+						Qt.TransformationMode.SmoothTransformation)
+		x = (phys.width() - fg.width()) // 2
+		y = (phys.height() - fg.height()) // 2
+		painter.drawImage(x, y, fg)
+
 	painter.end()
-
 	canvas.setDevicePixelRatio(dpr)
 	return canvas
 
 
 def thumb_for_style(base: QImage, idx: int, style: str) -> QImage:
+	"""Миниатюра сетки для режима style. Размер берётся из THUMB_WIDTHS[idx]."""
 	logic = Static.THUMB_WIDTHS[idx]
-	if style in (ThumbStyle.BLUR_SQUARE, ThumbStyle.GRADIENT, ThumbStyle.COVER):
-		return compose_thumb(base, (logic, logic), THUMB_SQUARE_RADIUS, style)
-	return Utils.scale_qimage_dpr(base, logic)
+	return compose_thumb(base, (logic, logic), THUMB_SQUARE_RADIUS, style)
 
 
 def build_data_items(res: list[tuple], readable_date: ReadableDateItem) -> list[DataItem]:
