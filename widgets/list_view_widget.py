@@ -15,16 +15,16 @@ from system.items import DataItem, Mf
 from system.lang import Lng
 from system.multiprocess import ProcessWorker, UpdateThumb
 from system.qrunnable import (BlurImgBgTask, HddListLoader, ThumbnailsLoader,
-                              UThreadPool)
+                              ThumbStyle, UThreadPool)
 from system.utils import Utils
 
 from ._base_widgets import (TransparentLabel, TransparentWidget, UListWidget,
                             UListWidgetItem, UMenu, UTableWidget)
 from ._grid_controls import GridToolBar, NewBanner, UpBtn
+from ._view_base import ViewContract, bind_toolbar
 from .actions import (CopyFiles, CopyPath, GoToThumbnail, OpenInView,
                       PasteFiles, RemoveFiles, RevealInFinder, Save, SetFav,
                       UpdateThumbAction, WinInfoAction)
-from ._view_base import ViewContract, bind_toolbar
 
 STAR = "\u2605"
 
@@ -51,6 +51,7 @@ class ListViewParent(UTableWidget):
 		super().__init__()
 		self._generation = 0     # сброс списка из БД
 		self._icon_gen = 0       # сброс списка или смена размера иконок
+		self.thumb_style = ThumbStyle.BLUR_SQUARE
 		self._loading = False
 		self._exhausted = False
 
@@ -107,6 +108,15 @@ class ListViewParent(UTableWidget):
 		self.load_db_items()
 
 	# ---------- строки и ячейки ----------
+
+	def set_thumb_style(self, style: str):
+		"""Переключает режим миниатюр: обычные или блюр-квадрат. Иконки грузятся заново."""
+		if style == self.thumb_style:
+			return
+		self.thumb_style = style
+		self._icon_gen += 1          # старые задачи с прежним стилем отбрасываются
+		self._sources.clear()
+		self._reload_all_icons()
 
 	def _name_item(self, row: int) -> QTableWidgetItem:
 		return self.item(row, self.COL_NAME)
@@ -479,7 +489,7 @@ class ListViewParent(UTableWidget):
 		self._start_icons_task(rows_items)
 
 	def _start_icons_task(self, rows_items: list[tuple[int, DataItem]]):
-		task = HddListLoader(self._icon_gen, rows_items)
+		task = HddListLoader(self._icon_gen, rows_items, style=self.thumb_style)
 		task.sigs.finished.connect(self._on_icons_ready)
 		UThreadPool.start(task)
 
@@ -576,7 +586,7 @@ class ListViewParent(UTableWidget):
 			return
 		size = self.thumb_size()
 		base = Utils.display_qimage(array)
-		src = HddListLoader.make_blur_bg_qimage(base, size, radius=0.0)
+		src = HddListLoader.make_thumb_qimage(base, size, self.thumb_style, radius=0.0)
 		self._sources[row] = src
 		self._name_item(row).setIcon(self._round_icon(src, size))
 

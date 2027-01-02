@@ -16,7 +16,7 @@ import cv2
 import numpy as np
 import sqlalchemy
 from PyQt6.QtCore import (QObject, QRectF, QRunnable, QSize, Qt, QThreadPool,
-						  pyqtSignal)
+                          pyqtSignal)
 from PyQt6.QtGui import QColor, QImage, QPainter, QPainterPath
 from sqlalchemy import literal
 
@@ -24,10 +24,10 @@ from cfg import Dynamic, JsonData, Static
 from system.errors import ErrorReporter
 
 from .database import (DB_SCHEMA_VERSION, HIST_BINS, METADATA, Dbase, Dirs,
-					   Properties, Thumbs)
+                       Properties, Thumbs)
 from .identity import CatalogIdentity
 from .items import (DataItem, ImageArrayItem, Mf, ReadableDateItem, RootProbe,
-					Strings)
+                    Strings)
 from .relink import find_relinked_root_with_sample
 from .stop_list import StopList
 from .utils import Utils
@@ -35,10 +35,62 @@ from .utils import Utils
 _BAD_CHARS = re.compile(r'[\\/:*?"<>|\x00-\x1f]')
 _FOLDER_RE = re.compile(r"^(?P<alias>.+)-(?P<h>[0-9a-f]{2})$")
 _THUMB_RE = re.compile(r"^[0-9a-f]{32}\.jpg$")
+BLUR_DOWNSCALE = QSize(15, 15)   # размер, до которого ужимается фон перед размытием
+BLUR_DIM_ALPHA = 60              # затемнение фона, 0..255
+
+
+class ThumbStyle:
+	PLAIN = "plain"          # картинка вписана в квадрат на прозрачном фоне
+	BLUR_SQUARE = "blur"     # квадрат: размытый фон, затемнение, картинка по центру
 
 
 class CatalogImportError(Exception):
 	"""Ожидаемая ошибка импорта. Текст наружу не уходит, причина только в консоли."""
+
+
+def compose_thumb(src: QImage, logic_size: tuple[int, int],
+				  radius: float = 0.0, style: str = ThumbStyle.BLUR_SQUARE) -> QImage:
+	"""
+	Готовит миниатюру логического размера logic_size с учётом DPR.
+	Скругление углов radius применяется в обоих режимах.
+	"""
+	dpr = Static.DPR
+	logic_w, logic_h = logic_size
+	phys = QSize(int(logic_w * dpr), int(logic_h * dpr))
+
+	canvas = QImage(phys, QImage.Format.Format_ARGB32_Premultiplied)
+	canvas.fill(Qt.GlobalColor.transparent)
+
+	painter = QPainter(canvas)
+	painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+	painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+
+	if radius > 0:
+		path = QPainterPath()
+		r = radius * dpr
+		path.addRoundedRect(QRectF(canvas.rect()), r, r)
+		painter.setClipPath(path)
+
+	if style == ThumbStyle.BLUR_SQUARE:
+		# трюк downscale -> upscale даёт размытие без отдельного фильтра
+		bg = src.scaled(phys, Qt.AspectRatioMode.KeepAspectRatioByExpanding,
+						Qt.TransformationMode.SmoothTransformation)
+		bg = bg.scaled(BLUR_DOWNSCALE, Qt.AspectRatioMode.IgnoreAspectRatio,
+					   Qt.TransformationMode.SmoothTransformation)
+		bg = bg.scaled(phys, Qt.AspectRatioMode.IgnoreAspectRatio,
+					   Qt.TransformationMode.SmoothTransformation)
+		painter.drawImage(0, 0, bg)
+		painter.fillRect(canvas.rect(), QColor(0, 0, 0, BLUR_DIM_ALPHA))
+
+	fg = src.scaled(phys, Qt.AspectRatioMode.KeepAspectRatio,
+					Qt.TransformationMode.SmoothTransformation)
+	x = (phys.width() - fg.width()) // 2
+	y = (phys.height() - fg.height()) // 2
+	painter.drawImage(x, y, fg)
+	painter.end()
+
+	canvas.setDevicePixelRatio(dpr)
+	return canvas
 
 
 def build_data_items(res: list[tuple], readable_date: ReadableDateItem) -> list[DataItem]:
@@ -750,85 +802,13 @@ class BlurImgBgTask(URunnable):
 			orig_qimg = Utils.qimage_from_array(self.img)
 		else:
 			orig_qimg = self.img
+
 		if not self.size_:
-			# Если размер не задан, просто применяем DPR к оригиналу
 			orig_qimg.setDevicePixelRatio(Static.DPR)
 			self.sigs.finished_.emit(orig_qimg)
 			return
 
-		# 1. Распаковываем кортеж и считаем физический размер в пикселях с учетом DPR
-		logic_w, logic_h = self.size_
-		physical_w = int(logic_w * Static.DPR)
-		physical_h = int(logic_h * Static.DPR)
-		target_size_physical = QSize(physical_w, physical_h)
-
-		# ==========================================
-		# ШАГ 1: Размытый фон (в физических пикселях)
-		# ==========================================
-		bg_qimg = orig_qimg.scaled(
-			target_size_physical,
-			Qt.AspectRatioMode.KeepAspectRatioByExpanding,
-			Qt.TransformationMode.SmoothTransformation
-		)
-
-		# Трюк быстрого размытия (Downscale -> Upscale)
-		# Используем IgnoreAspectRatio, чтобы блюр равномерно заполнил любой прямоугольник
-		micro_size = QSize(15, 15)
-		bg_blurred = bg_qimg.scaled(micro_size, Qt.AspectRatioMode.IgnoreAspectRatio, Qt.TransformationMode.SmoothTransformation)
-		bg_blurred = bg_blurred.scaled(target_size_physical, Qt.AspectRatioMode.IgnoreAspectRatio, Qt.TransformationMode.SmoothTransformation)
-
-		# ==========================================
-		# ШАГ 2: Картинка на передний план (Foreground)
-		# ==========================================
-		fg_qimg = orig_qimg.scaled(
-			target_size_physical,
-			Qt.AspectRatioMode.KeepAspectRatio,
-			Qt.TransformationMode.SmoothTransformation
-		)
-
-		# ==========================================
-		# ШАГ 3: Композиция и скругление углов
-		# ==========================================
-		# Создаем холст в ФИЗИЧЕСКИХ пикселях
-		final_qimg = QImage(target_size_physical, QImage.Format.Format_ARGB32_Premultiplied)
-		final_qimg.fill(Qt.GlobalColor.transparent)
-
-		painter = QPainter(final_qimg)
-		painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-		painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
-
-		# 3.1. Делаем обтравочную маску с заданным радиусом
-		# Умножаем заданный радиус на DPR для корректного отображения
-		physical_radius = self.radius * Static.DPR
-
-		clip_path = QPainterPath()
-		clip_path.addRoundedRect(
-			QRectF(0, 0, target_size_physical.width(), target_size_physical.height()),
-			physical_radius,
-			physical_radius
-		)
-		painter.setClipPath(clip_path)
-
-		# 3.2. Рисуем размытый фон
-		bg_rect = bg_blurred.rect()
-		bg_rect.moveCenter(final_qimg.rect().center())
-		painter.drawImage(bg_rect, bg_blurred)
-
-		# 3.3. Рисуем легкое затемнение
-		painter.fillRect(final_qimg.rect(), QColor(0, 0, 0, 60))
-
-		# 3.4. Рисуем саму картинку поверх фона
-		fg_rect = fg_qimg.rect()
-		fg_rect.moveCenter(final_qimg.rect().center())
-		painter.drawImage(fg_rect, fg_qimg)
-
-		painter.end()
-
-		# ==========================================
-		# ШАГ 4: Применяем DPR к финализированному QImage
-		# ==========================================
-		final_qimg.setDevicePixelRatio(Static.DPR)
-
+		final_qimg = compose_thumb(orig_qimg, self.size_, self.radius, ThumbStyle.BLUR_SQUARE)
 		self.sigs.finished_.emit(final_qimg)
 
 
@@ -1876,54 +1856,21 @@ class HddListLoaderSigs(QObject):
 class HddListLoader(URunnable):
 	THUMB_RADIUS = 6  # логический радиус скругления, px
 
-	def __init__(self, generation: int, rows_items: list[tuple[int, DataItem]]):
-		"""
-		Загружает миниатюры в фоне.
-		rows_items: пары (номер строки, DataItem).
-		Размер фиксируется в момент создания, в GUI-потоке.
-		"""
+	def __init__(self, generation: int, rows_items: list[tuple[int, DataItem]],
+				 style: str = ThumbStyle.BLUR_SQUARE):
 		super().__init__()
 		self.generation = generation
 		self.rows_items = rows_items
 		self.size = Static.THUMB_WIDTHS[Dynamic.current_pixmap_size_index] // 2
+		self.style = style
 		self.sigs = HddListLoaderSigs()
 
-	@staticmethod
-	def make_blur_bg_qimage(src: QImage, logic_size: int, radius: float = 0.0, dim_alpha: int = 60) -> QImage:
-		dpr = Static.DPR
-		phys = QSize(int(logic_size * dpr), int(logic_size * dpr))
-
-		# Фон: заполнить квадрат, размыть трюком downscale -> upscale
-		bg = src.scaled(phys, Qt.AspectRatioMode.KeepAspectRatioByExpanding, Qt.TransformationMode.SmoothTransformation)
-		bg = bg.scaled(QSize(15, 15), Qt.AspectRatioMode.IgnoreAspectRatio, Qt.TransformationMode.SmoothTransformation)
-		bg = bg.scaled(phys, Qt.AspectRatioMode.IgnoreAspectRatio, Qt.TransformationMode.SmoothTransformation)
-
-		# Передний план: вписать целиком
-		fg = src.scaled(phys, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)
-
-		canvas = QImage(phys, QImage.Format.Format_ARGB32_Premultiplied)
-		canvas.fill(Qt.GlobalColor.transparent)
-
-		painter = QPainter(canvas)
-		painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-		painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
-
-		if radius > 0:
-			path = QPainterPath()
-			r = radius * dpr
-			path.addRoundedRect(QRectF(canvas.rect()), r, r)
-			painter.setClipPath(path)
-
-		painter.drawImage(0, 0, bg)
-		painter.fillRect(canvas.rect(), QColor(0, 0, 0, dim_alpha))
-
-		x = (phys.width() - fg.width()) // 2
-		y = (phys.height() - fg.height()) // 2
-		painter.drawImage(x, y, fg)
-		painter.end()
-
-		canvas.setDevicePixelRatio(dpr)
-		return canvas
+	@classmethod
+	def make_thumb_qimage(cls, src: QImage, logic_size: int,
+						  style: str = ThumbStyle.BLUR_SQUARE,
+						  radius: float | None = None) -> QImage:
+		r = cls.THUMB_RADIUS if radius is None else radius
+		return compose_thumb(src, (logic_size, logic_size), r, style)
 
 	def task(self):
 		result: list[tuple[int, QImage]] = []
@@ -1932,8 +1879,8 @@ class HddListLoader(URunnable):
 				abs_path = Mf.get_abs_thumb_path(data_item.rel_thumb_path)
 				nd_array = Utils.load_thumbnail(abs_path)
 				base = Utils.display_qimage(nd_array)
-				result.append((row, self.make_blur_bg_qimage(base, self.size, radius=self.THUMB_RADIUS)))
+				result.append((row, self.make_thumb_qimage(base, self.size, self.style)))
 			except Exception:
-				continue  # одна битая миниатюра не должна ронять всю порцию
+				continue
 
 		self.sigs.finished.emit(self.generation, result)
