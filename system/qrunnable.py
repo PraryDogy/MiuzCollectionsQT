@@ -16,7 +16,7 @@ import cv2
 import numpy as np
 import sqlalchemy
 from PyQt6.QtCore import (QObject, QRectF, QRunnable, QSize, Qt, QThreadPool,
-                          pyqtSignal)
+						  pyqtSignal)
 from PyQt6.QtGui import QColor, QImage, QPainter, QPainterPath
 from sqlalchemy import literal
 
@@ -24,10 +24,10 @@ from cfg import Dynamic, JsonData, Static
 from system.errors import ErrorReporter
 
 from .database import (DB_SCHEMA_VERSION, HIST_BINS, METADATA, Dbase, Dirs,
-                       Properties, Thumbs)
+					   Properties, Thumbs)
 from .identity import CatalogIdentity
 from .items import (DataItem, ImageArrayItem, Mf, ReadableDateItem, RootProbe,
-                    Strings)
+					Strings)
 from .relink import find_relinked_root_with_sample
 from .stop_list import StopList
 from .utils import Utils
@@ -37,6 +37,7 @@ _FOLDER_RE = re.compile(r"^(?P<alias>.+)-(?P<h>[0-9a-f]{2})$")
 _THUMB_RE = re.compile(r"^[0-9a-f]{32}\.jpg$")
 BLUR_DOWNSCALE = QSize(15, 15)   # размер, до которого ужимается фон перед размытием
 BLUR_DIM_ALPHA = 60              # затемнение фона, 0..255
+THUMB_SQUARE_RADIUS = 9   # совпадает с border-radius у ThumbImgWidget в QSS
 
 
 class ThumbStyle:
@@ -91,6 +92,14 @@ def compose_thumb(src: QImage, logic_size: tuple[int, int],
 
 	canvas.setDevicePixelRatio(dpr)
 	return canvas
+
+
+def thumb_for_style(base: QImage, idx: int, style: str) -> QImage:
+	"""Миниатюра сетки для режима style. Размер берётся из THUMB_WIDTHS[idx]."""
+	logic = Static.THUMB_WIDTHS[idx]
+	if style == ThumbStyle.BLUR_SQUARE:
+		return compose_thumb(base, (logic, logic), THUMB_SQUARE_RADIUS, ThumbStyle.BLUR_SQUARE)
+	return Utils.scale_qimage_dpr(base, logic)
 
 
 def build_data_items(res: list[tuple], readable_date: ReadableDateItem) -> list[DataItem]:
@@ -951,38 +960,39 @@ class ThumbSignals(QObject):
 
 
 class ThumbHddLoader(URunnable):
-	"""Читает миниатюру с диска через Utils и масштабирует. QPixmap здесь не создаётся."""
+	"""Читает миниатюры с диска. Стиль приходит с каждой задачей, батч может быть смешанным."""
 
-	def __init__(self, jobs: list[tuple[str, int, str, int]], signals: ThumbSignals):
+	def __init__(self, jobs: list[tuple[str, int, str, int, str]], signals: ThumbSignals):
 		super().__init__()
-		self.jobs = jobs          # [(rel_path, req_id, abs_thumb_path, idx), ...]
+		self.jobs = jobs          # [(rel_path, req_id, abs_thumb_path, idx, style), ...]
 		self.sigs = signals
 
 	def task(self):
-		for rel_path, req_id, abs_thumb, idx in self.jobs:
+		for rel_path, req_id, abs_thumb, idx, style in self.jobs:
 			nd_array = Utils.load_thumbnail(abs_thumb)
 			if nd_array is None:
 				continue
 			base = Utils.display_qimage(nd_array)
-			qimg = Utils.scale_qimage_dpr(base, Static.THUMB_WIDTHS[idx])
+			qimg = thumb_for_style(base, idx, style)
 			self.sigs.done.emit(rel_path, req_id, idx, qimg)
 
 
 class ThumbArrayTask(URunnable):
-	"""Масштабирует массив из UpdateThumb до размера сетки. Массив RGB, как отдаёт ImageReader."""
+	"""Масштабирует массив из UpdateThumb до размера сетки в нужном стиле. Массив RGB."""
 
 	def __init__(self, rel_path: str, req_id: int, array: np.ndarray, idx: int,
-				 signals: ThumbSignals):
+				 signals: ThumbSignals, style: str = ThumbStyle.PLAIN):
 		super().__init__()
 		self.rel_path = rel_path
 		self.req_id = req_id
 		self.array = array
 		self.idx = idx
 		self.sigs = signals
+		self.style = style
 
 	def task(self):
 		base = Utils.display_qimage(self.array)
-		qimg = Utils.scale_qimage_dpr(base, Static.THUMB_WIDTHS[self.idx])
+		qimg = thumb_for_style(base, self.idx, self.style)
 		self.sigs.done.emit(self.rel_path, self.req_id, self.idx, qimg)
 
 
@@ -1849,20 +1859,36 @@ class ReapTask(URunnable):
 				release_shm(item)
 
 
+class CancelToken:
+	"""Флаг отмены для задачи в пуле. Пишется из GUI-потока, читается в задаче."""
+
+	def __init__(self):
+		self.cancelled = False
+
+	def cancel(self):
+		self.cancelled = True
+
+
 class HddListLoaderSigs(QObject):
-	finished = pyqtSignal(int, list)  # generation, [(row, QImage), ...]
+	chunk = pyqtSignal(int, list)   # generation, [(row, QImage), ...]
 
 
 class HddListLoader(URunnable):
-	THUMB_RADIUS = 6  # логический радиус скругления, px
+	"""
+	Одна задача на все переданные строки. Результат отдаёт порциями CHUNK_ROWS.
+	Если cancel.cancelled стал True, задача завершается без эмита.
+	"""
+	THUMB_RADIUS = 6     # логический радиус скругления, px
+	CHUNK_ROWS = 32      # сколько иконок уходит в GUI одним сигналом
 
 	def __init__(self, generation: int, rows_items: list[tuple[int, DataItem]],
-				 style: str = ThumbStyle.BLUR_SQUARE):
+				 style: str = ThumbStyle.BLUR_SQUARE, cancel: CancelToken | None = None):
 		super().__init__()
 		self.generation = generation
-		self.rows_items = rows_items
+		self.rows_items = list(rows_items)
 		self.size = Static.THUMB_WIDTHS[Dynamic.current_pixmap_size_index] // 2
 		self.style = style
+		self.cancel = cancel if cancel is not None else CancelToken()
 		self.sigs = HddListLoaderSigs()
 
 	@classmethod
@@ -1872,15 +1898,24 @@ class HddListLoader(URunnable):
 		r = cls.THUMB_RADIUS if radius is None else radius
 		return compose_thumb(src, (logic_size, logic_size), r, style)
 
+	def _emit(self, chunk: list[tuple[int, QImage]]):
+		if chunk and not self.cancel.cancelled:
+			self.sigs.chunk.emit(self.generation, chunk)
+
 	def task(self):
-		result: list[tuple[int, QImage]] = []
+		chunk: list[tuple[int, QImage]] = []
 		for row, data_item in self.rows_items:
+			if self.cancel.cancelled:
+				return
 			try:
 				abs_path = Mf.get_abs_thumb_path(data_item.rel_thumb_path)
 				nd_array = Utils.load_thumbnail(abs_path)
 				base = Utils.display_qimage(nd_array)
-				result.append((row, self.make_thumb_qimage(base, self.size, self.style)))
+				chunk.append((row, self.make_thumb_qimage(base, self.size, self.style)))
 			except Exception:
-				continue
+				continue   # одна битая миниатюра не должна ронять остальные
 
-		self.sigs.finished.emit(self.generation, result)
+			if len(chunk) >= self.CHUNK_ROWS:
+				self._emit(chunk)
+				chunk = []
+		self._emit(chunk)

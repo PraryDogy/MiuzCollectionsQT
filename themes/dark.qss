@@ -178,9 +178,9 @@ Thumb[framed="frame"] {
     border: 2px solid #0a6ce0;
 }
 
-SquareThumb {
+/* SquareThumb {
     background: #19232e;
-}
+} */
 
 /* PY: размер плитки — setFixedSize, отступы — setContentsMargins. */
 ThumbImgWidget {

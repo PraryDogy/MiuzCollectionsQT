@@ -14,8 +14,8 @@ from system.icon_cache import gray
 from system.items import DataItem, Mf
 from system.lang import Lng
 from system.multiprocess import ProcessWorker, UpdateThumb
-from system.qrunnable import (BlurImgBgTask, HddListLoader, ThumbnailsLoader,
-                              ThumbStyle, UThreadPool)
+from system.qrunnable import (BlurImgBgTask, CancelToken, HddListLoader,
+                              ThumbnailsLoader, ThumbStyle, UThreadPool)
 from system.utils import Utils
 
 from ._base_widgets import (TransparentLabel, TransparentWidget, UListWidget,
@@ -50,16 +50,19 @@ class ListViewParent(UTableWidget):
 	def __init__(self, *args):
 		super().__init__()
 		self._generation = 0     # сброс списка из БД
-		self._icon_gen = 0       # сброс списка или смена размера иконок
+		self._icon_gen = 0       # сброс иконок: смена каталога, вставка, размер, стиль
 		self.thumb_style = ThumbStyle.BLUR_SQUARE
 		self._loading = False
 		self._exhausted = False
 
 		self._data_items: list[DataItem] = []   # порядок = порядок строк
 		self._rows: dict[str, int] = {}         # rel_path -> строка
-		self._sources: dict[int, QImage] = {}   # квадратный композит по строке
+		self._sources: dict[int, QImage] = {}   # готовая иконка строки (уже со скруглением)
 
-		self._pending_new: dict[str, DataItem] = {}   # новые файлы, ждут баннера
+		self._icon_pending: set[int] = set()              # строки, которым ещё нужна иконка
+		self._icon_cancel: CancelToken | None = None      # токен текущей задачи иконок
+
+		self._pending_new: dict[str, DataItem] = {}       # новые файлы, ждут баннера
 
 		self._placeholder_icons: dict[int, QIcon] = {}
 		self._placeholder_pending: set[int] = set()
@@ -107,16 +110,71 @@ class ListViewParent(UTableWidget):
 		self.verticalScrollBar().valueChanged.connect(self.checkScrollValue)
 		self.load_db_items()
 
-	# ---------- строки и ячейки ----------
+	# ---------- иконки: одна задача на все строки ----------
+
+	def _cancel_icons(self):
+		if self._icon_cancel is not None:
+			self._icon_cancel.cancel()
+			self._icon_cancel = None
+
+	def _reset_icons(self):
+		"""Отменяет задачу и забывает очередь: смена каталога, вставка, размер, стиль."""
+		self._cancel_icons()
+		self._icon_pending.clear()
+		self._icon_gen += 1
+
+	def _request_icons(self, rows):
+		"""Ставит строки в очередь. Задача одна: новые строки перезапускают её с общим списком."""
+		count = self.rowCount()
+		self._icon_pending.update(r for r in rows if 0 <= r < count and r not in self._sources)
+		self._kick_icons()
+
+	def _kick_icons(self):
+		self._cancel_icons()
+
+		rows = sorted(r for r in self._icon_pending
+					  if r not in self._sources and r < len(self._data_items))
+		self._icon_pending = set(rows)
+		if not rows:
+			return
+
+		cancel = CancelToken()
+		self._icon_cancel = cancel
+		task = HddListLoader(
+			self._icon_gen,
+			[(r, self._data_items[r]) for r in rows],
+			self.thumb_style,
+			cancel,
+		)
+		task.sigs.chunk.connect(self._on_icons_chunk)
+		UThreadPool.start(task)
+
+	def _on_icons_chunk(self, generation: int, icons: list):
+		if generation != self._icon_gen:
+			return
+		for row, qimg in icons:
+			if row >= self.rowCount():
+				continue
+			self._sources[row] = qimg
+			self._icon_pending.discard(row)
+			self._name_item(row).setIcon(self._to_icon(qimg))
+
+	@staticmethod
+	def _to_icon(qimg: QImage) -> QIcon:
+		"""Скругление уже сделано в HddListLoader, здесь только упаковка в QIcon."""
+		return QIcon(QPixmap.fromImage(qimg))
 
 	def set_thumb_style(self, style: str):
 		"""Переключает режим миниатюр: обычные или блюр-квадрат. Иконки грузятся заново."""
 		if style == self.thumb_style:
 			return
 		self.thumb_style = style
-		self._icon_gen += 1          # старые задачи с прежним стилем отбрасываются
+		self._reset_icons()
 		self._sources.clear()
-		self._reload_all_icons()
+		self._apply_placeholders()
+		self._request_icons(range(self.rowCount()))
+
+	# ---------- строки и ячейки ----------
 
 	def _name_item(self, row: int) -> QTableWidgetItem:
 		return self.item(row, self.COL_NAME)
@@ -134,16 +192,12 @@ class ListViewParent(UTableWidget):
 	def _fill_row(self, row: int, data_item: DataItem):
 		tooltip = self.get_tooltip_text(data_item)
 
-		# name_text = f"{data_item.filename}\n{data_item.filename}"
-		name_text = f"{data_item.filename}"
-		name = QTableWidgetItem(name_text)
+		name = QTableWidgetItem(data_item.filename)
 		name.setIcon(self._placeholder_icon())
 		name.setToolTip(tooltip)
 		self.setItem(row, self.COL_NAME, name)
 
-		# date_text = f"{data_item.day_month_year} {data_item.hour_min_sec}"
-		date_text = f"{data_item.day_month_year}"
-		date = QTableWidgetItem(date_text)
+		date = QTableWidgetItem(data_item.day_month_year)
 		date.setToolTip(tooltip)
 		self.setItem(row, self.COL_DATE, date)
 
@@ -282,30 +336,26 @@ class ListViewParent(UTableWidget):
 		rest = [d for d in self._data_items if d.rel_path not in new_paths]
 
 		self._data_items = list(items) + rest
+		self._reset_icons()            # старые задачи и очередь больше не действуют
 		self._sources.clear()
 		self._rows.clear()
-		self._icon_gen += 1        # старые задачи иконок больше не нужны
 
 		self.blockSignals(True)
 		try:
 			self.setRowCount(0)
 			self.setRowCount(len(self._data_items))
-			size = self.thumb_size()
 			for row, data_item in enumerate(self._data_items):
 				self._fill_row(row, data_item)
 				src = cached.get(data_item.rel_path)
 				if src is not None:
 					self._sources[row] = src
-					self._name_item(row).setIcon(self._round_icon(src, size))
+					self._name_item(row).setIcon(self._to_icon(src))
 			if selected:
 				self.select_by_urls(selected)
 		finally:
 			self.blockSignals(False)
 
-		missing = [(row, d) for row, d in enumerate(self._data_items)
-				   if row not in self._sources]
-		if missing:
-			self._start_icons_task(missing)
+		self._request_icons(r for r in range(self.rowCount()) if r not in self._sources)
 
 	def checkScrollValue(self, value: int):
 		self._update_up_btn(value)
@@ -330,36 +380,19 @@ class ListViewParent(UTableWidget):
 		self.setIconSize(QSize(size, size))
 
 	def resize_thumbnails(self):
-		"""Текущие иконки сразу перерисовываются в новый размер, затем грузятся настоящие."""
+		"""Новый размер: иконки заменяются заглушкой и грузятся заново одной задачей."""
 		self.apply_icon_size()
-		self._icon_gen += 1
 		self._ensure_placeholder()
-		self._rescale_loaded_icons()
-		self._reload_all_icons()
+		self._reset_icons()
+		self._sources.clear()
+		self._apply_row_heights()
+		self._apply_placeholders()
+		self._request_icons(range(self.rowCount()))
 
-	# ---------- скругление ----------
-
-	@staticmethod
-	def _round_icon(src: QImage, size: int) -> QIcon:
-		"""Вписывает квадратный композит в size x size и обрезает скруглением."""
-		dpr = Static.DPR
-		phys = int(size * dpr)
-
-		out = QImage(phys, phys, QImage.Format.Format_ARGB32_Premultiplied)
-		out.fill(Qt.GlobalColor.transparent)
-
-		painter = QPainter(out)
-		painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-		painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
-		r = HddListLoader.THUMB_RADIUS * dpr
-		path = QPainterPath()
-		path.addRoundedRect(QRectF(0, 0, phys, phys), r, r)
-		painter.setClipPath(path)
-		painter.drawImage(QRectF(0, 0, phys, phys), src)
-		painter.end()
-
-		out.setDevicePixelRatio(dpr)
-		return QIcon(QPixmap.fromImage(out))
+	def _apply_row_heights(self):
+		height = self.item_height()
+		for row in range(self.rowCount()):
+			self.setRowHeight(row, height)
 
 	# ---------- заглушка миниатюр ----------
 
@@ -401,22 +434,6 @@ class ListViewParent(UTableWidget):
 			if row not in self._sources:
 				self._name_item(row).setIcon(icon)
 
-	# ---------- масштаб строк и иконок ----------
-
-	def _rescale_loaded_icons(self):
-		size = self.thumb_size()
-		height = self.item_height()
-		for row in range(self.rowCount()):
-			self.setRowHeight(row, height)
-			src = self._sources.get(row)
-			icon = self._round_icon(src, size) if src is not None else self._placeholder_icon()
-			self._name_item(row).setIcon(icon)
-
-	def _reload_all_icons(self):
-		step = Static.THUMBS_LOAD_LIMIT
-		for start in range(0, len(self._data_items), step):
-			self._load_icons(start, self._data_items[start:start + step])
-
 	# ---------- скролл и подгрузка ----------
 
 	def _maybe_load_more(self):
@@ -432,7 +449,7 @@ class ListViewParent(UTableWidget):
 	def load_db_items(self):
 		"""Полный сброс и загрузка первой порции."""
 		self._generation += 1
-		self._icon_gen += 1
+		self._reset_icons()
 		self._loading = False
 		self._exhausted = False
 		self.setRowCount(0)
@@ -479,28 +496,10 @@ class ListViewParent(UTableWidget):
 			self._fill_row(start_row + i, data_item)
 		self._data_items.extend(data_items)
 
-		self._load_icons(start_row, data_items)
+		self._request_icons(range(start_row, self.rowCount()))
 		self._update_empty_state()
 		self.page_loaded.emit()
 		QTimer.singleShot(0, self._maybe_load_more)
-
-	def _load_icons(self, start_row: int, data_items: list[DataItem]):
-		rows_items = [(start_row + i, item) for i, item in enumerate(data_items)]
-		self._start_icons_task(rows_items)
-
-	def _start_icons_task(self, rows_items: list[tuple[int, DataItem]]):
-		task = HddListLoader(self._icon_gen, rows_items, style=self.thumb_style)
-		task.sigs.finished.connect(self._on_icons_ready)
-		UThreadPool.start(task)
-
-	def _on_icons_ready(self, generation: int, icons: list):
-		if generation != self._icon_gen:
-			return
-		size = self.thumb_size()
-		for row, qimage in icons:
-			if row < self.rowCount():
-				self._sources[row] = qimage
-				self._name_item(row).setIcon(self._round_icon(qimage, size))
 
 	# ---------- меню ----------
 
@@ -573,7 +572,7 @@ class ListViewParent(UTableWidget):
 			row = self._rows.get(rel)
 			if row is None:
 				continue
-			self._sources.pop(row, None)   # старый композит больше не нужен
+			self._sources.pop(row, None)   # старая иконка больше не нужна
 			self._name_item(row).setIcon(icon)
 
 	def apply_thumb_array(self, rel_path: str, array):
@@ -582,13 +581,16 @@ class ListViewParent(UTableWidget):
 			return
 		if array is None:
 			# обновление не удалось: вернуть иконку из файла
-			self._load_icons(row, [self._data_items[row]])
+			self._sources.pop(row, None)
+			self._request_icons([row])
 			return
 		size = self.thumb_size()
 		base = Utils.display_qimage(array)
-		src = HddListLoader.make_thumb_qimage(base, size, self.thumb_style, radius=0.0)
+		# радиус по умолчанию: обновлённая миниатюра должна выглядеть как остальные
+		src = HddListLoader.make_thumb_qimage(base, size, self.thumb_style)
 		self._sources[row] = src
-		self._name_item(row).setIcon(self._round_icon(src, size))
+		self._icon_pending.discard(row)
+		self._name_item(row).setIcon(self._to_icon(src))
 
 	# ---------- клавиатура и мышь ----------
 

@@ -25,7 +25,8 @@ from .actions import (CopyFiles, CopyPath, GoToThumbnail, OpenInView,
                       PasteFiles, RemoveFiles, RevealInFinder, Save, SetFav,
                       ShowTogetherAction, UpdateThumbAction, WinInfoAction)
 from ._view_base import ViewContract, bind_toolbar
-
+from system.qrunnable import (ThumbArrayTask, ThumbHddLoader, ThumbnailsLoader,
+							  ThumbSignals, ThumbStyle, UThreadPool)
 
 class ThumbImgWidget(TransparentLabel):
 	_badge_font = None  # общий для всех миниатюр, создаётся лениво
@@ -159,6 +160,7 @@ class Thumb(TransparentFrame):
 	frame_h = 0     # полная высота виджета Thumb
 	show_root_folder = False   # решается один раз в calculate_size, общее для всей сетки
 	BORDER_W = 2  # должна совпадать с border в QSS для Thumb и SquareThumb
+	THUMB_STYLE = ThumbStyle.PLAIN
 
 	# не передавай PARENT в Thumb, иначе не отображаются
 
@@ -367,6 +369,8 @@ class Thumb(TransparentFrame):
 
 
 class SquareThumb(Thumb):
+	THUMB_STYLE = ThumbStyle.BLUR_SQUARE
+
 	@classmethod
 	def _vertical_pad(cls) -> int:
 		_, top, _, bottom = cls._margins()
@@ -784,7 +788,8 @@ class GridViewParent(ViewContract, TransparentWidget):
 			return
 		idx = Dynamic.current_pixmap_size_index
 		req_id = wid.mark_requested(idx)
-		UThreadPool.start(ThumbArrayTask(rel_path, req_id, array, idx, self._thumb_signals))
+		UThreadPool.start(ThumbArrayTask(rel_path, req_id, array, idx,
+										 self._thumb_signals, wid.THUMB_STYLE))
 
 	def _hit_thumb(self, pos: QPoint) -> Thumb | None:
 		"""pos в координатах viewport. Возвращает миниатюру, если попали в pixmap или имя."""
@@ -805,6 +810,7 @@ class GridViewParent(ViewContract, TransparentWidget):
 					req_id,
 					str(Mf.get_abs_thumb_path(w.data_item.rel_thumb_path)),
 					idx,
+					w.THUMB_STYLE,
 				))
 		if jobs:
 			UThreadPool.start(ThumbHddLoader(jobs, self._thumb_signals))
