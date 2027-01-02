@@ -880,8 +880,6 @@ class WinMain(UMainWindow):
 		)
 		self._show_viewer(item)
 
-		print(123)
-
 	def _show_viewer(self, item: ImgViewItem):
 		self.view_win = WinImageView(item)
 		self.view_win.open_win_info.connect(self.open_info_win)

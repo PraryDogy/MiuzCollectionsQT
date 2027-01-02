@@ -570,10 +570,11 @@ class GridViewParent(ViewContract, TransparentWidget):
 		)
 		for wid in self._focus_event_wids:
 			wid.installEventFilter(self)
-
 		self.rubberBand = QRubberBand(QRubberBand.Shape.Rectangle, self.scroll_area.viewport())
-
 		self.scroll_area.verticalScrollBar().valueChanged.connect(self.checkScrollValue)
+		# фокус всегда уходит на сетку миниатюр: клавиши обрабатывает фильтр grid_wid
+		self.grid_wid.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+		self.setFocusProxy(self.grid_wid)
 
 	# --- Кнопка «наверх», баннер и счётчик новых ---
 
@@ -1002,6 +1003,10 @@ class GridViewParent(ViewContract, TransparentWidget):
 	def eventFilter(self, watched, event):
 		etype = event.type()
 
+		# фокус ставим до обработки: обработанные события дальше не идут
+		if etype == QEvent.Type.MouseButtonPress and watched in self._focus_event_wids:
+			self.setFocus(Qt.FocusReason.MouseFocusReason)
+
 		if watched is self.scroll_area.viewport():
 			if etype == QEvent.Type.Wheel:
 				if self._handle_wheel(event):
@@ -1015,16 +1020,13 @@ class GridViewParent(ViewContract, TransparentWidget):
 				handler = self._VIEWPORT_HANDLERS.get(etype)
 				if handler is not None:
 					getattr(self, handler)(event)
-					# контекстное меню уже обработано, дальше его не пускаем
-					if etype == QEvent.Type.ContextMenu:
-						return True
+					# событие обработано: Qt не должен повторять его через стандартный
+					# mousePressEvent и не должен передавать его родителю
+					return True
 
-		if watched in self._focus_event_wids:
-			if etype == QEvent.Type.MouseButtonPress:
-				self.setFocus(Qt.FocusReason.MouseFocusReason)
-			elif etype == QEvent.Type.KeyPress:
-				self.keyPressEvent(event)
-				return True
+		if etype == QEvent.Type.KeyPress and watched in self._focus_event_wids:
+			self.keyPressEvent(event)
+			return True
 
 		return super().eventFilter(watched, event)
 
@@ -1078,6 +1080,7 @@ class GridViewParent(ViewContract, TransparentWidget):
 		def open_last_selected():
 			if self._sel:
 				self.open_img_view.emit()
+
 
 		CTRL = Qt.KeyboardModifier.ControlModifier
 		NAVI_KEYS = (
