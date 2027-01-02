@@ -867,7 +867,7 @@ class WinMain(UMainWindow):
 	# -------------------------------------------------------------------------
 
 	@with_conn
-	def open_viewer(self, view):
+	def open_viewer(self, view: GridViewWidget | ListViewWidget):
 		selected = view.selected_data_items()
 		if not selected:
 			return
@@ -879,6 +879,8 @@ class WinMain(UMainWindow):
 			image_apps=self.image_apps,   # общий список приложений для всех видов
 		)
 		self._show_viewer(item)
+
+		print(123)
 
 	def _show_viewer(self, item: ImgViewItem):
 		self.view_win = WinImageView(item)
