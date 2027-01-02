@@ -502,6 +502,9 @@ class GridViewParent(ViewContract, TransparentWidget):
 		self._sel_notify_enabled = True
 		self._last_sel_count = 0
 
+		self._hgap = 0          # горизонтальный промежуток: одинаковый между колонками и по краям
+		self._layout_hgap = -1  # промежуток последней раскладки
+
 		self._sel_on_release: Thumb | None = None   # выделение, которое сузим при release, если не было drag
 
 		# --- Приложения для «Открыть в…» приходят из WinMain ---
@@ -592,6 +595,12 @@ class GridViewParent(ViewContract, TransparentWidget):
 	def _place_banner(self):
 		# координаты в системе self: баннер сверху по центру области прокрутки
 		self.new_banner.place_over(self.scroll_area.geometry())
+
+	def _calc_hgap(self, cols: int) -> int:
+		"""Промежуток, при котором cols колонок заполняют всю ширину области прокрутки."""
+		cw = self.thumb_cls.frame_w
+		free = self.scroll_area.viewport().width() - cols * cw
+		return max(self.get_grid_spacing(), free // (cols + 1))
 
 	# --- Выделение ---
 
@@ -701,7 +710,12 @@ class GridViewParent(ViewContract, TransparentWidget):
 		row, col = divmod(idx, self._cols)
 		w.idx, w.row, w.col = idx, row, col
 		self.cell_to_wid[row, col] = w
-		w.setGeometry(sp + col * (cw + sp), sp + row * (ch + sp), cw, ch)
+		w.setGeometry(
+			self._hgap + col * (cw + self._hgap),
+			sp + row * (ch + sp),
+			cw,
+			ch,
+		)
 
 	def _update_grid_height(self):
 		sp, _, ch = self._grid_metrics()
@@ -711,14 +725,20 @@ class GridViewParent(ViewContract, TransparentWidget):
 	def rearrange(self):
 		max_col = self.get_max_columns()
 		count = len(self.url_to_wid)
+		hgap = self._calc_hgap(max_col) if max_col else 0
 
-		if max_col == self._layout_cols and count == self._layout_count:
+		if (max_col == self._layout_cols
+				and count == self._layout_count
+				and hgap == self._layout_hgap):
 			self._refresh_visible()
 			return
 
 		with self._frozen():
-			if max_col == self._layout_cols and 0 <= self._layout_count < count:
-				# дозагрузка: ставим только новые виджеты, старые не трогаем
+			self._hgap = hgap
+			if (max_col == self._layout_cols
+					and hgap == self._layout_hgap
+					and 0 <= self._layout_count < count):
+				# дозагрузка: ставим только новые виджеты
 				all_w = list(self.url_to_wid.values())
 				for x in range(self._layout_count, count):
 					w = all_w[x]
@@ -728,7 +748,7 @@ class GridViewParent(ViewContract, TransparentWidget):
 					self._place_widget(x, w)
 				self.ordered = all_w
 			else:
-				# смена колонок, ресайз, полная перезагрузка: переставляем всё
+				# смена колонок, промежутка или размера: переставляем всё
 				self._cols = max_col
 				self.ordered = list(self.url_to_wid.values())
 				self.cell_to_wid.clear()
@@ -739,6 +759,7 @@ class GridViewParent(ViewContract, TransparentWidget):
 					self._place_widget(x, w)
 			self._layout_cols = max_col
 			self._layout_count = count
+			self._layout_hgap = hgap
 			self._update_grid_height()
 		self._refresh_visible()
 		self.grid_wid.setFixedWidth(self.scroll_area.viewport().width())
