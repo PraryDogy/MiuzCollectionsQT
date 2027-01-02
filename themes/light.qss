@@ -587,12 +587,12 @@ UTableWidget::item:selected:!active {
 
 /* подложка шапки: тот же цвет, что у таблицы, чтобы углы секций не показывали серый */
 UTableWidget QHeaderView {
-    background: #f2f5f8;
+    background: transparent;
     border: none;
 }
 
 UTableWidget QHeaderView::section {
-    background: #e4eaf1;
+    background: transparent;
     border: none;
     border-bottom: 1px solid #cdd6e0;
     color: #5d6a79;
