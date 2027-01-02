@@ -44,6 +44,12 @@ class ListViewParent(UTableWidget):
 	PLACEHOLDER_SRC_SIZE = 256
 	COL_NAME, COL_DATE, COL_SIZE, COL_TYPE = 0, 1, 2, 3
 	COL_WIDTHS = {COL_DATE: 150, COL_SIZE: 90, COL_TYPE: 70}
+	COL_ALIGN = {
+		COL_NAME: Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+		COL_DATE: Qt.AlignmentFlag.AlignCenter | Qt.AlignmentFlag.AlignVCenter,
+		COL_SIZE: Qt.AlignmentFlag.AlignCenter | Qt.AlignmentFlag.AlignVCenter,
+		COL_TYPE: Qt.AlignmentFlag.AlignCenter | Qt.AlignmentFlag.AlignVCenter,
+	}
 
 	_src_placeholder: QImage | None = None
 
@@ -76,6 +82,10 @@ class ListViewParent(UTableWidget):
 			Lng.file_size,   # COL_SIZE = 2
 			Lng.type_,       # COL_TYPE = 3
 		])
+		for col, align in self.COL_ALIGN.items():
+			self.horizontalHeaderItem(col).setTextAlignment(align)
+		self.horizontalHeaderItem(0).setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+
 		self.verticalHeader().setVisible(False)
 		self.setShowGrid(False)
 		self.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
@@ -193,23 +203,19 @@ class ListViewParent(UTableWidget):
 	def _fill_row(self, row: int, data_item: DataItem):
 		tooltip = self.get_tooltip_text(data_item)
 
-		name = QTableWidgetItem(data_item.filename)
-		name.setIcon(self._placeholder_icon())
-		name.setToolTip(tooltip)
-		self.setItem(row, self.COL_NAME, name)
-
-		date = QTableWidgetItem(data_item.day_month_year)
-		date.setToolTip(tooltip)
-		self.setItem(row, self.COL_DATE, date)
-
-		size = QTableWidgetItem(data_item.f_size)
-		size.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-		size.setToolTip(tooltip)
-		self.setItem(row, self.COL_SIZE, size)
-
-		ext = QTableWidgetItem(data_item.ext)
-		ext.setToolTip(tooltip)
-		self.setItem(row, self.COL_TYPE, ext)
+		texts = {
+			self.COL_NAME: data_item.filename,
+			self.COL_DATE: data_item.day_month_year,
+			self.COL_SIZE: data_item.f_size,
+			self.COL_TYPE: data_item.ext,
+		}
+		for col, text in texts.items():
+			cell = QTableWidgetItem(text)
+			cell.setTextAlignment(self.COL_ALIGN[col])
+			cell.setToolTip(tooltip)
+			if col == self.COL_NAME:
+				cell.setIcon(self._placeholder_icon())
+			self.setItem(row, col, cell)
 
 		self.setRowHeight(row, self.item_height())
 		self._rows[data_item.rel_path] = row
