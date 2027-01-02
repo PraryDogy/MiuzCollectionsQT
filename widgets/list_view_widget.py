@@ -37,6 +37,8 @@ class ListViewParent(UTableWidget):
 	paste_requested = pyqtSignal()                   # Ctrl+V, решение принимает ListWidget
 	path_bar_update = pyqtSignal(str)
 	empty_changed = pyqtSignal(bool, bool)           # (пусто ли, папка в стоп-листе)
+	open_info_win = pyqtSignal(DataItem)
+	remove_requested = pyqtSignal(list)   # abs_path выделенных, Ctrl+Backspace
 
 	PREFETCH_PAGES = 1.0
 	ITEM_PADDING = 10
@@ -603,18 +605,31 @@ class ListViewParent(UTableWidget):
 
 	def keyPressEvent(self, e):
 		ctrl = e.modifiers() == Qt.KeyboardModifier.ControlModifier
+		key = e.key()
 
-		if ctrl and e.key() == Qt.Key.Key_C:
+		if ctrl and key == Qt.Key.Key_C:
 			paths = [d.abs_path for d in self.selected_data_items()]
 			if paths:
 				self.copy_requested.emit(paths)
 			return
 
-		if ctrl and e.key() == Qt.Key.Key_V:
+		if ctrl and key == Qt.Key.Key_V:
 			self.paste_requested.emit()
 			return
 
-		if e.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Space):
+		if ctrl and key == Qt.Key.Key_I:
+			data = self._data_at(self.currentRow())
+			if data is not None:
+				self.open_info_win.emit(data)
+			return
+
+		if ctrl and key == Qt.Key.Key_Backspace:
+			paths = [d.abs_path for d in self.selected_data_items()]
+			if paths:
+				self.remove_requested.emit(paths)
+			return
+
+		if key in (Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Space):
 			if not e.isAutoRepeat() and self.currentRow() >= 0:
 				self.open_img_view.emit()
 				return
@@ -676,6 +691,8 @@ class ListViewWidget(ViewContract, TransparentWidget):
 		self.list_widget.copy_requested.connect(self.set_files_to_copy.emit)
 		self.list_widget.paste_requested.connect(self._on_paste_requested)
 		self.list_widget.empty_changed.connect(self._on_empty_changed)
+		self.list_widget.remove_requested.connect(self.remove_files.emit)
+		self.list_widget.open_info_win.connect(self.open_info_win.emit)
 		self.grid_toolbar.empty_clicked.connect(self.list_widget.clear_all_selection)
 		self.list_widget.page_loaded.connect(self.finished_.emit)
 		self.list_widget.open_img_view.connect(self.open_img_view.emit)
