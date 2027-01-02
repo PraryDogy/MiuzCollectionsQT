@@ -49,7 +49,7 @@ class ListViewParent(UTableWidget):
 
 	def __init__(self, *args):
 		super().__init__()
-		self.thumb_style = ThumbStyle.GRADIENT
+		self.thumb_style = ThumbStyle.COVER
 
 		self._generation = 0     # сброс списка из БД
 		self._icon_gen = 0       # сброс иконок: смена каталога, вставка, размер, стиль

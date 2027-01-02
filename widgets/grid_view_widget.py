@@ -369,7 +369,7 @@ class Thumb(TransparentFrame):
 
 
 class SquareThumb(Thumb):
-	THUMB_STYLE = ThumbStyle.BLUR_SQUARE
+	THUMB_STYLE = ThumbStyle.COVER
 
 	@classmethod
 	def _vertical_pad(cls) -> int:

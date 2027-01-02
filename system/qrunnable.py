@@ -45,7 +45,8 @@ THUMB_SQUARE_RADIUS = 9   # совпадает с border-radius у ThumbImgWidge
 class ThumbStyle:
 	PLAIN = "plain"           # картинка вписана в квадрат на прозрачном фоне
 	BLUR_SQUARE = "blur"      # размытый фон, затемнение, картинка по центру
-	GRADIENT = "gradient"     # фон градиентом из цветов верха, середины и низа картинки
+	GRADIENT = "gradient"     # фон градиентом, картинка по центру
+	COVER = "cover"           # картинка заполняет квадрат с обрезкой по центру
 
 
 class CatalogImportError(Exception):
@@ -87,12 +88,19 @@ def _gradient_background(src: QImage, phys: QSize) -> QBrush:
 	return QBrush(grad)
 
 
+def _draw_cover(painter: QPainter, src: QImage, phys: QSize):
+	"""Заполнить квадрат с обрезкой по центру, без промежуточных копий."""
+	sw, sh = src.width(), src.height()
+	# коэффициент, при котором меньшая сторона картинки совпадает с квадратом
+	k = max(phys.width() / sw, phys.height() / sh)
+	crop_w = phys.width() / k
+	crop_h = phys.height() / k
+	src_rect = QRectF((sw - crop_w) / 2, (sh - crop_h) / 2, crop_w, crop_h)
+	painter.drawImage(QRectF(0, 0, phys.width(), phys.height()), src, src_rect)
+
+
 def compose_thumb(src: QImage, logic_size: tuple[int, int],
 				  radius: float = 0.0, style: str = ThumbStyle.BLUR_SQUARE) -> QImage:
-	"""
-	Готовит миниатюру логического размера logic_size с учётом DPR.
-	Фон зависит от style, картинка вписывается по центру, радиус скругления общий.
-	"""
 	dpr = Static.DPR
 	logic_w, logic_h = logic_size
 	phys = QSize(int(logic_w * dpr), int(logic_h * dpr))
@@ -110,9 +118,16 @@ def compose_thumb(src: QImage, logic_size: tuple[int, int],
 		path.addRoundedRect(QRectF(canvas.rect()), r, r)
 		painter.setClipPath(path)
 
+	if style == ThumbStyle.COVER:
+		_draw_cover(painter, src, phys)
+		painter.end()
+		canvas.setDevicePixelRatio(dpr)
+		return canvas
+
 	if style == ThumbStyle.BLUR_SQUARE:
 		painter.drawImage(0, 0, _blur_background(src, phys))
 		painter.fillRect(canvas.rect(), QColor(8, 11, 15, BLUR_DIM_ALPHA))
+
 	elif style == ThumbStyle.GRADIENT:
 		painter.fillRect(canvas.rect(), _gradient_background(src, phys))
 		painter.fillRect(canvas.rect(), QColor(8, 11, 15, GRADIENT_DIM_ALPHA))
@@ -129,9 +144,8 @@ def compose_thumb(src: QImage, logic_size: tuple[int, int],
 
 
 def thumb_for_style(base: QImage, idx: int, style: str) -> QImage:
-	"""Миниатюра сетки для режима style. Размер берётся из THUMB_WIDTHS[idx]."""
 	logic = Static.THUMB_WIDTHS[idx]
-	if style in (ThumbStyle.BLUR_SQUARE, ThumbStyle.GRADIENT):
+	if style in (ThumbStyle.BLUR_SQUARE, ThumbStyle.GRADIENT, ThumbStyle.COVER):
 		return compose_thumb(base, (logic, logic), THUMB_SQUARE_RADIUS, style)
 	return Utils.scale_qimage_dpr(base, logic)
 
