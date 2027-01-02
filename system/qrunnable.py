@@ -16,18 +16,19 @@ import cv2
 import numpy as np
 import sqlalchemy
 from PyQt6.QtCore import (QObject, QRectF, QRunnable, QSize, Qt, QThreadPool,
-						  pyqtSignal)
-from PyQt6.QtGui import QColor, QImage, QPainter, QPainterPath
+                          pyqtSignal)
+from PyQt6.QtGui import (QBrush, QColor, QImage, QLinearGradient, QPainter,
+                         QPainterPath, QPixmap)
 from sqlalchemy import literal
 
 from cfg import Dynamic, JsonData, Static
 from system.errors import ErrorReporter
 
 from .database import (DB_SCHEMA_VERSION, HIST_BINS, METADATA, Dbase, Dirs,
-					   Properties, Thumbs)
+                       Properties, Thumbs)
 from .identity import CatalogIdentity
 from .items import (DataItem, ImageArrayItem, Mf, ReadableDateItem, RootProbe,
-					Strings)
+                    Strings)
 from .relink import find_relinked_root_with_sample
 from .stop_list import StopList
 from .utils import Utils
@@ -36,24 +37,61 @@ _BAD_CHARS = re.compile(r'[\\/:*?"<>|\x00-\x1f]')
 _FOLDER_RE = re.compile(r"^(?P<alias>.+)-(?P<h>[0-9a-f]{2})$")
 _THUMB_RE = re.compile(r"^[0-9a-f]{32}\.jpg$")
 BLUR_DOWNSCALE = QSize(15, 15)   # размер, до которого ужимается фон перед размытием
-BLUR_DIM_ALPHA = 60              # затемнение фона, 0..255
+BLUR_DIM_ALPHA = 60        # затемнение размытого фона, 0..255
+GRADIENT_DIM_ALPHA = 10    # затемнение градиента, 0..255
 THUMB_SQUARE_RADIUS = 9   # совпадает с border-radius у ThumbImgWidget в QSS
 
 
 class ThumbStyle:
-	PLAIN = "plain"          # картинка вписана в квадрат на прозрачном фоне
-	BLUR_SQUARE = "blur"     # квадрат: размытый фон, затемнение, картинка по центру
+	PLAIN = "plain"           # картинка вписана в квадрат на прозрачном фоне
+	BLUR_SQUARE = "blur"      # размытый фон, затемнение, картинка по центру
+	GRADIENT = "gradient"     # фон градиентом из цветов верха, середины и низа картинки
 
 
 class CatalogImportError(Exception):
 	"""Ожидаемая ошибка импорта. Текст наружу не уходит, причина только в консоли."""
 
 
+def _blur_background(src: QImage, phys: QSize) -> QImage:
+	"""Размытый фон: сразу в 15x15 и обратно, без промежуточного масштаба в полный размер."""
+	tiny = src.scaled(BLUR_DOWNSCALE, Qt.AspectRatioMode.IgnoreAspectRatio,
+					  Qt.TransformationMode.SmoothTransformation)
+	return tiny.scaled(phys, Qt.AspectRatioMode.IgnoreAspectRatio,
+					   Qt.TransformationMode.SmoothTransformation)
+
+
+def _edge_colors(src: QImage) -> tuple[QColor, QColor, QColor]:
+	"""Средние цвета верхней, средней и нижней строки. Считаются по миниатюре 3x3."""
+	tiny = src.scaled(3, 3, Qt.AspectRatioMode.IgnoreAspectRatio,
+					  Qt.TransformationMode.SmoothTransformation)
+
+	def row_color(y: int) -> QColor:
+		r = g = b = 0
+		for x in range(3):
+			c = QColor(tiny.pixel(x, y))
+			r += c.red()
+			g += c.green()
+			b += c.blue()
+		return QColor(r // 3, g // 3, b // 3)
+
+	return row_color(0), row_color(1), row_color(2)
+
+
+def _gradient_background(src: QImage, phys: QSize) -> QBrush:
+	"""Вертикальный градиент: верх, середина, низ картинки."""
+	top, mid, bottom = _edge_colors(src)
+	grad = QLinearGradient(0, 0, 0, phys.height())
+	grad.setColorAt(0.0, top)
+	grad.setColorAt(0.5, mid)
+	grad.setColorAt(1.0, bottom)
+	return QBrush(grad)
+
+
 def compose_thumb(src: QImage, logic_size: tuple[int, int],
 				  radius: float = 0.0, style: str = ThumbStyle.BLUR_SQUARE) -> QImage:
 	"""
 	Готовит миниатюру логического размера logic_size с учётом DPR.
-	Скругление углов radius применяется в обоих режимах.
+	Фон зависит от style, картинка вписывается по центру, радиус скругления общий.
 	"""
 	dpr = Static.DPR
 	logic_w, logic_h = logic_size
@@ -73,15 +111,11 @@ def compose_thumb(src: QImage, logic_size: tuple[int, int],
 		painter.setClipPath(path)
 
 	if style == ThumbStyle.BLUR_SQUARE:
-		# трюк downscale -> upscale даёт размытие без отдельного фильтра
-		bg = src.scaled(phys, Qt.AspectRatioMode.KeepAspectRatioByExpanding,
-						Qt.TransformationMode.SmoothTransformation)
-		bg = bg.scaled(BLUR_DOWNSCALE, Qt.AspectRatioMode.IgnoreAspectRatio,
-					   Qt.TransformationMode.SmoothTransformation)
-		bg = bg.scaled(phys, Qt.AspectRatioMode.IgnoreAspectRatio,
-					   Qt.TransformationMode.SmoothTransformation)
-		painter.drawImage(0, 0, bg)
-		painter.fillRect(canvas.rect(), QColor(0, 0, 0, BLUR_DIM_ALPHA))
+		painter.drawImage(0, 0, _blur_background(src, phys))
+		painter.fillRect(canvas.rect(), QColor(8, 11, 15, BLUR_DIM_ALPHA))
+	elif style == ThumbStyle.GRADIENT:
+		painter.fillRect(canvas.rect(), _gradient_background(src, phys))
+		painter.fillRect(canvas.rect(), QColor(8, 11, 15, GRADIENT_DIM_ALPHA))
 
 	fg = src.scaled(phys, Qt.AspectRatioMode.KeepAspectRatio,
 					Qt.TransformationMode.SmoothTransformation)
@@ -97,8 +131,8 @@ def compose_thumb(src: QImage, logic_size: tuple[int, int],
 def thumb_for_style(base: QImage, idx: int, style: str) -> QImage:
 	"""Миниатюра сетки для режима style. Размер берётся из THUMB_WIDTHS[idx]."""
 	logic = Static.THUMB_WIDTHS[idx]
-	if style == ThumbStyle.BLUR_SQUARE:
-		return compose_thumb(base, (logic, logic), THUMB_SQUARE_RADIUS, ThumbStyle.BLUR_SQUARE)
+	if style in (ThumbStyle.BLUR_SQUARE, ThumbStyle.GRADIENT):
+		return compose_thumb(base, (logic, logic), THUMB_SQUARE_RADIUS, style)
 	return Utils.scale_qimage_dpr(base, logic)
 
 
